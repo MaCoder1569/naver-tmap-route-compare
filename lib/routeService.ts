@@ -40,7 +40,7 @@ export interface RouteProviders {
 
 export interface RouteServiceOptions {
   timeoutMs?: number;
-  cache?: TtlCache<RouteResult[]>;
+  cache?: TtlCache<RouteResult>;
 }
 
 export class TimeoutError extends Error {
@@ -70,7 +70,6 @@ export async function withTimeout<T>(run: (signal: AbortSignal) => Promise<T>, m
 interface Task {
   provider: Provider;
   options: RouteOptionId[];
-  key: string;
   load: (signal: AbortSignal) => Promise<RouteResult[]>;
 }
 
@@ -80,56 +79,89 @@ function chunk<T>(items: T[], size: number): T[][] {
   return out;
 }
 
-/** 요청 옵션 → 공급사별 호출 계획 */
-export function planTasks(req: RouteRequest, providers: RouteProviders): Task[] {
+function coordKeyOf(req: RouteRequest): string {
+  return `${roundCoord(req.origin, 5).join(",")}>${roundCoord(req.destination, 5).join(",")}`;
+}
+
+/** 캐시는 공급사·옵션·좌표 단위로 둔다. 묶음 호출로 받은 옵션도 하나씩 재사용된다. */
+export function cacheKey(provider: Provider, option: RouteOptionId, req: RouteRequest): string {
+  return `${provider}:${option}:${coordKeyOf(req)}`;
+}
+
+export interface Plan {
+  /** 이 요청에서 돌려줄 (공급사, 옵션) 목록 */
+  wanted: { provider: Provider; option: RouteOptionId }[];
+  /** 캐시에 없어 실제로 부를 호출 */
+  tasks: Task[];
+}
+
+/** 요청 옵션 → 공급사별 호출 계획. 캐시에 있는 옵션은 부르지 않는다. */
+export function planTasks(
+  req: RouteRequest,
+  providers: RouteProviders,
+  isCached: (provider: Provider, option: RouteOptionId) => boolean = () => false,
+): Plan {
   const isFirst = !req.options || req.options.length === 0;
   const requested = isFirst ? [DEFAULT_OPTION] : [...new Set(req.options)];
-  const coordKey = `${roundCoord(req.origin, 5).join(",")}>${roundCoord(req.destination, 5).join(",")}`;
 
   const naverOptions = (isFirst ? [...NAVER_PREFETCH_OPTIONS] : requested).filter((id) => getRouteOption(id).naver);
   const tmapOptions = requested.filter((id) => getRouteOption(id).tmap);
 
+  const wanted = [
+    ...naverOptions.map((option) => ({ provider: "naver" as const, option })),
+    ...tmapOptions.map((option) => ({ provider: "tmap" as const, option })),
+  ];
+
   const tasks: Task[] = [];
-  for (const group of chunk(naverOptions, NAVER_MAX_OPTIONS_PER_REQUEST)) {
+  const naverMissing = naverOptions.filter((id) => !isCached("naver", id));
+  for (const group of chunk(naverMissing, NAVER_MAX_OPTIONS_PER_REQUEST)) {
     const codes = group.map((id) => getRouteOption(id).naver!);
     tasks.push({
       provider: "naver",
       options: group,
-      key: `naver:${codes.join(":")}:${coordKey}`,
       load: async (signal) => normalizeNaver(await providers.naver(req.origin, req.destination, codes, signal)),
     });
   }
-  for (const id of tmapOptions) {
+  for (const id of tmapOptions.filter((o) => !isCached("tmap", o))) {
     const searchOption = getRouteOption(id).tmap!;
     tasks.push({
       provider: "tmap",
       options: [id],
-      key: `tmap:${searchOption}:${coordKey}`,
       load: async (signal) => [normalizeTmap(await providers.tmap(req.origin, req.destination, searchOption, signal), id)],
     });
   }
-  return tasks;
+  return { wanted, tasks };
 }
 
 export function createRouteService(providers: RouteProviders, opts: RouteServiceOptions = {}) {
   const timeoutMs = opts.timeoutMs ?? PROVIDER_TIMEOUT_MS;
-  const cache = opts.cache ?? new TtlCache<RouteResult[]>(CACHE_TTL_MS.routes);
+  const cache = opts.cache ?? new TtlCache<RouteResult>(CACHE_TTL_MS.routes);
 
   return async function getRoutes(req: RouteRequest): Promise<RoutesResponse> {
-    const tasks = planTasks(req, providers);
-    const settled = await Promise.allSettled(
-      tasks.map((t) => cache.getOrLoad(t.key, () => withTimeout(t.load, timeoutMs))),
-    );
+    const { wanted, tasks } = planTasks(req, providers, (p, o) => cache.get(cacheKey(p, o, req)) !== undefined);
+    const settled = await Promise.allSettled(tasks.map((t) => withTimeout(t.load, timeoutMs)));
 
-    const results: RouteResult[] = [];
     const errors: RouteError[] = [];
     settled.forEach((s, i) => {
-      if (s.status === "fulfilled") results.push(...s.value);
-      else {
+      const task = tasks[i];
+      if (s.status === "fulfilled") {
+        // 성공한 결과만 옵션별로 캐시 (실패는 캐시하지 않음)
+        for (const r of s.value) cache.set(cacheKey(r.provider, r.option, req), r);
+        const missing = task.options.filter((o) => !s.value.some((r) => r.option === o));
+        if (missing.length) {
+          errors.push({ provider: task.provider, options: missing, message: "응답에 해당 옵션 경로가 없습니다." });
+        }
+      } else {
         const reason = s.reason instanceof Error ? s.reason.message : String(s.reason);
-        errors.push({ provider: tasks[i].provider, options: tasks[i].options, message: reason });
+        errors.push({ provider: task.provider, options: task.options, message: reason });
       }
     });
+
+    const results: RouteResult[] = [];
+    for (const { provider, option } of wanted) {
+      const r = cache.get(cacheKey(provider, option, req));
+      if (r) results.push(r);
+    }
     return { results, errors };
   };
 }

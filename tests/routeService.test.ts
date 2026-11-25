@@ -21,26 +21,25 @@ describe("planTasks", () => {
   const providers = fakeProviders();
 
   it("첫 요청: 네이버는 3옵션 묶음 1번, TMAP은 추천 1번", () => {
-    const tasks = planTasks({ origin: ORIGIN, destination: DEST }, providers);
+    const { tasks } = planTasks({ origin: ORIGIN, destination: DEST }, providers);
     expect(tasks).toHaveLength(2);
     expect(tasks[0]).toMatchObject({ provider: "naver", options: ["recommend", "fast", "free"] });
-    expect(tasks[0].key).toContain("traoptimal:trafast:traavoidtoll");
     expect(tasks[1]).toMatchObject({ provider: "tmap", options: ["recommend"] });
   });
 
   it("옵션을 지정하면 그 옵션만 부른다", () => {
-    const tasks = planTasks({ origin: ORIGIN, destination: DEST, options: ["free"] }, providers);
+    const { tasks } = planTasks({ origin: ORIGIN, destination: DEST, options: ["free"] }, providers);
     expect(tasks.map((t) => t.provider)).toEqual(["naver", "tmap"]);
-    expect(tasks[0].key).toContain("traavoidtoll");
+    expect(tasks[0].options).toEqual(["free"]);
   });
 
   it("한쪽에만 있는 옵션은 그 공급사만 부른다", () => {
-    expect(planTasks({ origin: ORIGIN, destination: DEST, options: ["highway"] }, providers).map((t) => t.provider)).toEqual(["tmap"]);
-    expect(planTasks({ origin: ORIGIN, destination: DEST, options: ["avoidCarOnly"] }, providers).map((t) => t.provider)).toEqual(["naver"]);
+    expect(planTasks({ origin: ORIGIN, destination: DEST, options: ["highway"] }, providers).tasks.map((t) => t.provider)).toEqual(["tmap"]);
+    expect(planTasks({ origin: ORIGIN, destination: DEST, options: ["avoidCarOnly"] }, providers).tasks.map((t) => t.provider)).toEqual(["naver"]);
   });
 
   it("네이버 옵션이 3개를 넘으면 요청을 나눈다", () => {
-    const tasks = planTasks(
+    const { tasks } = planTasks(
       { origin: ORIGIN, destination: DEST, options: ["recommend", "fast", "free", "comfort"] },
       providers,
     );
@@ -48,6 +47,12 @@ describe("planTasks", () => {
     expect(naver).toHaveLength(2);
     expect(naver[0].options).toHaveLength(3);
     expect(naver[1].options).toEqual(["comfort"]);
+  });
+
+  it("캐시에 있는 옵션은 호출 계획에서 빠진다", () => {
+    const { wanted, tasks } = planTasks({ origin: ORIGIN, destination: DEST }, providers, (p, o) => p === "naver" && o !== "free");
+    expect(wanted).toHaveLength(4);
+    expect(tasks.find((t) => t.provider === "naver")?.options).toEqual(["free"]);
   });
 });
 
@@ -114,6 +119,26 @@ describe("createRouteService", () => {
     await getRoutes({ origin: ORIGIN, destination: DEST });
     expect(providers.naver).toHaveBeenCalledTimes(1);
     expect(providers.tmap).toHaveBeenCalledTimes(1);
+  });
+
+  it("첫 요청에서 묶어 받은 네이버 옵션은 이후 옵션 요청에서 다시 부르지 않는다", async () => {
+    const providers = fakeProviders();
+    const getRoutes = createRouteService(providers, { cache: new TtlCache(60_000) });
+    await getRoutes({ origin: ORIGIN, destination: DEST });
+    const { results, errors } = await getRoutes({ origin: ORIGIN, destination: DEST, options: ["fast"] });
+    expect(errors).toEqual([]);
+    expect(results.find((r: RouteResult) => r.provider === "naver")?.option).toBe("fast");
+    // 네이버는 첫 묶음 호출 1번뿐, TMAP은 fast 를 새로 부른다
+    expect(providers.naver).toHaveBeenCalledTimes(1);
+    expect(providers.tmap).toHaveBeenCalledTimes(2);
+  });
+
+  it("묶음 응답에 빠진 옵션은 errors 에 남는다", async () => {
+    const raw = read("naver/seoul-gangnam_default3.json");
+    delete raw.route.traavoidtoll;
+    const getRoutes = createRouteService(fakeProviders({ naver: vi.fn(async () => raw) }));
+    const { errors } = await getRoutes({ origin: ORIGIN, destination: DEST });
+    expect(errors).toEqual([{ provider: "naver", options: ["free"], message: "응답에 해당 옵션 경로가 없습니다." }]);
   });
 
   it("실패는 캐시하지 않는다", async () => {
