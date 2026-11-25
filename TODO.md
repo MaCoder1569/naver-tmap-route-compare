@@ -36,15 +36,16 @@
 
 - [x] 키 발급: NCP Maps(신규 Maps 상품) — Dynamic Map, Directions 5
 - [x] 키 발급: 오피넷 키
-- [ ] 키 발급: TMAP 앱키 (발급했으나 403 INVALID_API_KEY — 상품 사용 신청 확인 중)
+- [x] 키 발급: TMAP 앱키 (앱 생성 + TMAP 상품 사용 신청 필요)
 - [x] `scripts/check-*.sh`: 서울역→강남역으로 각 API 호출하는 curl 스크립트 (키는 `.env.local`에서 읽고, 응답에 키 값이 있으면 저장 거부)
   - [x] 네이버 Directions 5 (`traoptimal:trafast:traavoidtoll` 묶음 호출 + `tracomfort:traavoidcaronly`)
-  - [ ] TMAP 자동차 경로 (`searchOption` 0·1·2·3·4·10 각각), TMAP POI 검색
+  - [x] TMAP 자동차 경로 (`searchOption` 0·1·2·3·4·10 각각), TMAP POI 검색
   - [x] 오피넷 `aroundAll.do` (좌표계: 응답 거리와 KATEC 계산 거리 1m 이내 일치)
   - [ ] 오피넷 반경 최대값, `detailById.do`
 - [ ] 응답을 `fixtures/{naver,tmap,opinet}/*.json`으로 저장 (키·불필요 필드 제거)
 - [ ] 확인 결과를 `DESIGN.md` 3.5 옵션 매핑과 8장 체크리스트에 반영 (무료량·호출 한도 포함)
-- [ ] `tracomfort` ↔ TMAP `3`을 "큰길"로 묶어도 되는지 실제 경로 비교 후 결정
+- [ ] `tracomfort` ↔ TMAP `3`을 "큰길"로 묶어도 되는지 실제 경로 비교 후 결정 (1건 비교함, 결론 보류 — M6 전에 결정)
+- [ ] 각 서비스 무료 이용량·호출 한도 (콘솔 확인)
 
 **완료 기준**
 - 스크립트 3개가 키만 넣으면 200 응답을 출력

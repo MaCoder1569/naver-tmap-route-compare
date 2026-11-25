@@ -21,12 +21,12 @@ export const ENDPOINTS = {
   /** TMAP 자동차 경로안내 (POST) */
   tmapRoutes: {
     url: "https://apis.openapi.sk.com/tmap/routes?version=1",
-    verified: false,
+    verified: true, // 2026-11-25 scripts/check-tmap.sh
   },
   /** TMAP POI 통합 검색 */
   tmapPois: {
     url: "https://apis.openapi.sk.com/tmap/pois?version=1",
-    verified: false,
+    verified: true, // 2026-11-25 scripts/check-tmap.sh
   },
   /** 오피넷 반경 내 주유소 — 2026-11-25 실제 호출로 확인 (scripts/check-opinet.sh) */
   opinetAround: {

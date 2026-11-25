@@ -174,9 +174,10 @@ components/map/{MapAdapter.ts,NaverMapAdapter.ts}
 ## 8. 착수 전 확인 체크리스트
 - [x] NCP 신규 Maps 상품 신청, Directions 5 엔드포인트 — `https://maps.apigw.ntruss.com/map-direction/v1/driving`, 헤더 `x-ncp-apigw-api-key-id`/`x-ncp-apigw-api-key`. 5개 옵션(`traoptimal`·`trafast`·`traavoidtoll`·`tracomfort`·`traavoidcaronly`) 모두 응답, 한 요청에 `:`로 묶기 확인 (2026-11-25, `scripts/check-naver.sh`)
 - [ ] NCP Maps 무료 이용량 (콘솔에서 확인 필요)
-- [ ] TMAP 앱키 — 2026-11-25 경로·POI 모두 `403 INVALID_API_KEY`. 앱의 TMAP 상품 구독 여부 확인 중
-- [ ] TMAP 앱키, 자동차 경로 searchOption 전체 값(고속도로우선·최단거리·큰길 해당 값), 일일 무료량
-- [ ] 네이버 `tracomfort` ↔ TMAP `3 초보`가 "큰길"로 묶어도 될 만큼 비슷한지 실제 경로로 비교
+- [x] TMAP 앱키 — SK open API에서 앱 생성 후 **TMAP 상품 사용 신청(Free)** 까지 해야 동작 (신청 전 `403 INVALID_API_KEY`, 신청 직후 몇 분간 경로 API만 403이 이어지다 풀림)
+- [x] TMAP 자동차 경로 `searchOption` 0·1·2·3·4·10 모두 200 응답 (2026-11-25, `scripts/check-tmap.sh`). 서울역→강남역에서 2가 최소시간, 10이 최단거리로 의미와 일치. 응답은 GeoJSON `FeatureCollection`: `features[0].properties`에 `totalTime`(s)·`totalDistance`(m)·`totalFare`·`taxiFare`, 경로 좌표는 `LineString` feature들을 이어 붙임(구간 끝점이 다음 구간 시작점과 중복 → 정규화 때 제거). POI는 `searchPoiInfo.pois.poi[]`의 `name`, `frontLat`/`frontLon`(문자열)
+- [ ] TMAP 일일 무료량 (콘솔에서 확인 필요)
+- [ ] 네이버 `tracomfort` ↔ TMAP `3 초보`가 "큰길"로 묶어도 될 만큼 비슷한지 실제 경로로 비교 — 서울역→강남역 1건: 네이버 15.8km·46분(다른 옵션보다 4km 우회), TMAP 11.7km·35분(추천과 같은 거리). 표본 1건이라 결론 보류, 경로를 더 비교해 M6 전에 결정
 - [x] 오피넷 API 키 발급, `aroundAll.do` 호출 확인 (2026-11-25, `scripts/check-opinet.sh`) — 파라미터 `code`(키)·`out=json`·`x`·`y`(KATEC)·`radius`(m)·`prodcd`(B027 휘발유)·`sort`. 응답 `RESULT.OIL[]`: `UNI_ID`, `POLL_DIV_CD`(브랜드 코드), `OS_NM`, `PRICE`, `DISTANCE`(m), `GIS_X_COOR`/`GIS_Y_COOR`(KATEC)
 - [ ] 오피넷 반경 최대값·일일 호출 한도 (문서/실측 필요)
   (KATEC proj4 정의는 `lib/config.ts` `KATEC_PROJ`에 가정값으로 둠 — 오피넷 응답 좌표를 실제 위치와 대조해 확인)

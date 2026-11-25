@@ -77,3 +77,51 @@ describe("오피넷 aroundAll.do 응답", () => {
     }
   });
 });
+
+describe("TMAP 자동차 경로 응답", () => {
+  const options = [0, 1, 2, 3, 4, 10];
+  const load = (opt: number) => read(`tmap/route_seoul-gangnam_opt${opt}.json`);
+
+  it.each(options)("searchOption=%i: features[0].properties 에 총시간(s)·거리(m)·요금", (opt) => {
+    const data = load(opt);
+    expect(data.type).toBe("FeatureCollection");
+    const p = data.features[0].properties;
+    // 서울역→강남역: 10분~2시간(초), 5~30km
+    expect(p.totalTime).toBeGreaterThan(600);
+    expect(p.totalTime).toBeLessThan(7_200);
+    expect(p.totalDistance).toBeGreaterThan(5_000);
+    expect(p.totalDistance).toBeLessThan(30_000);
+    expect(typeof p.totalFare).toBe("number");
+    expect(typeof p.taxiFare).toBe("number");
+  });
+
+  it("LineString 좌표는 [lng, lat] 이고, 이어 붙이면 출발지 근처에서 도착지 근처까지 간다", () => {
+    const lines = load(0).features.filter((f: { geometry: { type: string } }) => f.geometry.type === "LineString");
+    const coords: [number, number][] = lines.flatMap((f: { geometry: { coordinates: [number, number][] } }) => f.geometry.coordinates);
+    expect(coords[0][0]).toBeCloseTo(126.97, 1);
+    expect(coords[0][1]).toBeCloseTo(37.55, 1);
+    expect(coords.at(-1)![0]).toBeCloseTo(127.03, 1);
+    expect(coords.at(-1)![1]).toBeCloseTo(37.5, 1);
+  });
+
+  it("2(최소시간)가 가장 빠르고 10(최단거리)이 가장 짧다", () => {
+    const props = options.map((o) => ({ o, ...load(o).features[0].properties }));
+    const fastest = props.reduce((a, b) => (b.totalTime < a.totalTime ? b : a));
+    const shortest = props.reduce((a, b) => (b.totalDistance < a.totalDistance ? b : a));
+    expect(fastest.o).toBe(2);
+    expect(shortest.o).toBe(10);
+  });
+});
+
+describe("TMAP POI 검색 응답", () => {
+  const data = read("tmap/pois_gangnam.json");
+
+  it("searchPoiInfo.pois.poi[] 에 이름과 좌표(문자열)가 온다", () => {
+    const pois = data.searchPoiInfo.pois.poi;
+    expect(pois.length).toBeGreaterThan(0);
+    const first = pois[0];
+    expect(first.name).toContain("강남역");
+    expect(Number(first.frontLon)).toBeCloseTo(127.03, 1);
+    expect(Number(first.frontLat)).toBeCloseTo(37.5, 1);
+  });
+});
