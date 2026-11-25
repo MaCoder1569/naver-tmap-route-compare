@@ -1,4 +1,5 @@
 /** TMAP POI 통합 검색 클라이언트 (서버 전용). */
+import "server-only";
 import { ENDPOINTS, PLACE_SEARCH } from "@/lib/config";
 import { getServerEnv } from "@/lib/env";
 import { readJson } from "@/lib/providers/http";

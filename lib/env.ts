@@ -2,6 +2,7 @@
  * 서버 전용 환경 변수 읽기.
  * API 키는 Route Handler / lib/providers 에서만 사용하고 클라이언트로 내보내지 않는다.
  */
+import "server-only";
 
 export const SERVER_ENV_KEYS = [
   "NAVER_MAPS_KEY_ID",

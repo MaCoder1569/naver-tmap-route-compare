@@ -1,4 +1,5 @@
 /** 오피넷 반경 내 주유소 클라이언트 (서버 전용). 좌표 KATEC 변환은 lib/geo.ts 에서만 한다. */
+import "server-only";
 import { ENDPOINTS, OPINET_FUEL_CODES, STATION_SEARCH } from "@/lib/config";
 import { getServerEnv } from "@/lib/env";
 import { wgs84ToKatec } from "@/lib/geo";

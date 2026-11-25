@@ -1,4 +1,5 @@
 /** TMAP 자동차 경로안내 클라이언트 (서버 전용). */
+import "server-only";
 import { ENDPOINTS } from "@/lib/config";
 import { getServerEnv } from "@/lib/env";
 import { readJson } from "@/lib/providers/http";
