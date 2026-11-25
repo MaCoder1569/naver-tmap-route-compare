@@ -29,6 +29,13 @@ save_fixture() {
     fi
   done
   mkdir -p "$(dirname "$dest")"
-  jq . "$src" > "$dest"
+  # JSON 검증이 끝난 뒤에만 기존 픽스처를 바꾼다 (실패 시 기존 파일 유지)
+  local tmp="$dest.tmp"
+  if ! jq . "$src" > "$tmp"; then
+    rm -f "$tmp"
+    echo "응답이 JSON이 아니어서 저장하지 않았습니다: ${dest#$ROOT/}" >&2
+    return 1
+  fi
+  mv "$tmp" "$dest"
   echo "저장: ${dest#$ROOT/}"
 }

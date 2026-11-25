@@ -1,0 +1,129 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it, vi } from "vitest";
+import { TtlCache } from "@/lib/cache";
+import { TimeoutError, createRouteService, planTasks, withTimeout } from "@/lib/routeService";
+import type { RouteProviders } from "@/lib/routeService";
+import type { LngLat, RouteResult } from "@/lib/types";
+
+const read = (p: string) => JSON.parse(readFileSync(new URL(`../fixtures/${p}`, import.meta.url), "utf8"));
+const ORIGIN: LngLat = [126.9707, 37.5547];
+const DEST: LngLat = [127.0276, 37.4979];
+
+function fakeProviders(overrides: Partial<RouteProviders> = {}): RouteProviders {
+  return {
+    naver: vi.fn(async () => read("naver/seoul-gangnam_default3.json")),
+    tmap: vi.fn(async () => read("tmap/route_seoul-gangnam_opt0.json")),
+    ...overrides,
+  };
+}
+
+describe("planTasks", () => {
+  const providers = fakeProviders();
+
+  it("첫 요청: 네이버는 3옵션 묶음 1번, TMAP은 추천 1번", () => {
+    const tasks = planTasks({ origin: ORIGIN, destination: DEST }, providers);
+    expect(tasks).toHaveLength(2);
+    expect(tasks[0]).toMatchObject({ provider: "naver", options: ["recommend", "fast", "free"] });
+    expect(tasks[0].key).toContain("traoptimal:trafast:traavoidtoll");
+    expect(tasks[1]).toMatchObject({ provider: "tmap", options: ["recommend"] });
+  });
+
+  it("옵션을 지정하면 그 옵션만 부른다", () => {
+    const tasks = planTasks({ origin: ORIGIN, destination: DEST, options: ["free"] }, providers);
+    expect(tasks.map((t) => t.provider)).toEqual(["naver", "tmap"]);
+    expect(tasks[0].key).toContain("traavoidtoll");
+  });
+
+  it("한쪽에만 있는 옵션은 그 공급사만 부른다", () => {
+    expect(planTasks({ origin: ORIGIN, destination: DEST, options: ["highway"] }, providers).map((t) => t.provider)).toEqual(["tmap"]);
+    expect(planTasks({ origin: ORIGIN, destination: DEST, options: ["avoidCarOnly"] }, providers).map((t) => t.provider)).toEqual(["naver"]);
+  });
+
+  it("네이버 옵션이 3개를 넘으면 요청을 나눈다", () => {
+    const tasks = planTasks(
+      { origin: ORIGIN, destination: DEST, options: ["recommend", "fast", "free", "comfort"] },
+      providers,
+    );
+    const naver = tasks.filter((t) => t.provider === "naver");
+    expect(naver).toHaveLength(2);
+    expect(naver[0].options).toHaveLength(3);
+    expect(naver[1].options).toEqual(["comfort"]);
+  });
+});
+
+describe("withTimeout", () => {
+  it("시간을 넘기면 TimeoutError 이고 signal 이 abort 된다", async () => {
+    let aborted = false;
+    const p = withTimeout(
+      (signal) =>
+        new Promise((resolve) => {
+          signal.addEventListener("abort", () => (aborted = true));
+          setTimeout(resolve, 1_000);
+        }),
+      20,
+    );
+    await expect(p).rejects.toBeInstanceOf(TimeoutError);
+    expect(aborted).toBe(true);
+  });
+
+  it("시간 안에 끝나면 결과를 돌려준다", async () => {
+    await expect(withTimeout(async () => "ok", 100)).resolves.toBe("ok");
+  });
+});
+
+describe("createRouteService", () => {
+  it("두 공급사 결과를 공통 모델로 합친다", async () => {
+    const getRoutes = createRouteService(fakeProviders());
+    const { results, errors } = await getRoutes({ origin: ORIGIN, destination: DEST });
+    expect(errors).toEqual([]);
+    expect(results.filter((r: RouteResult) => r.provider === "naver")).toHaveLength(3);
+    expect(results.filter((r: RouteResult) => r.provider === "tmap")).toHaveLength(1);
+    for (const r of results) expect(r.durationSec).toBeGreaterThan(0);
+  });
+
+  it("한쪽이 실패해도 다른 쪽 결과를 돌려주고 errors 에 남긴다", async () => {
+    const getRoutes = createRouteService(
+      fakeProviders({
+        tmap: vi.fn(async () => {
+          throw new Error("TMAP 호출 실패 (HTTP 403, INVALID_API_KEY).");
+        }),
+      }),
+    );
+    const { results, errors } = await getRoutes({ origin: ORIGIN, destination: DEST });
+    expect(results.every((r: RouteResult) => r.provider === "naver")).toBe(true);
+    expect(errors).toEqual([
+      { provider: "tmap", options: ["recommend"], message: "TMAP 호출 실패 (HTTP 403, INVALID_API_KEY)." },
+    ]);
+  });
+
+  it("타임아웃도 errors 로 남는다", async () => {
+    const getRoutes = createRouteService(
+      fakeProviders({ tmap: vi.fn(() => new Promise(() => {})) }),
+      { timeoutMs: 20 },
+    );
+    const { results, errors } = await getRoutes({ origin: ORIGIN, destination: DEST });
+    expect(results.length).toBeGreaterThan(0);
+    expect(errors[0].provider).toBe("tmap");
+    expect(errors[0].message).toMatch(/초 안에 응답이 없습니다/);
+  });
+
+  it("같은 요청은 캐시에서 가져와 다시 부르지 않는다", async () => {
+    const providers = fakeProviders();
+    const getRoutes = createRouteService(providers, { cache: new TtlCache(60_000) });
+    await getRoutes({ origin: ORIGIN, destination: DEST });
+    await getRoutes({ origin: ORIGIN, destination: DEST });
+    expect(providers.naver).toHaveBeenCalledTimes(1);
+    expect(providers.tmap).toHaveBeenCalledTimes(1);
+  });
+
+  it("실패는 캐시하지 않는다", async () => {
+    const tmap = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("일시 오류"))
+      .mockResolvedValue(read("tmap/route_seoul-gangnam_opt0.json"));
+    const getRoutes = createRouteService(fakeProviders({ tmap }), { cache: new TtlCache(60_000) });
+    expect((await getRoutes({ origin: ORIGIN, destination: DEST })).errors).toHaveLength(1);
+    expect((await getRoutes({ origin: ORIGIN, destination: DEST })).errors).toEqual([]);
+    expect(tmap).toHaveBeenCalledTimes(2);
+  });
+});

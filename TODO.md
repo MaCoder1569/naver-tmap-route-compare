@@ -69,21 +69,25 @@
 
 ---
 
-## M3. 경로 API 서버 (`/api/routes`) — F2
+## M3. 경로 API 서버 (`/api/routes`) — F2 ✅
 > 목표: 서버만으로 두 회사 경로를 공통 모델로 받아볼 수 있다. (M1 픽스처, M2 필요)
 
-- [ ] `lib/routeOptions.ts`: 버튼 ↔ 네이버 `option` / TMAP `searchOption` 매핑의 유일한 출처
-- [ ] `lib/providers/naver.ts`, `lib/providers/tmap.ts` (키는 서버 env에서만)
-- [ ] `lib/normalize.ts`: 각 응답 → `RouteResult` (ms→s, `[lng,lat]`, m, 원)
-- [ ] `POST /api/routes` `{origin, destination, options?}` → `{results, errors}`
-  - [ ] `Promise.allSettled` + 타임아웃 5s, 한쪽 실패 시 `errors`에 기록
-  - [ ] 60초 캐시, IP 레이트리밋
-  - [ ] 첫 요청은 네이버 3옵션 묶음 호출, 이후 옵션은 요청한 것만
-- [ ] `USE_FIXTURES=1` 모드: 외부 호출 대신 `fixtures/` 응답 사용
+- [x] `lib/routeOptions.ts`: 버튼 ↔ 네이버 `option` / TMAP `searchOption` 매핑의 유일한 출처
+- [x] `lib/providers/{naver,tmap}.ts` (키는 서버 env에서만), `http.ts`(에러에 키·헤더 미포함)
+- [x] `lib/normalize.ts`: 각 응답 → `RouteResult` (ms→s, `[lng,lat]`, m, 원, TMAP 구간 중복 좌표 제거)
+- [x] `lib/routeService.ts` / `lib/routeRequest.ts`
+  - [x] `Promise.allSettled` + 타임아웃 5s, 한쪽 실패 시 `errors`에 기록
+  - [x] 60초 캐시(실패는 캐시 안 함), IP 레이트리밋 분당 10회
+  - [x] 첫 요청은 네이버 3옵션 묶음 호출, 이후 옵션은 요청한 것만 (4개 이상이면 3개씩 나눠 호출)
+  - [x] 좌표·옵션 검증(국내 범위 밖이면 400)
+- [x] `POST /api/routes` `{origin, destination, options?}` → `{results, errors}`
+- [x] `USE_FIXTURES=1` 모드: 외부 호출 대신 `fixtures/` 응답 사용
 
 **완료 기준**
-- 단위 테스트: 픽스처 → `RouteResult` 변환값 검증, 한쪽 provider가 throw/타임아웃이어도 다른 쪽 결과 반환
-- `curl -X POST localhost:3000/api/routes`(서울역→강남역)로 두 결과 확인 (실키 / 픽스처 모드 각각)
+- [x] 단위 테스트: 픽스처 → `RouteResult` 변환값 검증, 한쪽 provider가 throw/타임아웃이어도 다른 쪽 결과 반환
+- [x] `curl -X POST localhost:3000/api/routes`(서울역→강남역)로 두 결과 확인 (실키 / 픽스처 모드 각각), 레이트리밋 11번째 429 확인
+
+**참고**: 이 클라우드 세션에서 서버를 띄워 실제 API를 부르려면 `NODE_USE_ENV_PROXY=1`이 필요하다(로컬·Vercel에서는 불필요).
 
 ---
 

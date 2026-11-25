@@ -37,6 +37,13 @@ npm test           # 테스트 (Vitest)
 npm run lint && npm run typecheck && npm run build
 ```
 
+키 없이 화면·API를 돌려보려면 저장된 응답을 쓴다:
+```bash
+USE_FIXTURES=1 npm run dev
+curl -X POST localhost:3000/api/routes -H 'content-type: application/json' \
+  -d '{"origin":{"lng":126.9707,"lat":37.5547},"destination":{"lng":127.0276,"lat":37.4979}}'
+```
+
 API 키 동작 확인과 테스트 픽스처 갱신(서울역→강남역):
 ```bash
 bash scripts/check-naver.sh   # 네이버 Directions 5
@@ -52,7 +59,7 @@ bash scripts/check-opinet.sh  # 오피넷 반경 주유소
 - [x] 설계서 초안
 - [x] API 키 발급 및 동작 확인 (무료량·한도 확인과 "큰길" 매핑 결정은 남음)
 - [x] 프로젝트 초기 세팅 (M0, M2 — [TODO.md](./TODO.md))
-- [ ] 경로 비교 · 지도 표시
+- [ ] 경로 비교 · 지도 표시 (M3 서버 API 완료, 화면은 M4·M5)
 - [ ] 옵션 전환
 - [ ] 주유소 표시
 - [ ] 앱 딥링크 · 배포
