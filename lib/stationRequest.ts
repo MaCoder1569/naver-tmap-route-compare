@@ -1,0 +1,45 @@
+/** /api/stations 요청 본문 검증 */
+import { OPINET_FUEL_CODES } from "@/lib/config";
+import { BOUNDS, BadRequestError } from "@/lib/routeRequest";
+import type { StationRequest } from "@/lib/stationService";
+import type { FuelType, LngLat, Provider } from "@/lib/types";
+
+const MAX_ROUTES = 2;
+const MAX_POINTS = 20_000;
+
+function parsePath(v: unknown): LngLat[] {
+  if (!Array.isArray(v) || v.length < 2 || v.length > MAX_POINTS) {
+    throw new BadRequestError(`path 는 좌표 2~${MAX_POINTS}개 배열이어야 합니다.`);
+  }
+  return v.map((p) => {
+    if (!Array.isArray(p) || p.length !== 2) throw new BadRequestError("path 좌표는 [lng, lat] 이어야 합니다.");
+    const [lng, lat] = p;
+    if (typeof lng !== "number" || typeof lat !== "number" || !Number.isFinite(lng) || !Number.isFinite(lat)) {
+      throw new BadRequestError("path 좌표는 숫자여야 합니다.");
+    }
+    if (lng < BOUNDS.minLng || lng > BOUNDS.maxLng || lat < BOUNDS.minLat || lat > BOUNDS.maxLat) {
+      throw new BadRequestError("path 가 국내 좌표 범위를 벗어났습니다.");
+    }
+    return [lng, lat] as LngLat;
+  });
+}
+
+export function parseStationRequest(body: unknown): StationRequest {
+  if (typeof body !== "object" || body === null) throw new BadRequestError("요청 본문이 JSON 객체가 아닙니다.");
+  const b = body as Record<string, unknown>;
+  if (typeof b.fuel !== "string" || !(b.fuel in OPINET_FUEL_CODES)) {
+    throw new BadRequestError(`fuel 은 ${Object.keys(OPINET_FUEL_CODES).join(", ")} 중 하나여야 합니다.`);
+  }
+  if (!Array.isArray(b.routes) || b.routes.length < 1 || b.routes.length > MAX_ROUTES) {
+    throw new BadRequestError(`routes 는 1~${MAX_ROUTES}개여야 합니다.`);
+  }
+  const seen = new Set<Provider>();
+  const routes = b.routes.map((r: unknown): StationRequest["routes"][number] => {
+    const provider = (r as { provider?: unknown })?.provider;
+    if (provider !== "naver" && provider !== "tmap") throw new BadRequestError("provider 는 naver 또는 tmap 이어야 합니다.");
+    if (seen.has(provider)) throw new BadRequestError("같은 provider 가 두 번 들어 있습니다.");
+    seen.add(provider);
+    return { provider, path: parsePath((r as { path?: unknown }).path) };
+  });
+  return { routes, fuel: b.fuel as FuelType };
+}

@@ -135,15 +135,15 @@
 
 ---
 
-## M7. 주유소 API (`/api/stations`) — F5 서버
+## M7. 주유소 API (`/api/stations`) — F5 서버 ✅
 > 목표: 경로를 주면 500m 이내 주유소 목록이 나온다. (M2 필요, UI와 독립)
 
-- [ ] `lib/providers/opinet.ts`: `aroundAll.do` 호출 (좌표 KATEC 변환은 `lib/geo.ts`에서만)
-- [ ] `POST /api/stations` `{provider, path, fuel}` → `RouteStations`
-  - [ ] 샘플점별 호출(동시성 5), ID 중복 제거, WGS84 변환
-  - [ ] 경로까지 500m 초과 제외, `distAlongRouteM` 계산·정렬
-  - [ ] 샘플점(좌표 3자리 반올림)+유종 키로 10분 캐시
-- [ ] 오피넷 일일 한도(**하루 300회**)에 맞춰 샘플 간격·최대 점수·반경 재설계 (`lib/config.ts`) — 현재 설계는 비교 1회 최대 80회
+- [x] `lib/providers/opinet.ts`: `aroundAll.do` 호출 (좌표 KATEC 변환은 `lib/geo.ts`에서만)
+- [x] `POST /api/stations` `{routes: [{provider, path}], fuel}` → `RouteStations[]` (두 경로 한 요청)
+  - [x] 조회 중심점별 호출(동시성 5), ID 중복 제거, WGS84 변환
+  - [x] 경로까지 500m 초과 제외, `distAlongRouteM` 계산·정렬
+  - [x] 중심점(좌표 3자리 반올림)+유종 키로 10분 캐시
+- [x] 오피넷 일일 한도(**하루 300회**)에 맞춰 샘플 간격·최대 점수·반경 재설계 (`lib/config.ts`) — 반경 5km(실측 최대), 두 경로 공유 중심점, 1회 최대 12건, 서버 하루 280회 예산 (DESIGN 3.3)
 
 **완료 기준**
 - 단위 테스트: 오피넷 픽스처 정규화, 중복 제거, 500m 필터, 캐시 적중 시 재호출 없음

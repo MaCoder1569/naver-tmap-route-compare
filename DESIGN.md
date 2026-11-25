@@ -90,19 +90,21 @@ interface RouteStations { provider: Provider; stations: GasStation[] }
 - 네이버 SDK를 못 불러오면(키 없음, 도메인 미등록, 네트워크 차단) 배경 없이 경로·마커만 그리는 간이 지도(`SvgMapAdapter`)로 대신하고 안내 문구를 띄운다. SDK 주소 파라미터 `ncpKeyId`는 실기기에서 확인 필요(`lib/config.ts` `NAVER_MAP_SDK`)
 - 주유소 마커가 많으면 클러스터링, 줌 레벨 낮을 땐 경로별 최저가 3곳만 표시.
 
-### 3.3 경로 주변 주유소 찾기 알고리즘 (`/api/stations`)
-1. 경로 path를 turf `along`으로 **약 3km 간격 샘플점** 생성(출발·도착점 포함, 장거리면 간격 늘려 최대 40점). → `lib/geo.ts` `samplePath`
-2. 각 샘플점을 KATEC으로 변환 → 오피넷 `aroundAll.do`(반경 2km, 유종 지정) 호출, 동시성 5개로 제한.
+### 3.3 경로 주변 주유소 찾기 알고리즘 (`/api/stations`, M7에서 하루 300회 한도에 맞춰 재설계)
+1. 화면에 보이는 경로(1~2개)를 **한 요청으로** 받는다. 두 경로를 함께 덮는 **조회 중심점**을 만든다(`lib/geo.ts` `coverCenters`): 경로를 500m 간격으로 걸으며 아직 덮이지 않은 점을 만나면 그 점에서 4.5km 앞 경로 위에 중심점을 둔다(반경 5km − 경로 허용 500m = 4.5km). 중심점 간격은 약 9km, 두 경로가 겹치는 구간은 중심점을 함께 쓴다.
+2. 각 중심점을 KATEC으로 변환 → 오피넷 `aroundAll.do`(반경 **5km**, 유종 지정) 호출, 동시성 5개로 제한.
 3. 결과를 주유소 ID로 중복 제거 → WGS84로 변환.
-4. turf `pointToLineDistance`로 경로까지 거리 계산, **500m 초과 제외**, `distAlongRouteM` 계산 후 정렬.
-5. 두 경로가 공유하는 주유소는 공통 표시(양쪽 색 테두리).
-6. 캐시: 샘플점(좌표 3자리 반올림)+유종 키로 10분 캐시 → 호출 수 절약(유가는 자주 바뀌지 않음).
+4. turf `pointToLineDistance`로 경로별 거리 계산, **500m 초과 제외**, `distAlongRouteM` 순 정렬.
+5. 두 경로가 공유하는 주유소는 공통 표시(양쪽 색 테두리, 화면에서 ID로 판단).
+6. 캐시: 중심점(좌표 3자리 반올림)+유종 키로 10분 캐시.
+7. 호출 수 제한: 주유소 보기 1회 최대 **12곳**(두 경로 합계, 약 100km 경로까지 빈틈 없음. 넘으면 고르게 골라 일부 구간만 조회하고 `partial` 표시). 서버가 한국 날짜 기준 하루 호출 수를 세어 **280회**를 넘으면 부르지 않는다(서버 인스턴스 메모리 기준).
+- 서울역→강남역 실측: 두 경로 합쳐 중심점 3~4곳 → 오피넷 3~4회 (기존 설계는 최대 80회).
 - 주유소는 **사용자가 "주유소 보기"를 눌렀을 때만** 불러온다(오피넷 하루 300회 한도, 2026-11-25 사용자 결정). 경로를 바꾸면 기존 주유소 표시는 지우고, 다시 누르면 현재 경로 기준으로 불러온다(로딩 표시).
 
 ### 3.4 서버 API
 - `GET /api/places?q=` → `[{name,address,lat,lng}]` (300ms 디바운스, 2글자 이상)
 - `POST /api/routes` `{origin, destination}` → `{results: RouteResult[], errors}` (`Promise.allSettled`, 타임아웃 5s, 60s 캐시)
-- `POST /api/stations` `{provider, path, fuel}` → `RouteStations`
+- `POST /api/stations` `{routes: [{provider, path}], fuel}` → `{routes: RouteStations[], fuel, partial, fetchedAt}` (두 경로가 조회 중심점을 함께 쓰도록 한 요청으로, IP당 분당 5회)
 - IP 기준 레이트리밋(분당 10회 비교)으로 유료 과금 폭주 방지
 
 ### 3.5 경로 옵션 매핑 (문서 확인 후 확정)
@@ -164,7 +166,7 @@ components/map/{MapAdapter.ts,NaverMapAdapter.ts}
 ```
 
 ## 6. 비용·호출량 (비교 1회 기준)
-- 첫 화면: 네이버 Directions 1(3옵션 묶음) + TMAP 경로 1, 이후 옵션 버튼 클릭마다 최대 각 1건 + 오피넷 최대 약 80건(경로 2개 × 최대 40점, 캐시로 감소)
+- 첫 화면: 네이버 Directions 1(3옵션 묶음) + TMAP 경로 1, 이후 옵션 버튼 클릭마다 최대 각 1건. 오피넷은 "주유소 보기" 1회에 최대 12건(서울 시내 비교는 3~4건, 10분 캐시)
 - 오피넷 일일 한도가 낮으면 샘플 간격 확대 / 공통 구간 샘플 공유 / 결과 캐시로 대응
 
 ## 7. 일정 (MVP 약 2~3주)
@@ -184,8 +186,9 @@ components/map/{MapAdapter.ts,NaverMapAdapter.ts}
 - [x] 오피넷 API 키 발급, `aroundAll.do` 호출 확인 (2026-11-25, `scripts/check-opinet.sh`) — 파라미터 `code`(키)·`out=json`·`x`·`y`(KATEC)·`radius`(m)·`prodcd`(B027 휘발유)·`sort`. 응답 `RESULT.OIL[]`: `UNI_ID`, `POLL_DIV_CD`(브랜드 코드), `OS_NM`, `PRICE`, `DISTANCE`(m), `GIS_X_COOR`/`GIS_Y_COOR`(KATEC)
 - [x] 오피넷 일일 호출 한도: **하루 300회** (사용자 확인, 2026-11-25). 지금 설계(경로 2개 × 최대 40점 = 비교 1회 최대 80회)로는 하루 3~4번 비교에 한도가 찬다 → M7에서 샘플 수 축소·반경 확대·캐시 재사용 등으로 재설계 필요
 - [x] 네이버·TMAP 무료량은 개발·테스트에 충분 (사용자 확인)
-- [ ] 오피넷 반경 최대값 (문서/실측 필요)
-  (KATEC proj4 정의는 `lib/config.ts` `KATEC_PROJ`에 가정값으로 둠 — 오피넷 응답 좌표를 실제 위치와 대조해 확인)
+- [x] 오피넷 반경 최대값: **5km** (2026-11-25, `RADIUS=10000 scripts/check-opinet.sh` 1회 — 10km를 요청해도 최대 4,974m까지만, 서울역 기준 47곳)
+- [x] KATEC proj4 정의(`lib/config.ts` `KATEC_PROJ`): 변환한 GS칼텍스 서계주유소 좌표가 TMAP POI 좌표와 약 4m 차이 (2026-11-25)
+- `aroundAll.do` 응답에는 가격 기준시각이 없다 → 화면에는 조회 시각을 표시
 - [ ] 약관: 네이버 지도 위 TMAP 경로 표시, 유가 데이터 표시·캐싱 허용 범위
 - [ ] TMAP URL Scheme / 네이버 경유지 파라미터 실기기 검증
 

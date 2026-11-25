@@ -3,6 +3,8 @@
  * 필드는 M1에서 실제 응답(fixtures/)으로 확인한 것만 쓴다.
  */
 import { optionIdFromNaverCode, type RouteOptionId } from "@/lib/routeOptions";
+import { OPINET_BRANDS } from "@/lib/config";
+import { katecToWgs84 } from "@/lib/geo";
 import type { LngLat, Place, RouteResult } from "@/lib/types";
 
 export class ProviderResponseError extends Error {
@@ -131,4 +133,38 @@ export function normalizePois(raw: unknown | null): Place[] {
     });
   }
   return places;
+}
+
+/** 오피넷 aroundAll 한 건 (경로 거리 계산 전) */
+export interface OpinetStation {
+  id: string;
+  name: string;
+  brand: string;
+  lng: number;
+  lat: number;
+  price: number;
+}
+
+/** 오피넷 aroundAll.do 응답 → 주유소 목록 (KATEC → WGS84) */
+export function normalizeOpinetAround(raw: unknown): OpinetStation[] {
+  const oil = (raw as { RESULT?: { OIL?: unknown } })?.RESULT?.OIL;
+  if (!Array.isArray(oil)) throw new ProviderResponseError("오피넷 응답 형식이 올바르지 않습니다.");
+  const out: OpinetStation[] = [];
+  for (const o of oil as Record<string, unknown>[]) {
+    const x = Number(o.GIS_X_COOR);
+    const y = Number(o.GIS_Y_COOR);
+    const price = Number(o.PRICE);
+    if (!o.UNI_ID || !Number.isFinite(x) || !Number.isFinite(y)) continue;
+    const [lng, lat] = katecToWgs84([x, y]);
+    const code = String(o.POLL_DIV_CD ?? "");
+    out.push({
+      id: String(o.UNI_ID),
+      name: String(o.OS_NM ?? "").trim(),
+      brand: OPINET_BRANDS[code] ?? code,
+      lng,
+      lat,
+      price: Number.isFinite(price) && price > 0 ? price : NaN,
+    });
+  }
+  return out;
 }

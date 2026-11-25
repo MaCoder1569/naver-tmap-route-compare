@@ -1,0 +1,21 @@
+/** 오피넷 반경 내 주유소 클라이언트 (서버 전용). 좌표 KATEC 변환은 lib/geo.ts 에서만 한다. */
+import { ENDPOINTS, OPINET_FUEL_CODES, STATION_SEARCH } from "@/lib/config";
+import { getServerEnv } from "@/lib/env";
+import { wgs84ToKatec } from "@/lib/geo";
+import { readJson } from "@/lib/providers/http";
+import type { FuelType, LngLat } from "@/lib/types";
+
+export async function fetchOpinetAround(center: LngLat, fuel: FuelType, signal?: AbortSignal): Promise<unknown> {
+  const [x, y] = wgs84ToKatec(center);
+  const params = new URLSearchParams({
+    code: getServerEnv("OPINET_KEY"),
+    out: "json",
+    x: x.toFixed(1),
+    y: y.toFixed(1),
+    radius: String(STATION_SEARCH.searchRadiusM),
+    prodcd: OPINET_FUEL_CODES[fuel],
+    sort: "1",
+  });
+  const res = await fetch(`${ENDPOINTS.opinetAround.url}?${params}`, { signal, cache: "no-store" });
+  return readJson(res, "오피넷");
+}

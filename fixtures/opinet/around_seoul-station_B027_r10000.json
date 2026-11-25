@@ -1,0 +1,429 @@
+{
+  "RESULT": {
+    "OIL": [
+      {
+        "UNI_ID": "A0000134",
+        "POLL_DIV_CD": "SOL",
+        "OS_NM": "구도일주유소 두꺼비",
+        "PRICE": 1832,
+        "DISTANCE": 4239.2,
+        "GIS_X_COOR": 305218.00000,
+        "GIS_Y_COOR": 552080.00000
+      },
+      {
+        "UNI_ID": "A0000623",
+        "POLL_DIV_CD": "HDO",
+        "OS_NM": "(주)가재울뉴타운주유소",
+        "PRICE": 1839,
+        "DISTANCE": 4731.5,
+        "GIS_X_COOR": 305012.27631,
+        "GIS_Y_COOR": 552875.56755
+      },
+      {
+        "UNI_ID": "A0000178",
+        "POLL_DIV_CD": "SOL",
+        "OS_NM": "(주)미래아스팔트 신우주유소",
+        "PRICE": 1839,
+        "DISTANCE": 4968.2,
+        "GIS_X_COOR": 305374.00296,
+        "GIS_Y_COOR": 553878.99534
+      },
+      {
+        "UNI_ID": "A0000146",
+        "POLL_DIV_CD": "SKE",
+        "OS_NM": "마포시엠주유소",
+        "PRICE": 1839,
+        "DISTANCE": 4760.0,
+        "GIS_X_COOR": 304529.00296,
+        "GIS_Y_COOR": 551378.99534
+      },
+      {
+        "UNI_ID": "A0000716",
+        "POLL_DIV_CD": "HDO",
+        "OS_NM": "코리아상사 연세주유소",
+        "PRICE": 1844,
+        "DISTANCE": 3711.3,
+        "GIS_X_COOR": 306201.60000,
+        "GIS_Y_COOR": 552886.90000
+      },
+      {
+        "UNI_ID": "A0000747",
+        "POLL_DIV_CD": "SKE",
+        "OS_NM": "중앙에너비스 동교지점",
+        "PRICE": 1845,
+        "DISTANCE": 3917.5,
+        "GIS_X_COOR": 305380.38440,
+        "GIS_Y_COOR": 551379.72590
+      },
+      {
+        "UNI_ID": "A0000746",
+        "POLL_DIV_CD": "SKE",
+        "OS_NM": "삼미상사(주)서부주유소",
+        "PRICE": 1845,
+        "DISTANCE": 4798.0,
+        "GIS_X_COOR": 304686.00610,
+        "GIS_Y_COOR": 552250.88440
+      },
+      {
+        "UNI_ID": "A0009097",
+        "POLL_DIV_CD": "SKE",
+        "OS_NM": "약수주유소",
+        "PRICE": 1864,
+        "DISTANCE": 3752.4,
+        "GIS_X_COOR": 312977.50000,
+        "GIS_Y_COOR": 551214.90000
+      },
+      {
+        "UNI_ID": "A0006093",
+        "POLL_DIV_CD": "SOL",
+        "OS_NM": "다산주유소",
+        "PRICE": 1864,
+        "DISTANCE": 4102.8,
+        "GIS_X_COOR": 313235.57724,
+        "GIS_Y_COOR": 551751.50480
+      },
+      {
+        "UNI_ID": "A0000627",
+        "POLL_DIV_CD": "SKE",
+        "OS_NM": "행촌제2주유소",
+        "PRICE": 1868,
+        "DISTANCE": 2670.4,
+        "GIS_X_COOR": 306681.64969,
+        "GIS_Y_COOR": 551500.16266
+      },
+      {
+        "UNI_ID": "A0000744",
+        "POLL_DIV_CD": "SKE",
+        "OS_NM": "(주)안국에너지 삼보셀프주유소",
+        "PRICE": 1868,
+        "DISTANCE": 3788.1,
+        "GIS_X_COOR": 305651.99880,
+        "GIS_Y_COOR": 551956.22080
+      },
+      {
+        "UNI_ID": "A0000585",
+        "POLL_DIV_CD": "HDO",
+        "OS_NM": "㈜제일주유소",
+        "PRICE": 1879,
+        "DISTANCE": 4499.9,
+        "GIS_X_COOR": 306891.40000,
+        "GIS_Y_COOR": 554603.60000
+      },
+      {
+        "UNI_ID": "A0000737",
+        "POLL_DIV_CD": "GSC",
+        "OS_NM": "남정주유소",
+        "PRICE": 1879,
+        "DISTANCE": 4607.8,
+        "GIS_X_COOR": 305302.37910,
+        "GIS_Y_COOR": 553147.12270
+      },
+      {
+        "UNI_ID": "A0000632",
+        "POLL_DIV_CD": "SOL",
+        "OS_NM": "문화촌주유소",
+        "PRICE": 1884,
+        "DISTANCE": 4931.6,
+        "GIS_X_COOR": 307336.23420,
+        "GIS_Y_COOR": 555316.10080
+      },
+      {
+        "UNI_ID": "A0000182",
+        "POLL_DIV_CD": "SOL",
+        "OS_NM": "염리동주유소",
+        "PRICE": 1889,
+        "DISTANCE": 2464.0,
+        "GIS_X_COOR": 306957.00000,
+        "GIS_Y_COOR": 549868.00000
+      },
+      {
+        "UNI_ID": "A0009073",
+        "POLL_DIV_CD": "SOL",
+        "OS_NM": "장충드림주유소",
+        "PRICE": 1898,
+        "DISTANCE": 2939.3,
+        "GIS_X_COOR": 312122.41910,
+        "GIS_Y_COOR": 551401.19770
+      },
+      {
+        "UNI_ID": "A0000568",
+        "POLL_DIV_CD": "SKE",
+        "OS_NM": "광호주유소",
+        "PRICE": 1898,
+        "DISTANCE": 4182.3,
+        "GIS_X_COOR": 306250.70100,
+        "GIS_Y_COOR": 553685.11160
+      },
+      {
+        "UNI_ID": "A0000591",
+        "POLL_DIV_CD": "SKE",
+        "OS_NM": "연희주유소",
+        "PRICE": 1898,
+        "DISTANCE": 3737.4,
+        "GIS_X_COOR": 305897.78250,
+        "GIS_Y_COOR": 552422.03220
+      },
+      {
+        "UNI_ID": "A0000230",
+        "POLL_DIV_CD": "HDO",
+        "OS_NM": "HD현대오일뱅크㈜직영 한강셀프주유소",
+        "PRICE": 1898,
+        "DISTANCE": 3124.1,
+        "GIS_X_COOR": 307022.87110,
+        "GIS_Y_COOR": 548580.41280
+      },
+      {
+        "UNI_ID": "A0000120",
+        "POLL_DIV_CD": "SOL",
+        "OS_NM": "마포주유소",
+        "PRICE": 1899,
+        "DISTANCE": 1386.6,
+        "GIS_X_COOR": 307926.40920,
+        "GIS_Y_COOR": 550358.41590
+      },
+      {
+        "UNI_ID": "A0000129",
+        "POLL_DIV_CD": "SKE",
+        "OS_NM": "SK에너지(주) 양지주유소",
+        "PRICE": 1899,
+        "DISTANCE": 2396.1,
+        "GIS_X_COOR": 307294.00000,
+        "GIS_Y_COOR": 549386.00000
+      },
+      {
+        "UNI_ID": "A0000925",
+        "POLL_DIV_CD": "GSC",
+        "OS_NM": "GS칼텍스㈜ 서계주유소",
+        "PRICE": 1914,
+        "DISTANCE": 302.2,
+        "GIS_X_COOR": 309091.87470,
+        "GIS_Y_COOR": 550512.98912
+      },
+      {
+        "UNI_ID": "A0032673",
+        "POLL_DIV_CD": "SOL",
+        "OS_NM": "용강주유소",
+        "PRICE": 1914,
+        "DISTANCE": 3099.0,
+        "GIS_X_COOR": 306420.88543,
+        "GIS_Y_COOR": 549507.50371
+      },
+      {
+        "UNI_ID": "A0000229",
+        "POLL_DIV_CD": "HDO",
+        "OS_NM": "HD현대오일뱅크㈜직영 한남동주유소",
+        "PRICE": 1924,
+        "DISTANCE": 3000.1,
+        "GIS_X_COOR": 312083.17100,
+        "GIS_Y_COOR": 549780.04590
+      },
+      {
+        "UNI_ID": "A0000240",
+        "POLL_DIV_CD": "HDO",
+        "OS_NM": "HD현대오일뱅크(주)직영 소월길주유소",
+        "PRICE": 1924,
+        "DISTANCE": 619.6,
+        "GIS_X_COOR": 309869.48290,
+        "GIS_Y_COOR": 550725.54160
+      },
+      {
+        "UNI_ID": "A0009071",
+        "POLL_DIV_CD": "HDO",
+        "OS_NM": "HD현대오일뱅크㈜직영 장원주유소",
+        "PRICE": 1931,
+        "DISTANCE": 3393.5,
+        "GIS_X_COOR": 312642.36970,
+        "GIS_Y_COOR": 550902.45880
+      },
+      {
+        "UNI_ID": "A0000163",
+        "POLL_DIV_CD": "SKE",
+        "OS_NM": "(주)만성상사 대흥주유소",
+        "PRICE": 1934,
+        "DISTANCE": 2867.0,
+        "GIS_X_COOR": 306535.84795,
+        "GIS_Y_COOR": 549848.91700
+      },
+      {
+        "UNI_ID": "A0000173",
+        "POLL_DIV_CD": "HDO",
+        "OS_NM": "에스에스오토셀프",
+        "PRICE": 1939,
+        "DISTANCE": 3400.9,
+        "GIS_X_COOR": 305885.50000,
+        "GIS_Y_COOR": 550277.00000
+      },
+      {
+        "UNI_ID": "A0009433",
+        "POLL_DIV_CD": "SKE",
+        "OS_NM": "(주)중앙에너비스 혜화주유소",
+        "PRICE": 1948,
+        "DISTANCE": 4394.2,
+        "GIS_X_COOR": 311970.75220,
+        "GIS_Y_COOR": 554223.60260
+      },
+      {
+        "UNI_ID": "A0009100",
+        "POLL_DIV_CD": "SKE",
+        "OS_NM": "동일석유㈜퇴계로주유소",
+        "PRICE": 1963,
+        "DISTANCE": 2462.9,
+        "GIS_X_COOR": 311596.07290,
+        "GIS_Y_COOR": 551523.93330
+      },
+      {
+        "UNI_ID": "A0009076",
+        "POLL_DIV_CD": "SOL",
+        "OS_NM": "진심self주유소",
+        "PRICE": 1974,
+        "DISTANCE": 4974.3,
+        "GIS_X_COOR": 314106.34800,
+        "GIS_Y_COOR": 551854.73986
+      },
+      {
+        "UNI_ID": "A0026419",
+        "POLL_DIV_CD": "SOL",
+        "OS_NM": "삼선주유소",
+        "PRICE": 1999,
+        "DISTANCE": 4809.5,
+        "GIS_X_COOR": 312370.45798,
+        "GIS_Y_COOR": 554432.14730
+      },
+      {
+        "UNI_ID": "A0000069",
+        "POLL_DIV_CD": "SKE",
+        "OS_NM": "자하문주유소",
+        "PRICE": 1999,
+        "DISTANCE": 4655.3,
+        "GIS_X_COOR": 308720.65930,
+        "GIS_Y_COOR": 555396.31500
+      },
+      {
+        "UNI_ID": "A0000225",
+        "POLL_DIV_CD": "GSC",
+        "OS_NM": "(주)영원 풍기주유소",
+        "PRICE": 2098,
+        "DISTANCE": 2233.0,
+        "GIS_X_COOR": 308519.90000,
+        "GIS_Y_COOR": 548660.40000
+      },
+      {
+        "UNI_ID": "A0000245",
+        "POLL_DIV_CD": "SKE",
+        "OS_NM": "(주)신태성주유소",
+        "PRICE": 2148,
+        "DISTANCE": 2448.9,
+        "GIS_X_COOR": 308214.00000,
+        "GIS_Y_COOR": 548551.10000
+      },
+      {
+        "UNI_ID": "A0009101",
+        "POLL_DIV_CD": "SKE",
+        "OS_NM": "장충주유소",
+        "PRICE": 2179,
+        "DISTANCE": 3334.0,
+        "GIS_X_COOR": 312473.31340,
+        "GIS_Y_COOR": 551628.70330
+      },
+      {
+        "UNI_ID": "A0000316",
+        "POLL_DIV_CD": "GSC",
+        "OS_NM": "SJ오일(주) 여의도주유소",
+        "PRICE": 2235,
+        "DISTANCE": 4820.2,
+        "GIS_X_COOR": 305223.00000,
+        "GIS_Y_COOR": 548121.00000
+      },
+      {
+        "UNI_ID": "A0000206",
+        "POLL_DIV_CD": "SKE",
+        "OS_NM": "(주)남경주유소",
+        "PRICE": 2248,
+        "DISTANCE": 4376.0,
+        "GIS_X_COOR": 311736.00000,
+        "GIS_Y_COOR": 547168.00000
+      },
+      {
+        "UNI_ID": "A0009096",
+        "POLL_DIV_CD": "SKE",
+        "OS_NM": "신당동주유소",
+        "PRICE": 2254,
+        "DISTANCE": 4186.1,
+        "GIS_X_COOR": 313302.00000,
+        "GIS_Y_COOR": 551826.70000
+      },
+      {
+        "UNI_ID": "A0000223",
+        "POLL_DIV_CD": "SKE",
+        "OS_NM": "동자동주유소",
+        "PRICE": 2295,
+        "DISTANCE": 517.5,
+        "GIS_X_COOR": 309388.36980,
+        "GIS_Y_COOR": 550271.43170
+      },
+      {
+        "UNI_ID": "A0009392",
+        "POLL_DIV_CD": "GSC",
+        "OS_NM": "(주)옥수하이웨이스테이션",
+        "PRICE": 2295,
+        "DISTANCE": 3907.5,
+        "GIS_X_COOR": 312830.91480,
+        "GIS_Y_COOR": 549204.65048
+      },
+      {
+        "UNI_ID": "A0009279",
+        "POLL_DIV_CD": "GSC",
+        "OS_NM": "금호주유소",
+        "PRICE": 2295,
+        "DISTANCE": 4888.5,
+        "GIS_X_COOR": 314060.33400,
+        "GIS_Y_COOR": 549891.91640
+      },
+      {
+        "UNI_ID": "A0000228",
+        "POLL_DIV_CD": "SKE",
+        "OS_NM": "에너비스",
+        "PRICE": 2297,
+        "DISTANCE": 3753.8,
+        "GIS_X_COOR": 312359.00000,
+        "GIS_Y_COOR": 548665.00000
+      },
+      {
+        "UNI_ID": "A0000238",
+        "POLL_DIV_CD": "SKE",
+        "OS_NM": "한남지점",
+        "PRICE": 2297,
+        "DISTANCE": 3830.8,
+        "GIS_X_COOR": 312355.00000,
+        "GIS_Y_COOR": 548525.00000
+      },
+      {
+        "UNI_ID": "A0010027",
+        "POLL_DIV_CD": "GSC",
+        "OS_NM": "(주)대양씨앤씨 사직주유소",
+        "PRICE": 2385,
+        "DISTANCE": 2228.3,
+        "GIS_X_COOR": 308915.00000,
+        "GIS_Y_COOR": 552974.00000
+      },
+      {
+        "UNI_ID": "A0000221",
+        "POLL_DIV_CD": "SKE",
+        "OS_NM": "한석주유소",
+        "PRICE": 2390,
+        "DISTANCE": 3728.1,
+        "GIS_X_COOR": 308754.80000,
+        "GIS_Y_COOR": 547075.70000
+      },
+      {
+        "UNI_ID": "A0009047",
+        "POLL_DIV_CD": "GSC",
+        "OS_NM": "필동주유소",
+        "PRICE": 2438,
+        "DISTANCE": 2144.4,
+        "GIS_X_COOR": 311288.41460,
+        "GIS_Y_COOR": 551440.89550
+      }
+    ]
+  }
+}

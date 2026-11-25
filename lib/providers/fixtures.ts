@@ -35,3 +35,8 @@ export async function fixtureTmapRoute(searchOption: string): Promise<unknown> {
 export async function fixtureTmapPois(): Promise<unknown> {
   return readFixture("tmap/pois_gangnam.json");
 }
+
+/** 오피넷: 서울역 반경 5km 휘발유 응답 (유종·좌표와 상관없이) */
+export async function fixtureOpinetAround(): Promise<unknown> {
+  return readFixture("opinet/around_seoul-station_B027_r10000.json");
+}

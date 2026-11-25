@@ -4,7 +4,7 @@ import type { RouteRequest } from "@/lib/routeService";
 import type { LngLat } from "@/lib/types";
 
 /** 대한민국 대략 범위 (WGS84) */
-const BOUNDS = { minLng: 124, maxLng: 132, minLat: 33, maxLat: 39 };
+export const BOUNDS = { minLng: 124, maxLng: 132, minLat: 33, maxLat: 39 };
 
 export class BadRequestError extends Error {}
 
