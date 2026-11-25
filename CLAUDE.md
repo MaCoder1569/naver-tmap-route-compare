@@ -59,7 +59,7 @@ components/map/{MapAdapter.ts,NaverMapAdapter.ts}
 - `lib/providers/{naver,tmap,opinet}.ts`: 외부 API 클라이언트. 각 공급사 응답은 바로 `lib/normalize.ts`에서 공통 모델(`RouteResult`, `GasStation`)로 변환한다. UI·API 응답에는 공급사 원본 형태를 노출하지 않는다.
 - `lib/routeOptions.ts`: 옵션 버튼 ↔ 네이버 `option` / TMAP `searchOption` 매핑의 **유일한 출처**. 지도 아래 버튼 줄("같이 비교", "네이버만", "TMAP만")은 이 설정에서 자동 생성한다.
 - `lib/geo.ts`: 좌표 변환·경로 샘플링·거리 계산.
-- `/api/stations` 알고리즘(3.3): 경로를 약 3km 간격(최대 40점)으로 샘플링 → 샘플점마다 오피넷 `aroundAll.do` 반경 2km(동시성 5) → 주유소 ID로 중복 제거 → 경로까지 500m 초과 제외 → `distAlongRouteM` 순 정렬. 이 수치들은 상수로 한 곳에 둔다.
+- `/api/stations` 알고리즘(3.3): 화면의 경로(1~2개)를 함께 덮는 조회 중심점(`coverCenters`, 500m 간격 샘플, 덮는 반경 4.25km, 1회 최대 12곳) → 중심점마다 오피넷 `aroundAll.do` 반경 5km(동시성 5) → 주유소 ID로 중복 제거 → 경로까지 500m 초과 제외 → `distAlongRouteM` 순 정렬. 하루 280회 예산(호출 전에 예약). 이 수치들은 `STATION_SEARCH` 상수 한 곳에 둔다.
 - 경로 결과를 먼저 보여주고 주유소는 이어서 비동기로 불러온다.
 - `lib/deeplink.ts`: 네이버 `nmap://route/car`(공식), TMAP `tmap://route`(비공식, 실기기 검증 전).
 - `components/map/MapAdapter.ts`: 지도 SDK 추상화(`drawRoute`, `addMarker`, `fitBounds`, `openPopup`). 컴포넌트는 SDK를 직접 호출하지 않는다(약관 문제 시 지도 엔진 교체 대비).
@@ -68,6 +68,6 @@ components/map/{MapAdapter.ts,NaverMapAdapter.ts}
 - **API 키는 서버에서만 사용한다.** 외부 API 호출은 Route Handler/`lib/providers`에서만 하고, 클라이언트 컴포넌트에서 직접 호출하지 않는다.
 - 좌표는 내부적으로 항상 **WGS84 `[lng, lat]`** 순서. 오피넷 KATEC 변환은 `lib/geo.ts`에서만 한다. 시간 단위는 초(네이버 ms → s 변환), 거리는 m, 요금은 원.
 - 두 공급사 호출은 `Promise.allSettled` + 타임아웃(5초)으로 처리해 한쪽이 실패해도 다른 쪽 결과를 반환한다(`errors` 배열에 실패 공급사 기록).
-- 비용 제어: 경로 60초, 오피넷 10분 캐시, IP 기준 레이트리밋(분당 비교 10회). 옵션 경로는 버튼 클릭 시에만 호출(lazy). 네이버는 첫 요청에 `traoptimal:trafast:traavoidtoll`을 묶어 호출.
+- 비용 제어: 서버 캐시 경로 60초, 오피넷 10분(브라우저는 지금 검색 결과만 메모리에 두고 재사용), IP 기준 레이트리밋(분당 비교 10회). 옵션 경로는 버튼 클릭 시에만 호출(lazy). 네이버는 첫 요청에 `traoptimal:trafast:traavoidtoll`을 묶어 호출.
 - 색상 규칙: 네이버 = 초록, TMAP = 파랑(경로·카드·주유소 마커 공통).
 - UI 문구는 한국어. API 결과는 "API 기준 경로"임을 표시한다(앱 추천경로와 다를 수 있음).

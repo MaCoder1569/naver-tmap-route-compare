@@ -105,6 +105,24 @@ describe("createStationService", () => {
     expect(provider.mock.calls.length).toBeLessThanOrEqual(19);
   });
 
+  it("시작할 때 캐시에 있던 중심점이 처리 중 만료돼 다시 부르면 그 호출도 예산에서 센다", async () => {
+    // 처음 한 번은 캐시에 있다고 답하고 그 뒤로는 없다고 답하는 캐시 (대기 중 만료를 흉내)
+    class ExpiringCache extends TtlCache<OpinetStation[]> {
+      private seen = new Set<string>();
+      override get(key: string) {
+        if (this.seen.has(key)) return super.get(key);
+        this.seen.add(key);
+        return [];
+      }
+    }
+    const provider = vi.fn(async () => around5k);
+    const counter = new DailyCounter(100);
+    const find = createStationService(provider, { cache: new ExpiringCache(600_000), counter });
+    await find(req);
+    expect(provider.mock.calls.length).toBeGreaterThan(0);
+    expect(100 - counter.remaining()).toBe(provider.mock.calls.length);
+  });
+
   it("일부 중심점만 실패하면 partial, 전부 실패하면 에러", async () => {
     let i = 0;
     const flaky = vi.fn(async () => {
