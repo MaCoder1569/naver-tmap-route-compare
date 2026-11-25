@@ -37,6 +37,13 @@ npm test           # 테스트 (Vitest)
 npm run lint && npm run typecheck && npm run build
 ```
 
+API 키 동작 확인과 테스트 픽스처 갱신(서울역→강남역):
+```bash
+bash scripts/check-naver.sh   # 네이버 Directions 5
+bash scripts/check-tmap.sh    # TMAP 경로(searchOption별)·POI
+bash scripts/check-opinet.sh  # 오피넷 반경 주유소
+```
+
 ## 문서
 - [설계서 초안](./DESIGN.md)
 - [구현 마일스톤 TODO](./TODO.md)

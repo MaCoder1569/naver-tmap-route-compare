@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# TMAP 자동차 경로(searchOption별) + POI 검색 동작 확인 + 픽스처 저장 (TODO.md M1)
+# 사용: bash scripts/check-tmap.sh
+source "$(dirname "$0")/_common.sh"
+require_key TMAP_APP_KEY
+
+TMP="$(mktemp)"; trap 'rm -f "$TMP"' EXIT
+
+route() {
+  local opt="$1" status
+  status=$(curl -sS -o "$TMP" -w "%{http_code}" -X POST "https://apis.openapi.sk.com/tmap/routes?version=1" \
+    -H "appKey: $TMAP_APP_KEY" -H "Content-Type: application/json" \
+    -d "{\"startX\":\"$ORIGIN_LNG\",\"startY\":\"$ORIGIN_LAT\",\"endX\":\"$DEST_LNG\",\"endY\":\"$DEST_LAT\",\"reqCoordType\":\"WGS84GEO\",\"resCoordType\":\"WGS84GEO\",\"searchOption\":\"$opt\",\"startName\":\"서울역\",\"endName\":\"강남역\"}")
+  echo "[searchOption=$opt] HTTP $status"
+  if [[ "$status" != 200 ]]; then jq -c . "$TMP"; return 0; fi
+  jq -c '.features[0].properties | {totalTime, totalDistance, totalFare, taxiFare}' "$TMP"
+  save_fixture "$TMP" "$ROOT/fixtures/tmap/route_seoul-gangnam_opt$opt.json"
+}
+
+for opt in 0 1 2 3 4 10; do route "$opt"; done
+
+status=$(curl -sS -o "$TMP" -w "%{http_code}" -G "https://apis.openapi.sk.com/tmap/pois" \
+  --data-urlencode "version=1" --data-urlencode "searchKeyword=강남역" --data-urlencode "count=5" \
+  -H "appKey: $TMAP_APP_KEY")
+echo "[POI 강남역] HTTP $status"
+if [[ "$status" == 200 ]]; then
+  save_fixture "$TMP" "$ROOT/fixtures/tmap/pois_gangnam.json"
+else
+  jq -c . "$TMP"
+fi

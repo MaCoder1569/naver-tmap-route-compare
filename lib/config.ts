@@ -13,10 +13,10 @@ export interface Endpoint {
 }
 
 export const ENDPOINTS = {
-  /** 네이버 NCP Maps Directions 5 (자동차) — 신규 Maps 상품 도메인 확인 필요 */
+  /** 네이버 NCP Maps Directions 5 (자동차) — 2026-11-25 실제 호출로 확인 (scripts/check-naver.sh) */
   naverDirections: {
     url: "https://maps.apigw.ntruss.com/map-direction/v1/driving",
-    verified: false,
+    verified: true,
   },
   /** TMAP 자동차 경로안내 (POST) */
   tmapRoutes: {

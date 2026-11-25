@@ -78,7 +78,7 @@ interface GasStation {
 }
 interface RouteStations { provider: Provider; stations: GasStation[] }
 ```
-- 네이버: `route.traoptimal[0].summary` + `path` (duration ms→s)
+- 네이버: `route.<option>[0].summary` + `path` (duration ms→s) — **2026-11-25 확인**: `summary`에 `distance`(m), `duration`(ms), `tollFare`, `taxiFare`, `fuelPrice`, `departureTime`, `bbox`, `path`는 `[lng, lat]` 배열, 그 밖에 `section`(도로별 혼잡도)·`guide`(회전 안내). 픽스처 `fixtures/naver/`
 - TMAP: `reqCoordType=resCoordType=WGS84GEO`, `features[0].properties` + LineString 좌표 연결
 
 ### 3.2 지도 표시
@@ -172,7 +172,9 @@ components/map/{MapAdapter.ts,NaverMapAdapter.ts}
 5. 딥링크·모바일 실기기 테스트 → 배포(Vercel)
 
 ## 8. 착수 전 확인 체크리스트
-- [ ] NCP 신규 Maps 상품 신청, Directions 5 엔드포인트·무료량
+- [x] NCP 신규 Maps 상품 신청, Directions 5 엔드포인트 — `https://maps.apigw.ntruss.com/map-direction/v1/driving`, 헤더 `x-ncp-apigw-api-key-id`/`x-ncp-apigw-api-key`. 5개 옵션(`traoptimal`·`trafast`·`traavoidtoll`·`tracomfort`·`traavoidcaronly`) 모두 응답, 한 요청에 `:`로 묶기 확인 (2026-11-25, `scripts/check-naver.sh`)
+- [ ] NCP Maps 무료 이용량 (콘솔에서 확인 필요)
+- [ ] TMAP 앱키 — 2026-11-25 경로·POI 모두 `403 INVALID_API_KEY`. 앱의 TMAP 상품 구독 여부 확인 중
 - [ ] TMAP 앱키, 자동차 경로 searchOption 전체 값(고속도로우선·최단거리·큰길 해당 값), 일일 무료량
 - [ ] 네이버 `tracomfort` ↔ TMAP `3 초보`가 "큰길"로 묶어도 될 만큼 비슷한지 실제 경로로 비교
 - [ ] 오피넷 API 키 발급, `aroundAll.do` 파라미터(반경 최대값)·일일 호출 한도·좌표계

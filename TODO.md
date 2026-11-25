@@ -34,9 +34,10 @@
 ## M1. API 키 발급 · 동작 확인 · 픽스처 수집
 > 목표: DESIGN.md 8장 가정을 실제 호출로 확인하고, 이후 테스트에 쓸 실제 응답을 저장한다.
 
-- [ ] 키 발급: NCP Maps(신규 Maps 상품), TMAP 앱키, 오피넷 키
-- [ ] `scripts/check-*.sh`: 서울역→강남역으로 각 API 호출하는 curl 스크립트
-  - [ ] 네이버 Directions 5 (`traoptimal:trafast:traavoidtoll` 묶음 호출)
+- [x] 키 발급: NCP Maps(신규 Maps 상품) — Dynamic Map, Directions 5
+- [ ] 키 발급: TMAP 앱키 (발급했으나 403 INVALID_API_KEY — 상품 구독 확인 중), 오피넷 키
+- [x] `scripts/check-*.sh`: 서울역→강남역으로 각 API 호출하는 curl 스크립트 (키는 `.env.local`에서 읽고, 응답에 키 값이 있으면 저장 거부)
+  - [x] 네이버 Directions 5 (`traoptimal:trafast:traavoidtoll` 묶음 호출 + `tracomfort:traavoidcaronly`)
   - [ ] TMAP 자동차 경로 (`searchOption` 0·1·2·3·4·10 각각), TMAP POI 검색
   - [ ] 오피넷 `aroundAll.do` (반경 최대값, 좌표계 확인), `detailById.do`
 - [ ] 응답을 `fixtures/{naver,tmap,opinet}/*.json`으로 저장 (키·불필요 필드 제거)
