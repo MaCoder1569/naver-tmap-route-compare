@@ -155,6 +155,29 @@ describe("coverCenters", async () => {
     }
   });
 
+  it("샘플 사이의 점까지 포함해 경로 위 모든 점이 실제 조회 중심점(반올림 좌표)에서 4.5km 안이다", async () => {
+    const { along, length, lineString } = await import("@turf/turf");
+    const { roundCoord } = await import("@/lib/geo");
+    // 직선 30km: 샘플 사이 가운데 점이 앞뒤 중심점에서 가장 멀다
+    const straight: LngLat[] = [[127.0, 37.0], [127.0, 37.27]];
+    // 지그재그: 샘플 사이에서 꺾였다 돌아오는 구간
+    const zigzag: LngLat[] = Array.from({ length: 120 }, (_, i) => [127.0 + i * 0.0025, 37.0 + (i % 2) * 0.002] as LngLat);
+    for (const paths of [[straight], [zigzag], [naverPath, tmapPath]]) {
+      const { centers, partial } = coverCenters(paths);
+      expect(partial).toBe(false);
+      const queried = centers.map((c) => roundCoord(c));
+      for (const path of paths) {
+        const line = lineString(path);
+        const total = length(line, { units: "meters" });
+        for (let t = 0; t <= total; t += 25) {
+          const p = along(line, t, { units: "meters" }).geometry.coordinates as LngLat;
+          const nearest = Math.min(...queried.map((c) => distance(point(c), point(p), { units: "meters" })));
+          expect(nearest).toBeLessThanOrEqual(4_500);
+        }
+      }
+    }
+  });
+
   it("서울역→강남역 두 경로를 합쳐도 호출은 몇 번이면 된다 (겹치는 구간 공유)", () => {
     const one = coverCenters([naverPath]).centers.length;
     const both = coverCenters([naverPath, tmapPath]).centers.length;

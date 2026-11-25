@@ -127,7 +127,11 @@ export function createStationService(provider: OpinetProvider, opts: StationServ
         const key = keyOf(c);
         return cache.getOrLoad(key, async () => {
           // 실제로 부른 호출은 예약에서 쓴 것으로 (실패한 호출도 한도에서 빠지므로 쓴 것으로 본다)
-          reserved.delete(key);
+          if (!reserved.delete(key)) {
+            // 시작할 때는 캐시에 있었는데 기다리는 사이 만료된 중심점: 예약이 없으니 여기서 확인하고 센다
+            if (counter.remaining() <= 0) throw new DailyBudgetError();
+            counter.take(1);
+          }
           return normalizeOpinetAround(await withTimeout((s) => provider(c, req.fuel, s), timeoutMs));
         });
       });

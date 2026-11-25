@@ -101,8 +101,11 @@ export function roundCoord(
   return [Math.round(lng * f) / f, Math.round(lat * f) / f];
 }
 
+/** 좌표를 cacheCoordDecimals(3자리)로 반올림할 때 움직이는 최대 거리 (위도 33~39도에서 약 71m) */
+const ROUND_SHIFT_M = 75;
+
 export interface CoverOptions {
-  /** 중심점 하나가 덮는 경로 반경 (= 조회 반경 - 경로에서 허용 거리) */
+  /** 중심점 하나가 덮는 샘플 반경 (= 조회 반경 - 경로에서 허용 거리 - 샘플 간격/2) */
   coverRadiusM?: number;
   stepM?: number;
   maxCenters?: number;
@@ -110,18 +113,23 @@ export interface CoverOptions {
 
 /**
  * 여러 경로를 함께 덮는 조회 중심점 (M7, 오피넷 호출 절약).
- * 경로를 stepM 간격으로 걸으며 아직 덮이지 않은 점을 만나면, 그 점에서 coverRadiusM 앞의 경로 위에 중심점을 둔다.
+ * 경로를 stepM 간격으로 걸으며 아직 덮이지 않은 샘플을 만나면, 그 샘플에서 coverRadiusM(반올림 여유만큼 덜) 앞의 경로 위에 중심점을 둔다.
+ * 샘플 사이의 점은 가까운 샘플에서 stepM/2 안이므로 경로 위 모든 점이 중심점 (조회 반경 - 경로 허용 거리) 안에 든다.
  * 직선거리 ≤ 경로거리이므로 그 중심점은 뒤쪽 점을 반드시 덮는다. 두 경로가 겹치는 구간은 중심점을 함께 쓴다.
  * 중심점이 maxCenters 를 넘으면 고르게 골라내고 partial=true (일부 구간만 조회).
  */
 export function coverCenters(
   paths: LngLat[][],
   {
-    coverRadiusM = STATION_SEARCH.searchRadiusM - STATION_SEARCH.maxDistFromRouteM,
     stepM = STATION_SEARCH.coverStepM,
+    // 샘플 사이의 점은 가장 가까운 샘플에서 경로로 stepM/2 안이므로, 샘플을 그만큼 더 안쪽까지 덮어야 한다
+    coverRadiusM = STATION_SEARCH.searchRadiusM - STATION_SEARCH.maxDistFromRouteM - stepM / 2,
     maxCenters = STATION_SEARCH.maxCenters,
   }: CoverOptions = {},
 ): { centers: LngLat[]; partial: boolean } {
+  // 중심점은 캐시 키와 같은 반올림 좌표로 둔다 (실제로 조회하는 좌표). 반올림으로 움직이는 거리만큼 안쪽에 둔다
+  const place = (line: ReturnType<typeof lineString>, t: number) =>
+    roundCoord(along(line, t, { units: "meters" }).geometry.coordinates as LngLat);
   const centers: LngLat[] = [];
   const covered = (p: LngLat) => centers.some((c) => distance(point(c), point(p), { units: "meters" }) <= coverRadiusM);
   for (const path of paths) {
@@ -130,7 +138,7 @@ export function coverCenters(
     const total = length(line, { units: "meters" });
     for (let t = 0; ; t = Math.min(t + stepM, total)) {
       const p = along(line, t, { units: "meters" }).geometry.coordinates as LngLat;
-      if (!covered(p)) centers.push(along(line, Math.min(t + coverRadiusM, total), { units: "meters" }).geometry.coordinates as LngLat);
+      if (!covered(p)) centers.push(place(line, Math.min(t + coverRadiusM - ROUND_SHIFT_M, total)));
       if (t >= total) break;
     }
   }
