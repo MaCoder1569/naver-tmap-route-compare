@@ -1,0 +1,83 @@
+/**
+ * 외부 API 관련 상수를 모아두는 곳.
+ *
+ * ⚠️ `verified: false` 인 값은 DESIGN.md 8장 체크리스트의 **검증 전 가정**이다.
+ * M1(API 동작 확인)에서 실제 호출로 확인한 뒤 값을 고치고 `verified: true` 로 바꾸며,
+ * 확인 결과는 DESIGN.md 에도 반영한다. 다른 파일에 이 값들을 다시 적지 않는다.
+ */
+
+export interface Endpoint {
+  url: string;
+  /** 공식 문서 또는 실제 호출로 확인했는지 */
+  verified: boolean;
+}
+
+export const ENDPOINTS = {
+  /** 네이버 NCP Maps Directions 5 (자동차) — 신규 Maps 상품 도메인 확인 필요 */
+  naverDirections: {
+    url: "https://maps.apigw.ntruss.com/map-direction/v1/driving",
+    verified: false,
+  },
+  /** TMAP 자동차 경로안내 (POST) */
+  tmapRoutes: {
+    url: "https://apis.openapi.sk.com/tmap/routes?version=1",
+    verified: false,
+  },
+  /** TMAP POI 통합 검색 */
+  tmapPois: {
+    url: "https://apis.openapi.sk.com/tmap/pois?version=1",
+    verified: false,
+  },
+  /** 오피넷 반경 내 주유소 */
+  opinetAround: {
+    url: "https://www.opinet.co.kr/api/aroundAll.do",
+    verified: false,
+  },
+  /** 오피넷 주유소 상세 */
+  opinetDetail: {
+    url: "https://www.opinet.co.kr/api/detailById.do",
+    verified: false,
+  },
+} as const satisfies Record<string, Endpoint>;
+
+/** 공급사 호출 타임아웃 (DESIGN 3.4) */
+export const PROVIDER_TIMEOUT_MS = 5_000;
+
+/** 캐시 TTL (CLAUDE.md 비용 제어) */
+export const CACHE_TTL_MS = {
+  routes: 60 * 1_000,
+  stations: 10 * 60 * 1_000,
+} as const;
+
+/** IP 기준 레이트리밋: 분당 비교 횟수 (DESIGN 3.4) */
+export const RATE_LIMIT = {
+  windowMs: 60 * 1_000,
+  maxRequests: 10,
+} as const;
+
+/** 장소 검색 (DESIGN 3.4) */
+export const PLACE_SEARCH = {
+  minQueryLength: 2,
+  debounceMs: 300,
+} as const;
+
+/**
+ * 경로 주변 주유소 탐색 (DESIGN 3.3).
+ * 오피넷 반경 최대값·일일 호출 한도는 미확인 → M1/M7에서 조정.
+ */
+export const STATION_SEARCH = {
+  sampleIntervalM: 3_000,
+  maxSamplePoints: 40,
+  searchRadiusM: 2_000,
+  maxDistFromRouteM: 500,
+  concurrency: 5,
+  /** 캐시 키용 좌표 반올림 자릿수 */
+  cacheCoordDecimals: 3,
+  verified: false,
+} as const;
+
+/** 경로 색상 (네이버 = 초록, TMAP = 파랑) */
+export const PROVIDER_COLORS = {
+  naver: "#03c75a",
+  tmap: "#2563eb",
+} as const;

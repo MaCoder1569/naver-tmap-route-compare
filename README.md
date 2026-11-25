@@ -28,13 +28,23 @@ TMAP_APP_KEY=
 OPINET_KEY=
 ```
 
+## 개발
+```bash
+cp .env.example .env.local   # 키 입력
+npm install
+npm run dev        # 개발 서버
+npm test           # 테스트 (Vitest)
+npm run lint && npm run typecheck && npm run build
+```
+
 ## 문서
 - [설계서 초안](./DESIGN.md)
+- [구현 마일스톤 TODO](./TODO.md)
 
 ## 진행 상황
 - [x] 설계서 초안
 - [ ] API 키 발급 및 동작 확인
-- [ ] 프로젝트 초기 세팅
+- [ ] 프로젝트 초기 세팅 (M0 완료, M2 남음 — [TODO.md](./TODO.md))
 - [ ] 경로 비교 · 지도 표시
 - [ ] 옵션 전환
 - [ ] 주유소 표시
