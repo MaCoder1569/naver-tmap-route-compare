@@ -12,7 +12,7 @@ import StationLayer from "@/components/StationLayer";
 import StationSheet from "@/components/StationSheet";
 import type { RouteLink } from "@/lib/deeplink";
 import { DEFAULT_OPTION, type RouteOptionId } from "@/lib/routeOptions";
-import { cheapestIds, mergeStations } from "@/lib/stationView";
+import { MAP_CHEAPEST_N, cheapestIds, mergeStations } from "@/lib/stationView";
 import type { FuelType, LngLat, Provider, RouteResult } from "@/lib/types";
 import type { PlaceFetcher } from "@/lib/usePlaceSearch";
 import { keysFor, useRouteCompare, type RoutesFetcher } from "@/lib/useRouteCompare";
@@ -75,7 +75,7 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
   const data = stations.state.data;
   const items = useMemo(() => (data ? mergeStations(data.routes) : []), [data]);
   const cheapest = useMemo(() => (data ? cheapestIds(data.routes, data.fuel, 1) : {}), [data]);
-  const cheapest3 = useMemo(() => (data ? cheapestIds(data.routes, data.fuel, 3) : {}), [data]);
+  const cheapestN = useMemo(() => (data ? cheapestIds(data.routes, data.fuel, MAP_CHEAPEST_N) : {}), [data]);
 
   const result = origin && destination ? (
     <div className="flex flex-col gap-3">
@@ -99,7 +99,7 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
           fuel={data.fuel}
           fetchedAt={data.fetchedAt}
           cheapest={cheapest}
-          cheapest3={cheapest3}
+          cheapestN={cheapestN}
           selectedId={selectedStation}
           onSelect={setSelectedStation}
           renderActions={(item) =>

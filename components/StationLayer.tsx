@@ -4,24 +4,32 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { MapAdapter } from "@/components/map/MapAdapter";
 import StationPopup from "@/components/StationPopup";
-import { PROVIDER_COLORS } from "@/lib/config";
-import { priceOf, visibleAtZoom, type StationItem } from "@/lib/stationView";
+import { BRAND_BADGE, PROVIDER_COLORS } from "@/lib/config";
+import { FUEL_SHORT, mapStations, priceOf, type StationItem } from "@/lib/stationView";
 import type { FuelType, Provider } from "@/lib/types";
 
+const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/** TMAP 처럼 "[상표] 경 1,798" 말풍선. 경로별 1등에는 빨간 "최저" 탭 */
 export function markerHtml(item: StationItem, fuel: FuelType, cheapest: boolean, selected: boolean): string {
   const [first, second] = item.providers;
   const color = PROVIDER_COLORS[first];
   const price = priceOf(item.station, fuel);
-  const text = price !== undefined ? price.toLocaleString("ko-KR") : "⛽";
-  const ring = second ? `box-shadow:0 0 0 2px ${PROVIDER_COLORS[second]},0 1px 3px rgba(0,0,0,.3);` : "box-shadow:0 1px 3px rgba(0,0,0,.3);";
-  const bg = cheapest ? color : "#fff";
-  const fg = cheapest ? "#fff" : "#111827";
-  const scale = selected ? "scale(1.15)" : "scale(1)";
+  const badge = BRAND_BADGE[item.station.brand] ?? { text: esc(item.station.brand.slice(0, 1) || "⛽"), color: "#9ca3af" };
+  const ring = second ? `box-shadow:0 0 0 2px ${PROVIDER_COLORS[second]},0 1px 4px rgba(0,0,0,.3);` : "box-shadow:0 1px 4px rgba(0,0,0,.3);";
+  const tab = cheapest
+    ? `<span style="margin-left:10px;padding:1px 7px;border-radius:6px 6px 0 0;background:#ef4444;color:#fff;font:700 11px/1.4 system-ui,sans-serif">최저</span>`
+    : "";
   return (
-    `<div data-station="${item.station.id}" style="transform:translate(-50%,-100%) ${scale};transform-origin:50% 100%;margin-top:-4px;` +
-    `display:flex;align-items:center;gap:2px;white-space:nowrap;padding:2px 6px;border-radius:8px;border:2px solid ${color};` +
-    `background:${bg};color:${fg};font:600 11px/1.3 system-ui,sans-serif;${ring}">` +
-    `${cheapest ? "최저 " : ""}${text}</div>`
+    `<div data-station="${esc(item.station.id)}" style="transform:translate(-50%,-100%) scale(${selected ? 1.12 : 1});transform-origin:50% 100%;` +
+    `margin-top:-4px;display:flex;flex-direction:column;align-items:flex-start;white-space:nowrap">` +
+    tab +
+    `<div style="display:flex;align-items:center;gap:4px;padding:3px 8px 3px 3px;border-radius:999px;background:#fff;border:2px solid ${color};${ring}">` +
+    `<span style="display:flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 3px;box-sizing:border-box;border-radius:999px;` +
+    `background:${badge.color};color:#fff;font:800 9px/1 system-ui,sans-serif">${badge.text}</span>` +
+    `<span style="font:700 13px/1.2 system-ui,sans-serif;color:#111827">${FUEL_SHORT[fuel]}</span>` +
+    `<span style="font:800 13px/1.2 system-ui,sans-serif;color:${cheapest ? "#e11d48" : "#111827"}">${price !== undefined ? price.toLocaleString("ko-KR") : "-"}</span>` +
+    `</div></div>`
   );
 }
 
@@ -32,25 +40,19 @@ export interface StationLayerProps {
   fetchedAt?: string;
   /** 경로별 최저가 1곳 */
   cheapest: Partial<Record<Provider, string[]>>;
-  /** 경로별 최저가 3곳 (낮은 줌) */
-  cheapest3: Partial<Record<Provider, string[]>>;
+  /** 지도에 올릴 경로별 최저가 몇 곳 */
+  cheapestN: Partial<Record<Provider, string[]>>;
   selectedId: string | null;
   onSelect: (id: string | null) => void;
   renderActions?: (item: StationItem) => ReactNode;
 }
 
-export default function StationLayer({ adapter, items, fuel, fetchedAt, cheapest, cheapest3, selectedId, onSelect, renderActions }: StationLayerProps) {
+export default function StationLayer({ adapter, items, fuel, fetchedAt, cheapest, cheapestN, selectedId, onSelect, renderActions }: StationLayerProps) {
   const [popupEl] = useState(() => (typeof document === "undefined" ? null : document.createElement("div")));
-  const [zoom, setZoom] = useState(() => adapter?.getZoom() ?? 14);
   const drawn = useRef(new Set<string>());
 
-  useEffect(() => {
-    if (!adapter) return;
-    return adapter.onZoomChange(setZoom);
-  }, [adapter]);
-
   const cheapestSet = new Set(Object.values(cheapest).flat());
-  const visible = visibleAtZoom(items, zoom, cheapest3);
+  const visible = mapStations(items, cheapestN, selectedId);
   const key = visible.map((i) => i.station.id).join(",") + `|${fuel}|${selectedId}|${[...cheapestSet].join(",")}`;
 
   useEffect(() => {
@@ -62,7 +64,7 @@ export default function StationLayer({ adapter, items, fuel, fetchedAt, cheapest
       adapter.addMarker(id, [item.station.lng, item.station.lat], {
         html: markerHtml(item, fuel, isCheap, item.station.id === selectedId),
         anchor: [0, 0],
-        zIndex: item.station.id === selectedId ? 900 : isCheap ? 600 : 500,
+        zIndex: item.station.id === selectedId ? 900 : isCheap ? 700 : 500,
         title: item.station.name,
         onClick: () => onSelect(item.station.id),
       });

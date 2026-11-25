@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alongLabel, cheapestIds, mergeStations, sortStations, visibleAtZoom } from "@/lib/stationView";
+import { alongLabel, cheapestIds, mapStations, mergeStations, sortStations } from "@/lib/stationView";
 import type { GasStation, RouteStations } from "@/lib/types";
 
 const st = (id: string, price: number | undefined, along: number): GasStation => ({
@@ -31,16 +31,38 @@ describe("stationView", () => {
     expect(sortStations(routes[0].stations, "distance", "gasoline").map((s) => s.id)).toEqual(["a", "b", "c", "d"]);
   });
 
-  it("낮은 줌에서는 경로별 최저가 3곳만", () => {
+  it("지도에는 경로별 최저가 몇 곳만, 목록에서 고른 곳은 추가로", () => {
     const items = mergeStations(routes);
-    const top3 = cheapestIds(routes, "gasoline", 3);
-    expect(visibleAtZoom(items, 14, top3)).toHaveLength(5);
-    expect(visibleAtZoom(items, 10, top3).map((i) => i.station.id).sort()).toEqual(["a", "b", "d", "e"]);
+    const top2 = cheapestIds(routes, "gasoline", 2);
+    expect(mapStations(items, top2).map((i) => i.station.id).sort()).toEqual(["b", "d", "e"]);
+    expect(mapStations(items, top2, "c").map((i) => i.station.id).sort()).toEqual(["b", "c", "d", "e"]);
   });
 
   it("출발 후 위치 문구", () => {
     expect(alongLabel(240)).toBe("출발 후 200m");
     expect(alongLabel(2_460)).toBe("출발 후 2.5km");
     expect(alongLabel(12_400)).toBe("출발 후 12km");
+  });
+});
+
+describe("markerHtml", async () => {
+  const { markerHtml } = await import("@/components/StationLayer");
+  const item = mergeStations(routes).find((i) => i.station.id === "d")!;
+
+  it("TMAP 처럼 [상표] 유종 한 글자 + 가격, 최저가는 빨간 '최저' 탭", () => {
+    const html = markerHtml(item, "gasoline", true, false);
+    expect(html).toContain(">S<"); // S-OIL 배지
+    expect(html).toContain(">휘<");
+    expect(html).toContain("1,650");
+    expect(html).toContain("최저");
+    expect(markerHtml(item, "gasoline", false, false)).not.toContain("최저");
+    expect(markerHtml({ ...item, station: { ...item.station, prices: { diesel: 1500 } } }, "diesel", false, false)).toContain(">경<");
+  });
+
+  it("상호에 HTML 이 섞여도 이스케이프", () => {
+    const bad = { ...item, station: { ...item.station, id: '"><img src=x>', brand: "<b>" } };
+    const html = markerHtml(bad, "gasoline", false, false);
+    expect(html).not.toContain("<img");
+    expect(html).not.toContain("<b>");
   });
 });

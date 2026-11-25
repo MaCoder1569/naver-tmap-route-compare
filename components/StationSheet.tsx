@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { PROVIDER_COLORS } from "@/lib/config";
 import { PROVIDER_LABEL, formatWon } from "@/lib/routeFormat";
-import { alongLabel, priceOf, sortStations, type StationSort } from "@/lib/stationView";
+import { FUEL_LABEL, alongLabel, priceOf, sortStations, type StationSort } from "@/lib/stationView";
 import type { FuelType, Provider, RouteStations } from "@/lib/types";
 
 const PAGE = 5;
@@ -25,8 +25,33 @@ export default function StationSheet({ routes, fuel, cheapest, selectedId, onSel
   const list = sortStations(current.stations, sort, fuel);
   const shown = expanded ? list : list.slice(0, PAGE);
 
+  // 가는 길 최저가 요약 (경로별 1곳)
+  const best = routes
+    .map((r) => ({ provider: r.provider, station: r.stations.find((s) => cheapest[r.provider]?.[0] === s.id) }))
+    .filter((b): b is { provider: Provider; station: NonNullable<typeof b.station> } => Boolean(b.station));
+
   return (
     <section aria-label="경로별 주유소" className="rounded-2xl border border-[#e5e7eb] bg-white">
+      {best.length > 0 && (
+        <div className="flex flex-col gap-1 border-b border-[#f3f4f6] p-3" aria-label="가는 길 최저가">
+          <p className="text-xs font-semibold text-[#4b5563]">가는 길 최저가 ({FUEL_LABEL[fuel]})</p>
+          {best.map(({ provider, station }) => (
+            <button
+              key={provider}
+              type="button"
+              onClick={() => onSelect(station.id)}
+              className="flex items-center gap-2 rounded-lg py-1 text-left"
+            >
+              <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: PROVIDER_COLORS[provider] }} aria-hidden />
+              <span className="shrink-0 text-xs text-[#4b5563]">{PROVIDER_LABEL[provider]}</span>
+              <span className="min-w-0 flex-1 truncate text-sm">
+                {station.name} <span className="text-xs text-[#9ca3af]">{alongLabel(station.distAlongRouteM)}</span>
+              </span>
+              <span className="shrink-0 text-sm font-bold text-[#e11d48] tabular-nums">{formatWon(priceOf(station, fuel) ?? 0)}</span>
+            </button>
+          ))}
+        </div>
+      )}
       <div className="flex items-center gap-1 border-b border-[#f3f4f6] p-2">
         {routes.length > 1 ? (
           <div role="tablist" className="flex gap-1">

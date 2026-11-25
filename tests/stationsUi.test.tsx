@@ -173,6 +173,17 @@ describe("주유소 화면", () => {
 });
 
 describe("StationSheet", () => {
+  it("가는 길 최저가를 경로별로 맨 위에 보여준다", () => {
+    const res = response("gasoline");
+    const onSelect = vi.fn();
+    render(<StationSheet routes={res.routes} fuel="gasoline" cheapest={{ naver: ["나"], tmap: ["나"] }} selectedId={null} onSelect={onSelect} />);
+    const box = screen.getByLabelText("가는 길 최저가");
+    expect(box.textContent).toContain("가는 길 최저가 (휘발유)");
+    expect(within(box).getAllByRole("button")).toHaveLength(2);
+    fireEvent.click(within(box).getAllByRole("button")[0]);
+    expect(onSelect).toHaveBeenCalledWith("나");
+  });
+
   it("경로 탭, 가격순 / 가까운 순 정렬", () => {
     const res = response("gasoline");
     render(<StationSheet routes={res.routes} fuel="gasoline" cheapest={{ naver: ["나"] }} selectedId={null} onSelect={() => {}} />);

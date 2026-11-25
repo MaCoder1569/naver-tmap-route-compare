@@ -99,6 +99,25 @@ export const OPINET_FUEL_CODES = {
   premium: "B034",
 } as const;
 
+/** 지도에는 "가는 길 최저가"만: 경로별 가격이 낮은 순 몇 곳 (전체는 목록에서) */
+export const STATION_MAP = {
+  cheapestPerRoute: 3,
+} as const;
+
+/** 지도 말풍선의 상표 배지 (로고 대신 짧은 글자 + 색) */
+export const BRAND_BADGE: Record<string, { text: string; color: string }> = {
+  "SK에너지": { text: "SK", color: "#e2231a" },
+  "GS칼텍스": { text: "GS", color: "#00a651" },
+  "HD현대오일뱅크": { text: "HD", color: "#0060ae" },
+  "S-OIL": { text: "S", color: "#f6a800" },
+  "자영알뜰": { text: "알", color: "#6b7280" },
+  "고속도로알뜰": { text: "알", color: "#6b7280" },
+  "농협알뜰": { text: "농", color: "#2e7d32" },
+  "자가상표": { text: "자", color: "#9ca3af" },
+  E1: { text: "E1", color: "#d81b60" },
+  "SK가스": { text: "SK", color: "#e2231a" },
+};
+
 /** 오피넷 상표 코드 (POLL_DIV_CD) → 표시 이름 */
 export const OPINET_BRANDS: Record<string, string> = {
   SKE: "SK에너지",

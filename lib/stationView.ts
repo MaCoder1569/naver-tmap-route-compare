@@ -1,7 +1,10 @@
 /** 주유소 표시 로직 (화면과 분리해 테스트). */
+import { STATION_MAP } from "@/lib/config";
 import type { FuelType, GasStation, Provider, RouteStations } from "@/lib/types";
 
 export const FUEL_LABEL: Record<FuelType, string> = { gasoline: "휘발유", diesel: "경유", lpg: "LPG", premium: "고급휘발유" };
+/** 지도 말풍선용 한 글자 */
+export const FUEL_SHORT: Record<FuelType, string> = { gasoline: "휘", diesel: "경", lpg: "L", premium: "고" };
 /** 화면 토글에 보이는 유종 (DESIGN F5) */
 export const FUEL_CHOICES: FuelType[] = ["gasoline", "diesel", "lpg"];
 
@@ -52,14 +55,21 @@ export function sortStations(stations: GasStation[], sort: StationSort, fuel: Fu
   return copy.sort((a, b) => (priceOf(a, fuel) ?? Infinity) - (priceOf(b, fuel) ?? Infinity) || a.distAlongRouteM - b.distAlongRouteM);
 }
 
-/** 이 줌보다 낮으면 경로별 최저가 3곳만 보여준다 (DESIGN 3.2) */
-export const LOW_ZOOM = 12;
-
-export function visibleAtZoom(items: StationItem[], zoom: number, cheapest3: Partial<Record<Provider, string[]>>): StationItem[] {
-  if (zoom >= LOW_ZOOM) return items;
-  const keep = new Set(Object.values(cheapest3).flat());
+/**
+ * 지도에 올릴 주유소: "가는 길 최저가"를 보려는 용도라 경로별 가격이 낮은 순 몇 곳만.
+ * 목록에서 고른 주유소는 최저가가 아니어도 함께 보여준다.
+ */
+export function mapStations(
+  items: StationItem[],
+  cheapestN: Partial<Record<Provider, string[]>>,
+  selectedId: string | null = null,
+): StationItem[] {
+  const keep = new Set(Object.values(cheapestN).flat());
+  if (selectedId) keep.add(selectedId);
   return items.filter((i) => keep.has(i.station.id));
 }
+
+export const MAP_CHEAPEST_N = STATION_MAP.cheapestPerRoute;
 
 /** 출발 후 위치 문구 */
 export function alongLabel(m: number): string {
