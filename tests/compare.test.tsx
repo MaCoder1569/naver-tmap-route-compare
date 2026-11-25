@@ -130,7 +130,7 @@ describe("RouteCompareApp", () => {
 
     expect(routesFetcher).toHaveBeenCalledTimes(1);
     expect(routesFetcher.mock.calls[0][0]).toEqual({ origin: { lng: 126.9707, lat: 37.5547 }, destination: { lng: 127.028, lat: 37.498 } });
-    expect(document.querySelectorAll('[aria-busy="true"]')).toHaveLength(2);
+    expect(document.querySelectorAll('div[aria-busy="true"]')).toHaveLength(2);
 
     await act(async () => resolve({ results: [...naverAll, tmap], errors: [] }));
     expect(screen.getByRole("button", { name: /네이버 경로/ })).toBeDefined();

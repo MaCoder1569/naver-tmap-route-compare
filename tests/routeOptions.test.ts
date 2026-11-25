@@ -29,9 +29,9 @@ describe("lib/routeOptions", () => {
 
   it("버튼 줄은 공급사 구성에서 자동으로 나뉜다", () => {
     const groups = groupOptionsByScope();
-    expect(groups.both.map((o) => o.id)).toEqual(["recommend", "fast", "free", "comfort"]);
-    expect(groups.naver.map((o) => o.id)).toEqual(["avoidCarOnly"]);
-    expect(groups.tmap.map((o) => o.id)).toEqual(["highway", "shortest"]);
+    expect(groups.both.map((o) => o.id)).toEqual(["recommend", "fast", "free"]);
+    expect(groups.naver.map((o) => o.id)).toEqual(["comfort", "avoidCarOnly"]);
+    expect(groups.tmap.map((o) => o.id)).toEqual(["beginner", "highway", "shortest"]);
   });
 
   it("한쪽만 있던 옵션에 다른 공급사 코드를 넣으면 '같이 비교'로 옮겨간다", () => {

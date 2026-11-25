@@ -3,6 +3,7 @@
 import { useState } from "react";
 import CompareBar, { type CompareEntry } from "@/components/CompareBar";
 import MapView, { type CreateAdapter } from "@/components/MapView";
+import OptionButtons from "@/components/OptionButtons";
 import RouteForm, { type Locate } from "@/components/RouteForm";
 import { DEFAULT_OPTION, type RouteOptionId } from "@/lib/routeOptions";
 import type { PlaceFetcher } from "@/lib/usePlaceSearch";
@@ -17,7 +18,7 @@ export interface RouteCompareAppProps {
 }
 
 export default function RouteCompareApp({ placeFetcher, routesFetcher, locate, createAdapter }: RouteCompareAppProps) {
-  const { state, compare, reset } = useRouteCompare(routesFetcher);
+  const { state, compare, loadOption, reset } = useRouteCompare(routesFetcher);
   const [option, setOption] = useState<RouteOptionId>(DEFAULT_OPTION);
   const [highlight, setHighlight] = useState<Provider | null>(null);
 
@@ -33,12 +34,21 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, locate, c
     <div className="flex flex-col gap-3">
       <CompareBar entries={entries} highlight={highlight} onHighlight={setHighlight} />
       <MapView
-        className="h-[55vh] min-h-72 max-h-[640px]"
+        className="h-[45vh] min-h-64 max-h-[640px] md:h-[55vh]"
         routes={shown}
         highlight={highlight}
         origin={[state.trip.origin.lng, state.trip.origin.lat]}
         destination={[state.trip.destination.lng, state.trip.destination.lat]}
         createAdapter={createAdapter}
+      />
+      <OptionButtons
+        selected={option}
+        loading={(id) => keysFor(id).some((k) => state.pending[k])}
+        onSelect={(id) => {
+          setOption(id);
+          setHighlight(null);
+          loadOption(id);
+        }}
       />
       <p className="px-1 text-xs text-[#9ca3af]">API 기준 경로라 앱의 추천 경로와 다를 수 있어요</p>
     </div>

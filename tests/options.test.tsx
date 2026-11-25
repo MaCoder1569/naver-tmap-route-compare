@@ -1,0 +1,84 @@
+// @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import OptionButtons from "@/components/OptionButtons";
+import RouteCompareApp from "@/components/RouteCompareApp";
+import { normalizeNaver, normalizeTmap } from "@/lib/normalize";
+import { ROUTE_OPTIONS, type RouteOptionId } from "@/lib/routeOptions";
+import type { Place, RouteResult } from "@/lib/types";
+import type { RoutesFetcher } from "@/lib/useRouteCompare";
+import { mockAdapter } from "./helpers/mockAdapter";
+
+afterEach(cleanup);
+
+const read = (p: string) => JSON.parse(readFileSync(resolve("fixtures", p), "utf8"));
+const naver = normalizeNaver(read("naver/seoul-gangnam_default3.json"));
+const tmapOpt: Record<string, string> = { recommend: "0", fast: "2", free: "1", highway: "4", shortest: "10", beginner: "3" };
+const tmap = (id: RouteOptionId): RouteResult => normalizeTmap(read(`tmap/route_seoul-gangnam_opt${tmapOpt[id]}.json`), id);
+
+describe("OptionButtons", () => {
+  it("routeOptions 에서 같이 비교 / 네이버만 / TMAP만 줄을 만든다", () => {
+    render(<OptionButtons selected="recommend" onSelect={() => {}} />);
+    const group = screen.getByRole("group", { name: "경로 옵션" });
+    expect(within(group).getByText("같이 비교")).toBeDefined();
+    expect(within(group).getByText("네이버만")).toBeDefined();
+    expect(within(group).getByText("TMAP만")).toBeDefined();
+    expect(screen.getAllByRole("button")).toHaveLength(ROUTE_OPTIONS.length);
+    expect(screen.getByRole("button", { name: "추천" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("한쪽만 있는 옵션에 다른 공급사 코드를 넣으면 '같이 비교' 줄로 옮겨간다", () => {
+    const moved = ROUTE_OPTIONS.map((o) => (o.id === "highway" ? { ...o, naver: "x" } : o));
+    render(<OptionButtons selected="recommend" onSelect={() => {}} options={moved} />);
+    const rows = screen.getByRole("group").children;
+    expect(rows[0].textContent).toContain("고속도로");
+    expect(rows[2].textContent).not.toContain("고속도로");
+  });
+});
+
+describe("옵션 전환", () => {
+  const seoul: Place = { id: "s", name: "서울역", address: "", lng: 126.9707, lat: 37.5547 };
+  const gangnam: Place = { id: "g", name: "강남역", address: "", lng: 127.028, lat: 37.498 };
+
+  async function setup() {
+    const { adapter, create } = mockAdapter();
+    const fetcher = vi.fn<RoutesFetcher>(async (body) => {
+      if (!body.options) return { results: [...naver, tmap("recommend")], errors: [] };
+      const [opt] = body.options;
+      return { results: [...naver.filter((r) => r.option === opt), ...(tmapOpt[opt] ? [tmap(opt)] : [])], errors: [] };
+    });
+    render(
+      <RouteCompareApp placeFetcher={async (q) => [seoul, gangnam].filter((p) => p.name === q)} routesFetcher={fetcher} createAdapter={create} />,
+    );
+    for (const [label, p] of [["출발지", seoul], ["도착지", gangnam]] as const) {
+      fireEvent.change(screen.getByRole("textbox", { name: label }), { target: { value: p.name } });
+      fireEvent.click(await screen.findByRole("button", { name: new RegExp(p.name) }));
+    }
+    fireEvent.click(screen.getByRole("button", { name: "경로 비교하기" }));
+    await screen.findByRole("button", { name: /TMAP 경로/ });
+    return { fetcher, adapter };
+  }
+
+  it("공통 옵션은 없는 결과만 부르고, 이미 받은 옵션은 즉시 전환", async () => {
+    const { fetcher } = await setup();
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "시간" }));
+    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
+    expect(fetcher.mock.calls[1][0].options).toEqual(["fast"]);
+    await waitFor(() => expect(screen.getByRole("button", { name: "시간" }).getAttribute("aria-busy")).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "추천" }));
+    fireEvent.click(screen.getByRole("button", { name: "시간" }));
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole("button", { name: "시간" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("한쪽 옵션은 그 경로 하나만 (카드 1장, 지도에서 다른 경로 제거)", async () => {
+    const { adapter } = await setup();
+    fireEvent.click(screen.getByRole("button", { name: "고속도로" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: /네이버 경로/ })).toBeNull());
+    expect(await screen.findByRole("button", { name: /TMAP 경로/ })).toBeDefined();
+    await waitFor(() => expect(adapter.removeRoute).toHaveBeenCalledWith("route:naver"));
+  });
+});
