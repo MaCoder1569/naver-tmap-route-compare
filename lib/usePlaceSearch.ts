@@ -73,8 +73,10 @@ export function usePlaceSearch(query: string | null, fetcher: PlaceFetcher = fet
   }, [q, enabled, fetcher]);
 
   if (!enabled) return IDLE;
-  const hit = cached(fetcher, q);
-  if (hit) return { results: hit, loading: false, error: null, searched: true };
+  // 화면에는 캐시 시간이 지난 결과도 보여 준다 (검색어가 그대로면 다시 부를 계기가 없으므로).
+  // 시간이 지났으면 다음에 이 검색어로 돌아올 때 effect 가 다시 부른다.
+  const hit = cacheOf(fetcher).get(q);
+  if (hit && state.query !== q) return { results: hit.results, loading: false, error: null, searched: true };
   // 지금 검색어의 결과가 아직 없으면 (디바운스·요청 중) 이전 결과 대신 불러오는 중
   if (state.query !== q) return { ...IDLE, loading: true };
   return { results: state.results, loading: state.loading, error: state.error, searched: state.searched };

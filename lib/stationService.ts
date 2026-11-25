@@ -55,6 +55,11 @@ export class DailyCounter {
     this.remaining();
     this.used += n;
   }
+  /** 예약했지만 쓰지 않은 만큼 돌려준다 (날짜가 바뀌었으면 이미 초기화됨) */
+  refund(n: number): void {
+    this.remaining();
+    this.used = Math.max(0, this.used - n);
+  }
 }
 
 async function mapPool<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<PromiseSettledResult<R>[]> {
@@ -112,14 +117,24 @@ export function createStationService(provider: OpinetProvider, opts: StationServ
     // 캐시에 있거나 다른 요청이 이미 부르는 중인 중심점은 새 호출이 아니므로 예산에서 빼지 않는다
     const uncached = new Set(centers.map(keyOf).filter((k) => cache.get(k) === undefined && !cache.isPending(k)));
     if (uncached.size > counter.remaining()) throw new DailyBudgetError();
+    // 부르기 전에 한꺼번에 예약해야 동시 요청이 함께 예산을 넘지 못한다
+    counter.take(uncached.size);
+    const reserved = new Set(uncached);
 
-    const settled = await mapPool(centers, STATION_SEARCH.concurrency, (c) =>
-      cache.getOrLoad(keyOf(c), async () => {
-        // 실제로 오피넷을 부를 때만 센다 (실패한 호출도 한도에서 빠지므로 센다)
-        counter.take(1);
-        return normalizeOpinetAround(await withTimeout((s) => provider(c, req.fuel, s), timeoutMs));
-      }),
-    );
+    let settled: PromiseSettledResult<OpinetStation[]>[];
+    try {
+      settled = await mapPool(centers, STATION_SEARCH.concurrency, (c) => {
+        const key = keyOf(c);
+        return cache.getOrLoad(key, async () => {
+          // 실제로 부른 호출은 예약에서 쓴 것으로 (실패한 호출도 한도에서 빠지므로 쓴 것으로 본다)
+          reserved.delete(key);
+          return normalizeOpinetAround(await withTimeout((s) => provider(c, req.fuel, s), timeoutMs));
+        });
+      });
+    } finally {
+      // 그사이 다른 요청이 대신 불러 줘서 쓰지 않은 예약은 돌려준다
+      counter.refund(reserved.size);
+    }
     const ok = settled.filter((s): s is PromiseFulfilledResult<OpinetStation[]> => s.status === "fulfilled");
     if (ok.length === 0 && settled.length > 0) {
       const first = settled[0] as PromiseRejectedResult;
