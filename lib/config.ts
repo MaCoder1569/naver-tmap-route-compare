@@ -81,3 +81,15 @@ export const PROVIDER_COLORS = {
   naver: "#03c75a",
   tmap: "#2563eb",
 } as const;
+
+/**
+ * 오피넷 좌표계(KATEC) proj4 정의.
+ * 국내에서 널리 쓰이는 KATEC(TM128, Bessel + towgs84 7파라미터) 정의를 가정했다.
+ * M1에서 오피넷 응답 좌표를 실제 위치와 대조해 확인한다.
+ */
+export const KATEC_PROJ = {
+  def:
+    "+proj=tmerc +lat_0=38 +lon_0=128 +k=0.9999 +x_0=400000 +y_0=600000 +ellps=bessel +units=m +no_defs " +
+    "+towgs84=-115.80,474.99,674.11,1.16,-2.31,-1.63,6.43",
+  verified: false,
+} as const;

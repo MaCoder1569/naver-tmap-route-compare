@@ -49,19 +49,19 @@
 
 ---
 
-## M2. 공통 모델 · 지리 유틸 (순수 함수)
+## M2. 공통 모델 · 지리 유틸 (순수 함수) ✅
 > 목표: 외부 호출 없이 단위 테스트로 검증되는 핵심 로직. (키 불필요, M1과 병행 가능)
 
-- [ ] `lib/types.ts`: `Provider`, `RouteResult`, `GasStation`, `RouteStations` (DESIGN 3.1)
-- [ ] `lib/geo.ts`
-  - [ ] KATEC ↔ WGS84 변환 (proj4)
-  - [ ] 경로 샘플링: 약 3km 간격, 최대 40점 (turf `lineChunk`)
-  - [ ] 경로까지 수직거리(`pointToLineDistance`), 경로상 위치(`distAlongRouteM`)
-  - [ ] 겹치는 구간 오프셋용 헬퍼
-- [ ] `lib/cache.ts`(TTL 메모리 캐시), `lib/rateLimit.ts`(IP 기준 분당 N회)
+- [x] `lib/types.ts`: `Provider`, `RouteResult`, `GasStation`, `RouteStations` (DESIGN 3.1)
+- [x] `lib/geo.ts`
+  - [x] KATEC ↔ WGS84 변환 (proj4, 정의는 `lib/config.ts`의 `KATEC_PROJ` — M1에서 실제 좌표로 검증)
+  - [x] 경로 샘플링 `samplePath`: 약 3km 간격, 최대 40점 (turf `along`)
+  - [x] 경로까지 수직거리·경로상 위치 `positionOnRoute` (`pointToLineDistance`, `nearestPointOnLine`)
+  - [x] 겹치는 구간 오프셋용 `offsetPath` (turf `lineOffset`), 캐시 키용 `roundCoord`
+- [x] `lib/cache.ts`(TTL 메모리 캐시, 동시 요청 공유), `lib/rateLimit.ts`(IP 기준 분당 N회)
 
 **완료 기준**
-- `npm test`: 알려진 좌표 KATEC↔WGS84 왕복 오차 < 1m, 샘플 개수·간격, 거리 계산, 캐시 만료, 레이트리밋 초과 시 거절
+- [x] `npm test`: 알려진 좌표 KATEC↔WGS84 왕복 오차 < 1m, 샘플 개수·간격, 거리 계산, 캐시 만료, 레이트리밋 초과 시 거절
 
 ---
 
