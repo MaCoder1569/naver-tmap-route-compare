@@ -134,6 +134,30 @@ export const ROUTE_LINE = {
   opacity: 0.9,
 } as const;
 
+/**
+ * 앱 길안내 딥링크 (DESIGN 3.6). 네이버는 공식 URL Scheme, TMAP 은 공개 예시 기반이라 실기기 검증 전.
+ * 안드로이드는 intent:// 로 열어 앱이 없으면 스토어로 가게 하고, iOS 는 일정 시간 뒤 스토어로 보낸다.
+ */
+export const DEEPLINK = {
+  naver: {
+    url: "nmap://route/car",
+    scheme: "nmap",
+    androidPackage: "com.nhn.android.nmap",
+    iosStore: "https://apps.apple.com/kr/app/id311867728",
+    verified: true,
+  },
+  tmap: {
+    url: "tmap://route",
+    scheme: "tmap",
+    androidPackage: "com.skt.tmap.ku",
+    iosStore: "https://apps.apple.com/kr/app/id431589174",
+    /** rGoName/rGoX/rGoY(도착), rStName/rStX/rStY(출발), rV1Name/rV1X/rV1Y(경유) — 실기기 확인 필요 */
+    verified: false,
+  },
+  /** iOS 에서 앱이 안 열렸다고 보고 스토어로 보내기까지 */
+  storeFallbackMs: 1_500,
+} as const;
+
 /** 경로 색상 (네이버 = 초록, TMAP = 파랑) */
 export const PROVIDER_COLORS = {
   naver: "#03c75a",

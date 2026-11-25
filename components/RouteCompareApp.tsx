@@ -1,14 +1,16 @@
 "use client";
 /** 홈 화면: 장소 입력 → 경로 비교(카드 + 지도) → 옵션 전환 → 주유소. */
 import { useCallback, useMemo, useRef, useState } from "react";
+import AppLinks, { type OpenApp } from "@/components/AppLinks";
 import CompareBar, { type CompareEntry } from "@/components/CompareBar";
 import FuelToggle from "@/components/FuelToggle";
 import MapView, { type CreateAdapter } from "@/components/MapView";
 import type { MapAdapter } from "@/components/map/MapAdapter";
 import OptionButtons from "@/components/OptionButtons";
-import RouteForm, { type Locate } from "@/components/RouteForm";
+import RouteForm, { CURRENT_LOCATION_ID, type Locate } from "@/components/RouteForm";
 import StationLayer from "@/components/StationLayer";
 import StationSheet from "@/components/StationSheet";
+import type { RouteLink } from "@/lib/deeplink";
 import { DEFAULT_OPTION, type RouteOptionId } from "@/lib/routeOptions";
 import { cheapestIds, mergeStations } from "@/lib/stationView";
 import type { FuelType, LngLat, Provider, RouteResult } from "@/lib/types";
@@ -22,9 +24,10 @@ export interface RouteCompareAppProps {
   stationsFetcher?: StationsFetcher;
   locate?: Locate;
   createAdapter?: CreateAdapter;
+  openApp?: OpenApp;
 }
 
-export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsFetcher, locate, createAdapter }: RouteCompareAppProps) {
+export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsFetcher, locate, createAdapter, openApp }: RouteCompareAppProps) {
   const { state, compare, loadOption, reset } = useRouteCompare(routesFetcher);
   const stations = useStations(stationsFetcher);
   const [option, setOption] = useState<RouteOptionId>(DEFAULT_OPTION);
@@ -49,6 +52,16 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
   const origin = useMemo<LngLat | null>(() => (trip ? [trip.origin.lng, trip.origin.lat] : null), [trip]);
   const destination = useMemo<LngLat | null>(() => (trip ? [trip.destination.lng, trip.destination.lat] : null), [trip]);
 
+  const link = useMemo<RouteLink | null>(() => {
+    if (!trip) return null;
+    const { origin: o, destination: d } = trip;
+    return {
+      // "현재 위치"는 앱이 직접 잡게 출발지를 비운다
+      start: o.id === CURRENT_LOCATION_ID ? undefined : { name: o.name, lng: o.lng, lat: o.lat },
+      destination: { name: d.name, lng: d.lng, lat: d.lat },
+    };
+  }, [trip]);
+
   const clearStations = useCallback(() => {
     stations.clear();
     setSelectedStation(null);
@@ -67,6 +80,7 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
   const result = origin && destination ? (
     <div className="flex flex-col gap-3">
       <CompareBar entries={entries} highlight={highlight} onHighlight={setHighlight} />
+      {link && shown.length > 0 && <AppLinks providers={shown.map((r) => r.provider)} link={link} open={openApp} />}
       <div ref={mapBox} className="scroll-mt-2">
         <MapView
           className="h-[45vh] min-h-64 max-h-[640px] md:h-[55vh]"
@@ -88,6 +102,17 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
           cheapest3={cheapest3}
           selectedId={selectedStation}
           onSelect={setSelectedStation}
+          renderActions={(item) =>
+            link && (
+              <AppLinks
+                size="sm"
+                via
+                open={openApp}
+                providers={["naver", "tmap"]}
+                link={{ ...link, via: { name: item.station.name, lng: item.station.lng, lat: item.station.lat } }}
+              />
+            )
+          }
         />
       )}
       <OptionButtons
