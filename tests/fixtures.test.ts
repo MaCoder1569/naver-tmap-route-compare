@@ -51,3 +51,29 @@ describe("네이버 Directions 5 응답", () => {
     expect(Object.keys(other.route).sort()).toEqual(["traavoidcaronly", "tracomfort"]);
   });
 });
+
+describe("오피넷 aroundAll.do 응답", () => {
+  const data = read("opinet/around_seoul-station_B027.json");
+  const stations = data.RESULT.OIL as Array<Record<string, unknown>>;
+
+  it("RESULT.OIL 에 주유소 목록이 온다", () => {
+    expect(stations.length).toBeGreaterThan(0);
+    for (const s of stations) {
+      expect(typeof s.UNI_ID).toBe("string");
+      expect(typeof s.OS_NM).toBe("string");
+      expect(typeof s.POLL_DIV_CD).toBe("string");
+      expect(typeof s.PRICE).toBe("number");
+      expect(typeof s.DISTANCE).toBe("number");
+    }
+  });
+
+  it("좌표는 KATEC 이고, lib/geo 로 변환한 요청점과의 평면거리가 응답 DISTANCE 와 1m 이내로 맞는다", async () => {
+    const { wgs84ToKatec } = await import("@/lib/geo");
+    // scripts/check-opinet.sh 의 요청점 (서울역)
+    const [x0, y0] = wgs84ToKatec([126.9707, 37.5547]);
+    for (const s of stations) {
+      const d = Math.hypot((s.GIS_X_COOR as number) - x0, (s.GIS_Y_COOR as number) - y0);
+      expect(Math.abs(d - (s.DISTANCE as number))).toBeLessThan(1);
+    }
+  });
+});

@@ -177,7 +177,8 @@ components/map/{MapAdapter.ts,NaverMapAdapter.ts}
 - [ ] TMAP 앱키 — 2026-11-25 경로·POI 모두 `403 INVALID_API_KEY`. 앱의 TMAP 상품 구독 여부 확인 중
 - [ ] TMAP 앱키, 자동차 경로 searchOption 전체 값(고속도로우선·최단거리·큰길 해당 값), 일일 무료량
 - [ ] 네이버 `tracomfort` ↔ TMAP `3 초보`가 "큰길"로 묶어도 될 만큼 비슷한지 실제 경로로 비교
-- [ ] 오피넷 API 키 발급, `aroundAll.do` 파라미터(반경 최대값)·일일 호출 한도·좌표계
+- [x] 오피넷 API 키 발급, `aroundAll.do` 호출 확인 (2026-11-25, `scripts/check-opinet.sh`) — 파라미터 `code`(키)·`out=json`·`x`·`y`(KATEC)·`radius`(m)·`prodcd`(B027 휘발유)·`sort`. 응답 `RESULT.OIL[]`: `UNI_ID`, `POLL_DIV_CD`(브랜드 코드), `OS_NM`, `PRICE`, `DISTANCE`(m), `GIS_X_COOR`/`GIS_Y_COOR`(KATEC)
+- [ ] 오피넷 반경 최대값·일일 호출 한도 (문서/실측 필요)
   (KATEC proj4 정의는 `lib/config.ts` `KATEC_PROJ`에 가정값으로 둠 — 오피넷 응답 좌표를 실제 위치와 대조해 확인)
 - [ ] 약관: 네이버 지도 위 TMAP 경로 표시, 유가 데이터 표시·캐싱 허용 범위
 - [ ] TMAP URL Scheme / 네이버 경유지 파라미터 실기기 검증

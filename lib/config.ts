@@ -28,10 +28,10 @@ export const ENDPOINTS = {
     url: "https://apis.openapi.sk.com/tmap/pois?version=1",
     verified: false,
   },
-  /** 오피넷 반경 내 주유소 */
+  /** 오피넷 반경 내 주유소 — 2026-11-25 실제 호출로 확인 (scripts/check-opinet.sh) */
   opinetAround: {
     url: "https://www.opinet.co.kr/api/aroundAll.do",
-    verified: false,
+    verified: true,
   },
   /** 오피넷 주유소 상세 */
   opinetDetail: {
@@ -85,7 +85,9 @@ export const PROVIDER_COLORS = {
 /**
  * 오피넷 좌표계(KATEC) proj4 정의.
  * 국내에서 널리 쓰이는 KATEC(TM128, Bessel + towgs84 7파라미터) 정의를 가정했다.
- * M1에서 오피넷 응답 좌표를 실제 위치와 대조해 확인한다.
+ * 2026-11-25: 이 정의로 변환한 좌표로 오피넷을 호출했을 때, 응답 DISTANCE와
+ * 우리가 계산한 KATEC 평면거리가 1m 이내로 일치 (fixtures/opinet). 절대 위치(towgs84)는
+ * M7/M8에서 지도 위 실제 주유소 위치와 대조해 최종 확인한다.
  */
 export const KATEC_PROJ = {
   def:
