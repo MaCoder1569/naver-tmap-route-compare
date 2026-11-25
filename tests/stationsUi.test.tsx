@@ -174,6 +174,17 @@ describe("주유소 화면", () => {
     expect(stationsFetcher).toHaveBeenCalledTimes(2);
   });
 
+  it("다시 검색하면 이전 검색에서 받은 주유소 결과는 버리고 새로 부른다", async () => {
+    const { stationsFetcher } = await setup();
+    fireEvent.click(screen.getByRole("button", { name: "주유소 보기" }));
+    await screen.findByRole("button", { name: "주유소 숨기기" });
+    fireEvent.click(screen.getByRole("button", { name: "경로 비교하기" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "주유소 보기" }).hasAttribute("disabled")).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: "주유소 보기" }));
+    await screen.findByRole("button", { name: "주유소 숨기기" });
+    expect(stationsFetcher).toHaveBeenCalledTimes(2);
+  });
+
   it("한도 초과 등 에러를 보여준다", async () => {
     const { create } = mockAdapter();
     render(

@@ -40,39 +40,40 @@ describe("RouteForm", () => {
     expect(fetcher.mock.calls[0][0]).toBe("강남역");
   });
 
-  it("같은 검색어를 다시 입력하면 받아 둔 결과를 쓴다", async () => {
+  it("마지막 검색 결과 하나만 들고 있는다: 같은 검색어로 입력칸을 다시 열면 그대로, 다른 검색어를 받으면 바뀐다", async () => {
     const fetcher = fakeFetcher();
     render(<RouteForm fetcher={fetcher} />);
     const input = screen.getByLabelText("도착지");
     fireEvent.change(input, { target: { value: "강남역" } });
     await screen.findByText("검색 결과");
-    fireEvent.change(input, { target: { value: "강남역 2" } });
-    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
-    fireEvent.change(input, { target: { value: "강남역" } });
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    // 다른 칸으로 갔다가 돌아와도 같은 검색어면 다시 부르지 않는다
+    fireEvent.focus(screen.getByLabelText("출발지"));
+    fireEvent.focus(input);
     await screen.findByRole("button", { name: /강남역/ });
     await new Promise((r) => setTimeout(r, 400));
-    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    // 다른 검색어를 받으면 이전 결과는 버리므로, 처음 검색어로 돌아오면 다시 부른다
+    fireEvent.change(input, { target: { value: "서울역" } });
+    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
+    fireEvent.change(input, { target: { value: "강남역" } });
+    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(3));
   });
 
-  it("되돌린 검색어의 결과는 캐시 시간이 지나도 사라지지 않는다", async () => {
-    const fetcher = fakeFetcher();
-    const now = vi.spyOn(Date, "now");
-    try {
-      const { rerender } = render(<RouteForm fetcher={fetcher} />);
-      const input = screen.getByLabelText("도착지");
-      fireEvent.change(input, { target: { value: "강남역" } });
-      await screen.findByText("검색 결과");
-      fireEvent.change(input, { target: { value: "서울역" } });
-      await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
-      await screen.findByRole("button", { name: /서울역/ });
-      fireEvent.change(input, { target: { value: "강남역" } });
-      await screen.findByRole("button", { name: /강남역/ });
-      now.mockReturnValue(Date.now() + 120_000);
-      rerender(<RouteForm fetcher={fetcher} />);
-      expect(screen.getByRole("button", { name: /강남역/ })).toBeDefined();
-    } finally {
-      now.mockRestore();
-    }
+  it("다른 검색어가 실패한 뒤 처음 검색어로 돌아오면 다시 불러 결과를 보여 준다", async () => {
+    const fetcher = vi.fn(async (q: string) => {
+      if (q === "서울역") throw new Error("네트워크 오류");
+      return [gangnam];
+    });
+    render(<RouteForm fetcher={fetcher} />);
+    const input = screen.getByLabelText("도착지");
+    fireEvent.change(input, { target: { value: "강남역" } });
+    await screen.findByRole("button", { name: /강남역/ });
+    fireEvent.change(input, { target: { value: "서울역" } });
+    await screen.findByText(/네트워크 오류/);
+    fireEvent.change(input, { target: { value: "강남역" } });
+    await screen.findByRole("button", { name: /강남역/ });
+    expect(fetcher).toHaveBeenCalledTimes(3);
   });
 
   it("검색 결과가 없으면 안내한다", async () => {
