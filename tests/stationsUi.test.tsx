@@ -105,6 +105,38 @@ describe("주유소 화면", () => {
     expect(stationsFetcher.mock.calls[1][0].fuel).toBe("diesel");
   });
 
+  it("불러오는 중에 유종을 바꾸면 새 유종으로 다시 부르고 이전 응답은 버린다", async () => {
+    const { adapter, create } = mockAdapter();
+    const pending: { fuel: string; resolve: (r: StationsResponse) => void; signal: AbortSignal }[] = [];
+    const stationsFetcher = vi.fn<StationsFetcher>(
+      (body, signal) => new Promise<StationsResponse>((r) => pending.push({ fuel: body.fuel, resolve: r, signal })),
+    );
+    render(
+      <RouteCompareApp
+        placeFetcher={async (q) => [seoul, gangnam].filter((p) => p.name === q)}
+        routesFetcher={async () => ({ results: [...naver, tmap0], errors: [] })}
+        stationsFetcher={stationsFetcher}
+        createAdapter={create}
+      />,
+    );
+    for (const [label, p] of [["출발지", seoul], ["도착지", gangnam]] as const) {
+      fireEvent.change(screen.getByRole("textbox", { name: label }), { target: { value: p.name } });
+      fireEvent.click(await screen.findByRole("button", { name: new RegExp(p.name) }));
+    }
+    fireEvent.click(screen.getByRole("button", { name: "경로 비교하기" }));
+    fireEvent.click(await screen.findByRole("button", { name: "주유소 보기" }));
+    fireEvent.click(screen.getByRole("radio", { name: "경유" }));
+    expect(stationsFetcher).toHaveBeenCalledTimes(2);
+    expect(pending[0].signal.aborted).toBe(true);
+    await act(async () => pending[0].resolve(response("gasoline")));
+    await act(async () => pending[1].resolve(response("diesel")));
+    await waitFor(() => expect(stationMarkerIds(adapter.addMarker.mock.calls)).toHaveLength(3));
+    const call = adapter.addMarker.mock.calls.find((c) => c[0] === "station:나")!;
+    act(() => call[2].onClick!());
+    const el = adapter.openPopup.mock.calls.at(-1)![1] as HTMLElement;
+    await waitFor(() => expect(el.textContent).toContain("경유"));
+  });
+
   it("옵션을 바꾸면 주유소 표시를 지우고, 다시 누르면 현재 경로로 부른다", async () => {
     const { adapter, stationsFetcher } = await setup();
     fireEvent.click(screen.getByRole("button", { name: "주유소 보기" }));

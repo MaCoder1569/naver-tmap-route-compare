@@ -131,7 +131,8 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
           value={fuel}
           onChange={(f) => {
             setFuel(f);
-            if (data) loadStations(f);
+            // 보여 주는 중이거나 불러오는 중이면 새 유종으로 다시 (이전 요청은 취소)
+            if (data || stations.state.loading) loadStations(f);
           }}
         />
         <button

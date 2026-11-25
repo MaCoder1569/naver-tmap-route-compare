@@ -152,3 +152,43 @@ describe("createRouteService", () => {
     expect(tmap).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("동시에 같은 경로를 요청할 때", () => {
+  it("부르는 중인 호출을 함께 쓴다 (첫 요청 + 옵션 요청 겹침 포함)", async () => {
+    const raw = (p: string) => JSON.parse(readFileSync(new URL(`../fixtures/${p}`, import.meta.url), "utf8"));
+    let releaseNaver!: () => void;
+    const gate = new Promise<void>((r) => (releaseNaver = r));
+    const naver = vi.fn(async () => {
+      await gate;
+      return raw("naver/seoul-gangnam_default3.json");
+    });
+    const tmap = vi.fn(async (_o: unknown, _d: unknown, opt: string) => raw(`tmap/route_seoul-gangnam_opt${opt}.json`));
+    const getRoutes = createRouteService({ naver, tmap }, { timeoutMs: 1_000 });
+    const req = { origin: ORIGIN, destination: DEST };
+    const a = getRoutes(req);
+    const b = getRoutes(req);
+    const c = getRoutes({ ...req, options: ["fast"] });
+    releaseNaver();
+    const [ra, rb, rc] = await Promise.all([a, b, c]);
+    expect(naver).toHaveBeenCalledTimes(1);
+    expect(tmap.mock.calls.map((x) => x[2]).sort()).toEqual(["0", "2"]);
+    expect(ra.results).toHaveLength(4);
+    expect(rb.results).toHaveLength(4);
+    expect(rc.results.map((r) => `${r.provider}:${r.option}`).sort()).toEqual(["naver:fast", "tmap:fast"]);
+    expect([...ra.errors, ...rb.errors, ...rc.errors]).toEqual([]);
+  });
+
+  it("기다린 호출이 실패하면 그 요청에도 에러로 알린다", async () => {
+    let fail!: (e: Error) => void;
+    const naver = vi.fn(() => new Promise<unknown>((_, rej) => (fail = rej)));
+    const tmap = vi.fn(async () => ({ type: "FeatureCollection", features: [] }));
+    const getRoutes = createRouteService({ naver, tmap }, { timeoutMs: 1_000 });
+    const req = { origin: ORIGIN, destination: DEST };
+    const a = getRoutes(req);
+    const b = getRoutes(req);
+    fail(new Error("네이버 호출 실패 (HTTP 500)."));
+    const [, rb] = await Promise.all([a, b]);
+    expect(naver).toHaveBeenCalledTimes(1);
+    expect(rb.errors.some((e) => e.provider === "naver" && e.options.includes("recommend"))).toBe(true);
+  });
+});

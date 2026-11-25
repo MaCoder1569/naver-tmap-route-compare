@@ -23,8 +23,13 @@ export interface PlaceSearchState {
 
 const IDLE: PlaceSearchState = { results: [], loading: false, error: null, searched: false };
 
+/** 결과가 어떤 검색어에서 나왔는지 함께 둔다 (검색어가 바뀌면 이전 결과를 보여주지 않기 위해) */
+interface Stored extends PlaceSearchState {
+  query: string;
+}
+
 export function usePlaceSearch(query: string | null, fetcher: PlaceFetcher = fetchPlaces): PlaceSearchState {
-  const [state, setState] = useState<PlaceSearchState>(IDLE);
+  const [state, setState] = useState<Stored>({ ...IDLE, query: "" });
   const q = (query ?? "").trim();
   const enabled = q.length >= PLACE_SEARCH.minQueryLength;
 
@@ -32,12 +37,11 @@ export function usePlaceSearch(query: string | null, fetcher: PlaceFetcher = fet
     if (!enabled) return;
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      setState((s) => ({ ...s, loading: true, error: null }));
       fetcher(q, controller.signal)
-        .then((results) => setState({ results, loading: false, error: null, searched: true }))
+        .then((results) => setState({ query: q, results, loading: false, error: null, searched: true }))
         .catch((e: unknown) => {
           if (controller.signal.aborted) return;
-          setState({ results: [], loading: false, error: e instanceof Error ? e.message : String(e), searched: true });
+          setState({ query: q, results: [], loading: false, error: e instanceof Error ? e.message : String(e), searched: true });
         });
     }, PLACE_SEARCH.debounceMs);
     return () => {
@@ -46,5 +50,8 @@ export function usePlaceSearch(query: string | null, fetcher: PlaceFetcher = fet
     };
   }, [q, enabled, fetcher]);
 
-  return enabled ? state : IDLE;
+  if (!enabled) return IDLE;
+  // 지금 검색어의 결과가 아직 없으면 (디바운스·요청 중) 이전 결과 대신 불러오는 중
+  if (state.query !== q) return { ...IDLE, loading: true };
+  return { results: state.results, loading: state.loading, error: state.error, searched: state.searched };
 }

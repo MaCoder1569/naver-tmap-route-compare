@@ -102,3 +102,27 @@ describe("RouteForm", () => {
     expect(onCompare).toHaveBeenCalledWith(seoul, gangnam);
   });
 });
+
+describe("자동완성 결과와 검색어", () => {
+  it("검색어가 바뀌면 이전 검색어의 결과를 고를 수 없다", async () => {
+    let release!: () => void;
+    const fetcher = vi.fn(async (q: string) => {
+      if (q === "강남역") {
+        await new Promise<void>((r) => (release = r));
+        return [gangnam];
+      }
+      return [seoul];
+    });
+    render(<RouteForm fetcher={fetcher} />);
+    fireEvent.change(screen.getByLabelText("출발지"), { target: { value: "서울역" } });
+    await screen.findByRole("button", { name: /서울역/ });
+    // 출발지를 고른 뒤 도착지에 다른 검색어 입력: 응답 전에는 서울역 결과가 보이면 안 된다
+    fireEvent.click(screen.getByRole("button", { name: /서울역/ }));
+    fireEvent.change(screen.getByRole("textbox", { name: "도착지" }), { target: { value: "강남역" } });
+    expect(screen.queryByRole("button", { name: /서울역 서울/ })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "검색 결과" })).toBeNull();
+    await waitFor(() => expect(fetcher).toHaveBeenCalledWith("강남역", expect.anything()));
+    release();
+    expect(await screen.findByRole("button", { name: /강남역/ })).toBeDefined();
+  });
+});

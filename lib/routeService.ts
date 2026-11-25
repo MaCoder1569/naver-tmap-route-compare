@@ -138,9 +138,29 @@ export function createRouteService(providers: RouteProviders, opts: RouteService
   const timeoutMs = opts.timeoutMs ?? PROVIDER_TIMEOUT_MS;
   const cache = opts.cache ?? new TtlCache<RouteResult>(CACHE_TTL_MS.routes);
 
+  // 같은 (공급사, 옵션, 좌표)를 부르는 중이면 새로 부르지 않고 그 호출을 기다린다
+  const inflight = new Map<string, Promise<RouteResult[]>>();
+
   return async function getRoutes(req: RouteRequest): Promise<RoutesResponse> {
-    const { wanted, tasks } = planTasks(req, providers, (p, o) => cache.get(cacheKey(p, o, req)) !== undefined);
-    const settled = await Promise.allSettled(tasks.map((t) => withTimeout(t.load, timeoutMs)));
+    const waiting = new Set<Promise<RouteResult[]>>();
+    const { wanted, tasks } = planTasks(req, providers, (p, o) => {
+      const key = cacheKey(p, o, req);
+      if (cache.get(key) !== undefined) return true;
+      const running = inflight.get(key);
+      if (running) waiting.add(running);
+      return running !== undefined;
+    });
+    const runs = tasks.map((t) => {
+      const run = withTimeout(t.load, timeoutMs);
+      const keys = t.options.map((o) => cacheKey(t.provider, o, req));
+      for (const k of keys) inflight.set(k, run);
+      const done = () => {
+        for (const k of keys) if (inflight.get(k) === run) inflight.delete(k);
+      };
+      run.then(done, done);
+      return run;
+    });
+    const [settled] = await Promise.all([Promise.allSettled(runs), Promise.allSettled([...waiting])]);
 
     const errors: RouteError[] = [];
     settled.forEach((s, i) => {
@@ -162,6 +182,10 @@ export function createRouteService(providers: RouteProviders, opts: RouteService
     for (const { provider, option } of wanted) {
       const r = cache.get(cacheKey(provider, option, req));
       if (r) results.push(r);
+      // 다른 요청의 호출을 기다렸는데 실패한 경우
+      else if (!errors.some((e) => e.provider === provider && e.options.includes(option))) {
+        errors.push({ provider, options: [option], message: "경로를 불러오지 못했습니다." });
+      }
     }
     return { results, errors };
   };
