@@ -180,7 +180,9 @@ components/map/{MapAdapter.ts,NaverMapAdapter.ts}
 - [ ] TMAP 일일 무료량 (콘솔에서 확인 필요)
 - [ ] 네이버 `tracomfort` ↔ TMAP `3 초보`가 "큰길"로 묶어도 될 만큼 비슷한지 실제 경로로 비교 — 서울역→강남역 1건: 네이버 15.8km·46분(다른 옵션보다 4km 우회), TMAP 11.7km·35분(추천과 같은 거리). 표본 1건이라 결론 보류, 경로를 더 비교해 M6 전에 결정. 같은 시각 앱 화면(사용자 캡처): 네이버 앱 "큰길우선" 39분·11km로 API `tracomfort`(46분·15.8km)와 다름 → `tracomfort`가 앱의 "큰길우선"과 같은 옵션인지도 확인 필요
 - [x] 오피넷 API 키 발급, `aroundAll.do` 호출 확인 (2026-11-25, `scripts/check-opinet.sh`) — 파라미터 `code`(키)·`out=json`·`x`·`y`(KATEC)·`radius`(m)·`prodcd`(B027 휘발유)·`sort`. 응답 `RESULT.OIL[]`: `UNI_ID`, `POLL_DIV_CD`(브랜드 코드), `OS_NM`, `PRICE`, `DISTANCE`(m), `GIS_X_COOR`/`GIS_Y_COOR`(KATEC)
-- [ ] 오피넷 반경 최대값·일일 호출 한도 (문서/실측 필요)
+- [x] 오피넷 일일 호출 한도: **하루 300회** (사용자 확인, 2026-11-25). 지금 설계(경로 2개 × 최대 40점 = 비교 1회 최대 80회)로는 하루 3~4번 비교에 한도가 찬다 → M7에서 샘플 수 축소·반경 확대·캐시 재사용 등으로 재설계 필요
+- [x] 네이버·TMAP 무료량은 개발·테스트에 충분 (사용자 확인)
+- [ ] 오피넷 반경 최대값 (문서/실측 필요)
   (KATEC proj4 정의는 `lib/config.ts` `KATEC_PROJ`에 가정값으로 둠 — 오피넷 응답 좌표를 실제 위치와 대조해 확인)
 - [ ] 약관: 네이버 지도 위 TMAP 경로 표시, 유가 데이터 표시·캐싱 허용 범위
 - [ ] TMAP URL Scheme / 네이버 경유지 파라미터 실기기 검증

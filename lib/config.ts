@@ -71,6 +71,8 @@ export const STATION_SEARCH = {
   searchRadiusM: 2_000,
   maxDistFromRouteM: 500,
   concurrency: 5,
+  /** 오피넷 일일 호출 한도 (사용자 확인, 2026-11-25). 비교 1회 최대 호출 수를 이 안에서 설계해야 함 → M7 */
+  opinetDailyLimit: 300,
   /** 캐시 키용 좌표 반올림 자릿수 */
   cacheCoordDecimals: 3,
   verified: false,
