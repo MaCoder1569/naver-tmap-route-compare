@@ -109,12 +109,16 @@ export function createStationService(provider: OpinetProvider, opts: StationServ
   return async function findStations(req: StationRequest): Promise<StationsResponse> {
     const { centers, partial } = coverCenters(req.routes.map((r) => r.path));
     const keyOf = (c: LngLat) => `${req.fuel}:${roundCoord(c, STATION_SEARCH.cacheCoordDecimals).join(",")}`;
-    const uncached = new Set(centers.map(keyOf).filter((k) => cache.get(k) === undefined));
+    // 캐시에 있거나 다른 요청이 이미 부르는 중인 중심점은 새 호출이 아니므로 예산에서 빼지 않는다
+    const uncached = new Set(centers.map(keyOf).filter((k) => cache.get(k) === undefined && !cache.isPending(k)));
     if (uncached.size > counter.remaining()) throw new DailyBudgetError();
-    counter.take(uncached.size);
 
     const settled = await mapPool(centers, STATION_SEARCH.concurrency, (c) =>
-      cache.getOrLoad(keyOf(c), async () => normalizeOpinetAround(await withTimeout((s) => provider(c, req.fuel, s), timeoutMs))),
+      cache.getOrLoad(keyOf(c), async () => {
+        // 실제로 오피넷을 부를 때만 센다 (실패한 호출도 한도에서 빠지므로 센다)
+        counter.take(1);
+        return normalizeOpinetAround(await withTimeout((s) => provider(c, req.fuel, s), timeoutMs));
+      }),
     );
     const ok = settled.filter((s): s is PromiseFulfilledResult<OpinetStation[]> => s.status === "fulfilled");
     if (ok.length === 0 && settled.length > 0) {

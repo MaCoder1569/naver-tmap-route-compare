@@ -86,6 +86,15 @@ describe("createStationService", () => {
     expect(provider).not.toHaveBeenCalled();
   });
 
+  it("같은 요청이 동시에 와도 오피넷은 한 번만 부르고 예산도 한 번만 쓴다", async () => {
+    const provider = vi.fn(async () => around5k);
+    const counter = new DailyCounter(100);
+    const find = createStationService(provider, { cache: new TtlCache<OpinetStation[]>(600_000), counter });
+    await Promise.all([find(req), find(req)]);
+    const n = provider.mock.calls.length;
+    expect(100 - counter.remaining()).toBe(n);
+  });
+
   it("일부 중심점만 실패하면 partial, 전부 실패하면 에러", async () => {
     let i = 0;
     const flaky = vi.fn(async () => {

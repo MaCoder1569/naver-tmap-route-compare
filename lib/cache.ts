@@ -60,6 +60,11 @@ export class TtlCache<V> {
     return promise;
   }
 
+  /** 같은 키를 불러오는 중인지 (곧 캐시에 들어올 값) */
+  isPending(key: string): boolean {
+    return this.pending.has(key);
+  }
+
   get size(): number {
     return this.store.size;
   }

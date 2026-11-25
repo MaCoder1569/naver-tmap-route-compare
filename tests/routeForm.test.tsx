@@ -40,6 +40,20 @@ describe("RouteForm", () => {
     expect(fetcher.mock.calls[0][0]).toBe("강남역");
   });
 
+  it("같은 검색어를 다시 입력하면 받아 둔 결과를 쓴다", async () => {
+    const fetcher = fakeFetcher();
+    render(<RouteForm fetcher={fetcher} />);
+    const input = screen.getByLabelText("도착지");
+    fireEvent.change(input, { target: { value: "강남역" } });
+    await screen.findByText("검색 결과");
+    fireEvent.change(input, { target: { value: "강남역 2" } });
+    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
+    fireEvent.change(input, { target: { value: "강남역" } });
+    await screen.findByRole("button", { name: /강남역/ });
+    await new Promise((r) => setTimeout(r, 400));
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
   it("검색 결과가 없으면 안내한다", async () => {
     render(<RouteForm fetcher={vi.fn(async () => [])} />);
     fireEvent.change(screen.getByLabelText("출발지"), { target: { value: "없는곳" } });
