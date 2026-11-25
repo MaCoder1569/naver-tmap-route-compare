@@ -89,7 +89,7 @@ interface RouteStations { provider: Provider; stations: GasStation[] }
 - 주유소 마커가 많으면 클러스터링, 줌 레벨 낮을 땐 경로별 최저가 3곳만 표시.
 
 ### 3.3 경로 주변 주유소 찾기 알고리즘 (`/api/stations`)
-1. 경로 path를 turf `lineChunk`로 **약 3km 간격 샘플점** 생성(장거리면 간격 늘려 최대 40점).
+1. 경로 path를 turf `along`으로 **약 3km 간격 샘플점** 생성(출발·도착점 포함, 장거리면 간격 늘려 최대 40점). → `lib/geo.ts` `samplePath`
 2. 각 샘플점을 KATEC으로 변환 → 오피넷 `aroundAll.do`(반경 2km, 유종 지정) 호출, 동시성 5개로 제한.
 3. 결과를 주유소 ID로 중복 제거 → WGS84로 변환.
 4. turf `pointToLineDistance`로 경로까지 거리 계산, **500m 초과 제외**, `distAlongRouteM` 계산 후 정렬.
@@ -176,6 +176,7 @@ components/map/{MapAdapter.ts,NaverMapAdapter.ts}
 - [ ] TMAP 앱키, 자동차 경로 searchOption 전체 값(고속도로우선·최단거리·큰길 해당 값), 일일 무료량
 - [ ] 네이버 `tracomfort` ↔ TMAP `3 초보`가 "큰길"로 묶어도 될 만큼 비슷한지 실제 경로로 비교
 - [ ] 오피넷 API 키 발급, `aroundAll.do` 파라미터(반경 최대값)·일일 호출 한도·좌표계
+  (KATEC proj4 정의는 `lib/config.ts` `KATEC_PROJ`에 가정값으로 둠 — 오피넷 응답 좌표를 실제 위치와 대조해 확인)
 - [ ] 약관: 네이버 지도 위 TMAP 경로 표시, 유가 데이터 표시·캐싱 허용 범위
 - [ ] TMAP URL Scheme / 네이버 경유지 파라미터 실기기 검증
 

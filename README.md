@@ -44,7 +44,7 @@ npm run lint && npm run typecheck && npm run build
 ## 진행 상황
 - [x] 설계서 초안
 - [ ] API 키 발급 및 동작 확인
-- [ ] 프로젝트 초기 세팅 (M0 완료, M2 남음 — [TODO.md](./TODO.md))
+- [x] 프로젝트 초기 세팅 (M0, M2 — [TODO.md](./TODO.md))
 - [ ] 경로 비교 · 지도 표시
 - [ ] 옵션 전환
 - [ ] 주유소 표시
