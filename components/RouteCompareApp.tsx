@@ -66,6 +66,11 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
     stations.clear();
     setSelectedStation(null);
   }, [stations]);
+  /** 출발·도착이 바뀌면 이전 검색에서 받은 주유소 결과도 버린다 */
+  const forgetStations = useCallback(() => {
+    stations.forget();
+    setSelectedStation(null);
+  }, [stations]);
 
   const loadStations = (f: FuelType) => {
     setSelectedStation(null);
@@ -179,12 +184,12 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
       onPlacesChange={() => {
         reset();
         setHighlight(null);
-        clearStations();
+        forgetStations();
       }}
       onCompare={(origin, destination) => {
         setOption(DEFAULT_OPTION);
         setHighlight(null);
-        clearStations();
+        forgetStations();
         compare({ origin, destination });
       }}
     />

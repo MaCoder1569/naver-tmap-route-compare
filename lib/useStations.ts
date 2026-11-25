@@ -1,7 +1,6 @@
 "use client";
 /** "주유소 보기"를 눌렀을 때만 /api/stations 를 부른다 (오피넷 하루 300회). */
 import { useCallback, useRef, useState } from "react";
-import { CACHE_TTL_MS } from "@/lib/config";
 import type { StationsResponse } from "@/lib/stationService";
 import type { FuelType, LngLat, Provider } from "@/lib/types";
 
@@ -31,8 +30,6 @@ export interface StationsState {
 
 const IDLE: StationsState = { loading: false, data: null, error: null };
 
-const MAX_CACHED = 20;
-
 /** 경로 배열마다 번호를 붙여 (경로들, 유종)을 짧은 키로 만든다. 같은 경로 결과 객체면 같은 키. */
 const pathIds = new WeakMap<LngLat[], number>();
 let nextPathId = 0;
@@ -52,15 +49,23 @@ export function useStations(fetcher: StationsFetcher = fetchStations) {
   const [state, setState] = useState<StationsState>(IDLE);
   const controller = useRef<AbortController | null>(null);
   const loadingKey = useRef<string | null>(null);
-  // 숨겼다 다시 보기, 유종·옵션을 되돌릴 때 서버(오피넷)를 다시 부르지 않게 받은 결과를 둔다 (서버 캐시와 같은 10분)
-  const cache = useRef(new Map<string, { data: StationsResponse; at: number }>());
+  // 지금 검색(출발·도착)에서 받은 결과만 둔다. 숨겼다 다시 보기, 유종·옵션 전환은 여기서 꺼내 쓰고,
+  // 새로 검색하면 forget() 으로 비운다 (2026-11-25 사용자 요청. 시간 제한 없음)
+  const cache = useRef(new Map<string, StationsResponse>());
 
+  /** 화면에서만 지운다 (받아 둔 결과는 그대로) */
   const clear = useCallback(() => {
     controller.current?.abort();
     controller.current = null;
     loadingKey.current = null;
     setState(IDLE);
   }, []);
+
+  /** 새 검색: 화면도 지우고 받아 둔 결과도 버린다 */
+  const forget = useCallback(() => {
+    clear();
+    cache.current.clear();
+  }, [clear]);
 
   const load = useCallback(
     (body: StationsBody) => {
@@ -71,8 +76,8 @@ export function useStations(fetcher: StationsFetcher = fetchStations) {
       controller.current = null;
       loadingKey.current = null;
       const hit = cache.current.get(key);
-      if (hit && Date.now() - hit.at < CACHE_TTL_MS.stations) {
-        setState({ loading: false, data: hit.data, error: null });
+      if (hit) {
+        setState({ loading: false, data: hit, error: null });
         return;
       }
       const c = new AbortController();
@@ -84,8 +89,7 @@ export function useStations(fetcher: StationsFetcher = fetchStations) {
           if (controller.current !== c) return;
           controller.current = null;
           loadingKey.current = null;
-          cache.current.set(key, { data, at: Date.now() });
-          if (cache.current.size > MAX_CACHED) cache.current.delete(cache.current.keys().next().value!);
+          cache.current.set(key, data);
           setState({ loading: false, data, error: null });
         })
         .catch((e: unknown) => {
@@ -98,5 +102,5 @@ export function useStations(fetcher: StationsFetcher = fetchStations) {
     [fetcher],
   );
 
-  return { state, load, clear };
+  return { state, load, clear, forget };
 }
