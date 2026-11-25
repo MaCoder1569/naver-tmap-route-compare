@@ -67,9 +67,16 @@ export class SvgMapAdapter implements MapAdapter {
       el.style.top = `${y - opts.anchor[1]}px`;
     }
     if (this.popup) {
+      // 지도 밖으로 잘리지 않게: 위 공간이 모자라면 점 아래에, 좌우는 안쪽으로
       const [x, y] = proj(this.popup.position);
-      this.popup.el.style.left = `${x}px`;
-      this.popup.el.style.top = `${y - 12}px`;
+      const el = this.popup.el;
+      const w = el.offsetWidth;
+      const h = el.offsetHeight;
+      const cw = this.container.clientWidth || 360;
+      const left = Math.min(Math.max(x - w / 2, 4), Math.max(cw - w - 4, 4));
+      const top = y - 12 - h >= 4 ? y - 12 - h : y + 12;
+      el.style.left = `${left}px`;
+      el.style.top = `${top}px`;
     }
   }
 
@@ -121,7 +128,7 @@ export class SvgMapAdapter implements MapAdapter {
   openPopup(position: LngLat, content: HTMLElement): void {
     this.closePopup();
     const el = document.createElement("div");
-    el.style.cssText = "position:absolute;z-index:1000;transform:translate(-50%,-100%)";
+    el.style.cssText = "position:absolute;z-index:1000";
     el.appendChild(content);
     this.layer.appendChild(el);
     this.popup = { position, el };

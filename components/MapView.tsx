@@ -145,7 +145,7 @@ export default function MapView({
     <div className={`relative overflow-hidden rounded-2xl bg-[#eef2f5] ${className}`}>
       <div ref={ref} className="absolute inset-0" data-testid="map" />
       {notice && (
-        <p className="absolute top-2 left-2 right-2 rounded-lg bg-white/90 px-2 py-1 text-xs text-[#4b5563] shadow-sm">{notice}</p>
+        <p className="pointer-events-none absolute right-2 bottom-2 left-2 rounded-lg bg-white/85 px-2 py-1 text-[11px] text-[#4b5563]">{notice}</p>
       )}
     </div>
   );

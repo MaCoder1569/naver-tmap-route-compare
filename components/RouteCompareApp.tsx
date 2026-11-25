@@ -1,26 +1,38 @@
 "use client";
-/** 홈 화면: 장소 입력 → 경로 비교(카드 + 지도). */
-import { useState } from "react";
+/** 홈 화면: 장소 입력 → 경로 비교(카드 + 지도) → 옵션 전환 → 주유소. */
+import { useCallback, useMemo, useRef, useState } from "react";
 import CompareBar, { type CompareEntry } from "@/components/CompareBar";
+import FuelToggle from "@/components/FuelToggle";
 import MapView, { type CreateAdapter } from "@/components/MapView";
+import type { MapAdapter } from "@/components/map/MapAdapter";
 import OptionButtons from "@/components/OptionButtons";
 import RouteForm, { type Locate } from "@/components/RouteForm";
+import StationLayer from "@/components/StationLayer";
+import StationSheet from "@/components/StationSheet";
 import { DEFAULT_OPTION, type RouteOptionId } from "@/lib/routeOptions";
+import { cheapestIds, mergeStations } from "@/lib/stationView";
+import type { FuelType, LngLat, Provider, RouteResult } from "@/lib/types";
 import type { PlaceFetcher } from "@/lib/usePlaceSearch";
 import { keysFor, useRouteCompare, type RoutesFetcher } from "@/lib/useRouteCompare";
-import type { Provider, RouteResult } from "@/lib/types";
+import { useStations, type StationsFetcher } from "@/lib/useStations";
 
 export interface RouteCompareAppProps {
   placeFetcher?: PlaceFetcher;
   routesFetcher?: RoutesFetcher;
+  stationsFetcher?: StationsFetcher;
   locate?: Locate;
   createAdapter?: CreateAdapter;
 }
 
-export default function RouteCompareApp({ placeFetcher, routesFetcher, locate, createAdapter }: RouteCompareAppProps) {
+export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsFetcher, locate, createAdapter }: RouteCompareAppProps) {
   const { state, compare, loadOption, reset } = useRouteCompare(routesFetcher);
+  const stations = useStations(stationsFetcher);
   const [option, setOption] = useState<RouteOptionId>(DEFAULT_OPTION);
   const [highlight, setHighlight] = useState<Provider | null>(null);
+  const [fuel, setFuel] = useState<FuelType>("gasoline");
+  const [selectedStation, setSelectedStation] = useState<string | null>(null);
+  const [adapter, setAdapter] = useState<MapAdapter | null>(null);
+  const mapBox = useRef<HTMLDivElement>(null);
 
   const entries: CompareEntry[] = keysFor(option).map((key) => ({
     provider: key.split(":")[0] as Provider,
@@ -28,29 +40,108 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, locate, c
     error: state.errors[key],
     loading: Boolean(state.pending[key]),
   }));
-  const shown = entries.map((e) => e.result).filter((r): r is RouteResult => Boolean(r));
+  const { results, trip } = state;
+  // 렌더마다 새 배열이 생기면 지도가 매번 다시 그려지므로 고정한다
+  const shown = useMemo(
+    () => keysFor(option).map((k) => results[k]).filter((r): r is RouteResult => Boolean(r)),
+    [results, option],
+  );
+  const origin = useMemo<LngLat | null>(() => (trip ? [trip.origin.lng, trip.origin.lat] : null), [trip]);
+  const destination = useMemo<LngLat | null>(() => (trip ? [trip.destination.lng, trip.destination.lat] : null), [trip]);
 
-  const result = state.trip ? (
+  const clearStations = useCallback(() => {
+    stations.clear();
+    setSelectedStation(null);
+  }, [stations]);
+
+  const loadStations = (f: FuelType) => {
+    setSelectedStation(null);
+    stations.load({ fuel: f, routes: shown.map((r) => ({ provider: r.provider, path: r.path })) });
+  };
+
+  const data = stations.state.data;
+  const items = useMemo(() => (data ? mergeStations(data.routes) : []), [data]);
+  const cheapest = useMemo(() => (data ? cheapestIds(data.routes, data.fuel, 1) : {}), [data]);
+  const cheapest3 = useMemo(() => (data ? cheapestIds(data.routes, data.fuel, 3) : {}), [data]);
+
+  const result = origin && destination ? (
     <div className="flex flex-col gap-3">
       <CompareBar entries={entries} highlight={highlight} onHighlight={setHighlight} />
-      <MapView
-        className="h-[45vh] min-h-64 max-h-[640px] md:h-[55vh]"
-        routes={shown}
-        highlight={highlight}
-        origin={[state.trip.origin.lng, state.trip.origin.lat]}
-        destination={[state.trip.destination.lng, state.trip.destination.lat]}
-        createAdapter={createAdapter}
-      />
+      <div ref={mapBox} className="scroll-mt-2">
+        <MapView
+          className="h-[45vh] min-h-64 max-h-[640px] md:h-[55vh]"
+          routes={shown}
+          highlight={highlight}
+          origin={origin}
+          destination={destination}
+          createAdapter={createAdapter}
+          onAdapter={setAdapter}
+        />
+      </div>
+      {adapter && data && (
+        <StationLayer
+          adapter={adapter}
+          items={items}
+          fuel={data.fuel}
+          fetchedAt={data.fetchedAt}
+          cheapest={cheapest}
+          cheapest3={cheapest3}
+          selectedId={selectedStation}
+          onSelect={setSelectedStation}
+        />
+      )}
       <OptionButtons
         selected={option}
         loading={(id) => keysFor(id).some((k) => state.pending[k])}
         onSelect={(id) => {
+          if (id === option) return;
           setOption(id);
           setHighlight(null);
+          clearStations();
           loadOption(id);
         }}
       />
-      <p className="px-1 text-xs text-[#9ca3af]">API 기준 경로라 앱의 추천 경로와 다를 수 있어요</p>
+      <div className="flex flex-wrap items-center gap-2 border-t border-[#f3f4f6] pt-3">
+        <FuelToggle
+          value={fuel}
+          onChange={(f) => {
+            setFuel(f);
+            if (data) loadStations(f);
+          }}
+        />
+        <button
+          type="button"
+          disabled={shown.length === 0 || stations.state.loading}
+          onClick={() => (data ? clearStations() : loadStations(fuel))}
+          className="ml-auto flex h-9 items-center gap-1.5 rounded-full bg-[#111827] px-4 text-sm font-semibold text-white disabled:bg-[#e5e7eb] disabled:text-[#9ca3af]"
+        >
+          {stations.state.loading && (
+            <span aria-hidden className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" />
+          )}
+          {stations.state.loading ? "주유소 찾는 중" : data ? "주유소 숨기기" : "주유소 보기"}
+        </button>
+      </div>
+      {stations.state.error && (
+        <p role="alert" className="px-1 text-sm text-red-600">
+          {stations.state.error}
+        </p>
+      )}
+      {data && (
+        <>
+          {data.partial && <p className="px-1 text-xs text-[#92400e]">경로가 길어 일부 구간의 주유소만 보여드려요</p>}
+          <StationSheet
+            routes={data.routes}
+            fuel={data.fuel}
+            cheapest={cheapest}
+            selectedId={selectedStation}
+            onSelect={(id) => {
+              setSelectedStation(id);
+              mapBox.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+            }}
+          />
+        </>
+      )}
+      <p className="px-1 text-xs text-[#9ca3af]">API 기준 경로라 앱의 추천 경로와 다를 수 있어요. 유가는 오피넷 기준이에요.</p>
     </div>
   ) : undefined;
 
@@ -62,10 +153,12 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, locate, c
       onPlacesChange={() => {
         reset();
         setHighlight(null);
+        clearStations();
       }}
       onCompare={(origin, destination) => {
         setOption(DEFAULT_OPTION);
         setHighlight(null);
+        clearStations();
         compare({ origin, destination });
       }}
     />
