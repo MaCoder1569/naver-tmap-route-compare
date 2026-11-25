@@ -150,6 +150,30 @@ describe("주유소 화면", () => {
     expect(stationsFetcher.mock.calls[1][0].routes.find((r) => r.provider === "tmap")!.path).toEqual(tmap2.path);
   });
 
+  it("숨겼다 다시 보기, 유종 되돌리기, 옵션 되돌리기는 받아 둔 결과를 다시 쓴다 (오피넷 절약)", async () => {
+    const { stationsFetcher } = await setup();
+    const show = () => fireEvent.click(screen.getByRole("button", { name: "주유소 보기" }));
+    show();
+    await screen.findByRole("button", { name: "주유소 숨기기" });
+    fireEvent.click(screen.getByRole("button", { name: "주유소 숨기기" }));
+    show();
+    await screen.findByRole("button", { name: "주유소 숨기기" });
+    expect(stationsFetcher).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("radio", { name: "경유" }));
+    await waitFor(() => expect(stationsFetcher).toHaveBeenCalledTimes(2));
+    fireEvent.click(screen.getByRole("radio", { name: "휘발유" }));
+    await waitFor(() => expect(screen.getAllByText(/1,700/).length).toBeGreaterThan(0));
+    expect(stationsFetcher).toHaveBeenCalledTimes(2);
+
+    fireEvent.click(screen.getByRole("button", { name: "시간" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "주유소 보기" }).hasAttribute("disabled")).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: "추천" }));
+    show();
+    await screen.findByRole("button", { name: "주유소 숨기기" });
+    expect(stationsFetcher).toHaveBeenCalledTimes(2);
+  });
+
   it("한도 초과 등 에러를 보여준다", async () => {
     const { create } = mockAdapter();
     render(

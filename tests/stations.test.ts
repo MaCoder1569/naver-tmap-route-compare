@@ -86,6 +86,25 @@ describe("createStationService", () => {
     expect(provider).not.toHaveBeenCalled();
   });
 
+  it("같은 요청이 동시에 와도 오피넷은 한 번만 부르고 예산도 한 번만 쓴다", async () => {
+    const provider = vi.fn(async () => around5k);
+    const counter = new DailyCounter(100);
+    const find = createStationService(provider, { cache: new TtlCache<OpinetStation[]>(600_000), counter });
+    await Promise.all([find(req), find(req)]);
+    const n = provider.mock.calls.length;
+    expect(100 - counter.remaining()).toBe(n);
+  });
+
+  it("동시 요청이 함께 예산을 넘지 못한다 (부르기 전에 예약)", async () => {
+    const provider = vi.fn(async () => around5k);
+    const counter = new DailyCounter(19);
+    const find = createStationService(provider, { cache: new TtlCache<OpinetStation[]>(600_000), counter });
+    const line = (lng: number) => ({ fuel: "gasoline" as const, routes: [{ provider: "naver" as const, path: [[lng, 36.5], [lng, 37.6]] as [number, number][] }] });
+    const results = await Promise.allSettled([find(line(127.0)), find(line(128.0))]);
+    expect(results.filter((r) => r.status === "rejected")).toHaveLength(1);
+    expect(provider.mock.calls.length).toBeLessThanOrEqual(19);
+  });
+
   it("일부 중심점만 실패하면 partial, 전부 실패하면 에러", async () => {
     let i = 0;
     const flaky = vi.fn(async () => {

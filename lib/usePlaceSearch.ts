@@ -21,6 +21,23 @@ export interface PlaceSearchState {
   searched: boolean;
 }
 
+/**
+ * 받은 결과를 잠깐 둔다: 글자를 지웠다 다시 쓰거나 입력칸을 다시 눌러도 서버를 다시 부르지 않게.
+ * 호출 함수별로 따로 둔다 (테스트에서 함수를 바꿔 끼우므로).
+ */
+const CACHE_MS = 60_000;
+const MAX_CACHED = 50;
+const caches = new WeakMap<PlaceFetcher, Map<string, { results: Place[]; at: number }>>();
+function cacheOf(fetcher: PlaceFetcher) {
+  let c = caches.get(fetcher);
+  if (!c) caches.set(fetcher, (c = new Map()));
+  return c;
+}
+function cached(fetcher: PlaceFetcher, q: string): Place[] | undefined {
+  const hit = cacheOf(fetcher).get(q);
+  return hit && Date.now() - hit.at < CACHE_MS ? hit.results : undefined;
+}
+
 const IDLE: PlaceSearchState = { results: [], loading: false, error: null, searched: false };
 
 /** 결과가 어떤 검색어에서 나왔는지 함께 둔다 (검색어가 바뀌면 이전 결과를 보여주지 않기 위해) */
@@ -34,11 +51,16 @@ export function usePlaceSearch(query: string | null, fetcher: PlaceFetcher = fet
   const enabled = q.length >= PLACE_SEARCH.minQueryLength;
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || cached(fetcher, q)) return;
     const controller = new AbortController();
     const timer = setTimeout(() => {
       fetcher(q, controller.signal)
-        .then((results) => setState({ query: q, results, loading: false, error: null, searched: true }))
+        .then((results) => {
+          const c = cacheOf(fetcher);
+          c.set(q, { results, at: Date.now() });
+          if (c.size > MAX_CACHED) c.delete(c.keys().next().value!);
+          setState({ query: q, results, loading: false, error: null, searched: true });
+        })
         .catch((e: unknown) => {
           if (controller.signal.aborted) return;
           setState({ query: q, results: [], loading: false, error: e instanceof Error ? e.message : String(e), searched: true });
@@ -51,6 +73,10 @@ export function usePlaceSearch(query: string | null, fetcher: PlaceFetcher = fet
   }, [q, enabled, fetcher]);
 
   if (!enabled) return IDLE;
+  // 화면에는 캐시 시간이 지난 결과도 보여 준다 (검색어가 그대로면 다시 부를 계기가 없으므로).
+  // 시간이 지났으면 다음에 이 검색어로 돌아올 때 effect 가 다시 부른다.
+  const hit = cacheOf(fetcher).get(q);
+  if (hit && state.query !== q) return { results: hit.results, loading: false, error: null, searched: true };
   // 지금 검색어의 결과가 아직 없으면 (디바운스·요청 중) 이전 결과 대신 불러오는 중
   if (state.query !== q) return { ...IDLE, loading: true };
   return { results: state.results, loading: state.loading, error: state.error, searched: state.searched };
