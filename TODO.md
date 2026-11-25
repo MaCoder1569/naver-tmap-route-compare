@@ -104,15 +104,15 @@
 
 ---
 
-## M5. 지도 겹쳐보기 + 비교 카드 — F3, F4
+## M5. 지도 겹쳐보기 + 비교 카드 — F3, F4 ✅
 > 목표: 비교 버튼을 누르면 두 경로가 한 지도와 카드에 나온다. (M3 필요, 픽스처 모드로 키 없이 확인 가능)
 
-- [ ] `components/map/MapAdapter.ts` 인터페이스(`drawRoute`, `addMarker`, `fitBounds`, `openPopup`)
-- [ ] `NaverMapAdapter.ts`: 네이버 Dynamic Map JS SDK 구현 (컴포넌트는 SDK 직접 호출 금지)
-- [ ] `MapView`: 두 폴리라인(네이버 초록, TMAP 파랑), 출발/도착 마커, 겹침 구간 오프셋, 중간 지점 시간 말풍선
-- [ ] `CompareBar` / `RouteCard`: 소요시간·도착예정시각·거리·통행료, "N분 빠름" 배지, "API 기준 경로" 표기
-- [ ] 카드 탭 → 해당 경로 강조, 다른 경로 흐리게
-- [ ] 한쪽 실패 시 실패 카드에 안내 문구
+- [x] `components/map/MapAdapter.ts` 인터페이스(`drawRoute`, `addMarker`, `fitBounds`, `openPopup`)
+- [x] `NaverMapAdapter.ts`: 네이버 Dynamic Map JS SDK 구현 (컴포넌트는 SDK 직접 호출 금지). SDK를 못 쓰면 `SvgMapAdapter` 간이 지도로 대신
+- [x] `MapView`: 두 폴리라인(네이버 초록, TMAP 파랑), 출발/도착 마커, 겹침 구간은 굵기 차이(네이버 굵게 아래·TMAP 가늘게 위), 중간 지점 시간 말풍선
+- [x] `CompareBar` / `RouteCard`: 소요시간·도착예정시각·거리·통행료, "N분 빠름" 배지, "API 기준 경로" 표기
+- [x] 카드 탭 → 해당 경로 강조, 다른 경로 흐리게
+- [x] 한쪽 실패 시 실패 카드에 안내 문구
 
 **완료 기준**
 - `USE_FIXTURES=1 npm run dev`에서 두 경로·카드가 표시되고 카드 탭 강조 동작

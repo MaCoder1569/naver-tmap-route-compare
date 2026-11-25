@@ -1,0 +1,152 @@
+"use client";
+/**
+ * 두 경로를 한 지도에 겹쳐 그린다 (DESIGN F4). 지도 SDK 는 MapAdapter 로만 다룬다.
+ */
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { MapAdapter, RouteStyle } from "@/components/map/MapAdapter";
+import { PROVIDER_COLORS, ROUTE_LINE } from "@/lib/config";
+import { pointAtFraction } from "@/lib/pathPoint";
+import { PROVIDER_LABEL, formatDuration } from "@/lib/routeFormat";
+import type { LngLat, Provider, RouteResult } from "@/lib/types";
+
+export interface AdapterResult {
+  adapter: MapAdapter;
+  /** 간이 지도로 대신할 때 안내 문구 */
+  notice?: string;
+}
+export type CreateAdapter = (el: HTMLElement) => Promise<AdapterResult>;
+
+/** 네이버 지도를 쓰고, 못 쓰면 간이 지도로 대신한다 (SDK 는 필요할 때만 불러온다) */
+export const createDefaultAdapter: CreateAdapter = async (el) => {
+  const { SvgMapAdapter } = await import("@/components/map/SvgMapAdapter");
+  const clientId = process.env.NEXT_PUBLIC_NAVER_MAP_CLIENT_ID;
+  if (!clientId) return { adapter: new SvgMapAdapter(el), notice: "지도 키가 없어 간이 지도로 보여드려요." };
+  try {
+    const { NaverMapAdapter, loadNaverMaps } = await import("@/components/map/NaverMapAdapter");
+    return { adapter: new NaverMapAdapter(await loadNaverMaps(clientId), el) };
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    return { adapter: new SvgMapAdapter(el), notice: `${msg} 간이 지도로 보여드려요.` };
+  }
+};
+
+export function routeStyle(provider: Provider, highlight: Provider | null): RouteStyle {
+  const base = ROUTE_LINE[provider];
+  const on = highlight === provider;
+  const off = highlight !== null && !on;
+  return {
+    color: PROVIDER_COLORS[provider],
+    width: base.width + (on ? ROUTE_LINE.highlightExtraWidth : 0),
+    opacity: off ? ROUTE_LINE.dimOpacity : ROUTE_LINE.opacity,
+    // 강조한 경로는 맨 위로
+    zIndex: on ? 50 : base.zIndex,
+  };
+}
+
+const labelHtml = (provider: Provider, text: string, dim: boolean) =>
+  `<div style="transform:translate(-50%,-100%);margin-top:-6px;white-space:nowrap;padding:3px 8px;border-radius:999px;` +
+  `background:${PROVIDER_COLORS[provider]};color:#fff;font:600 12px/1.4 system-ui,sans-serif;` +
+  `box-shadow:0 1px 3px rgba(0,0,0,.25);opacity:${dim ? 0.5 : 1}">${text}</div>`;
+
+const pinHtml = (kind: "origin" | "destination") =>
+  `<div style="transform:translate(-50%,-50%);width:16px;height:16px;border-radius:50%;box-sizing:border-box;` +
+  `border:3px solid #111827;background:${kind === "origin" ? "#fff" : "#111827"};box-shadow:0 0 0 2px #fff"></div>`;
+
+export interface MapViewProps {
+  routes: RouteResult[];
+  highlight: Provider | null;
+  origin: LngLat;
+  destination: LngLat;
+  createAdapter?: CreateAdapter;
+  /** 지도가 준비되면 (주유소 마커 등 다른 레이어용) */
+  onAdapter?: (adapter: MapAdapter | null) => void;
+  className?: string;
+}
+
+export default function MapView({
+  routes,
+  highlight,
+  origin,
+  destination,
+  createAdapter = createDefaultAdapter,
+  onAdapter,
+  className = "",
+}: MapViewProps) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [adapter, setAdapter] = useState<MapAdapter | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const drawn = useRef(new Set<string>());
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    let alive = true;
+    let created: MapAdapter | null = null;
+    createAdapter(el).then(({ adapter: a, notice: n }) => {
+      if (!alive) return a.destroy();
+      created = a;
+      setAdapter(a);
+      setNotice(n ?? null);
+    });
+    return () => {
+      alive = false;
+      created?.destroy();
+      drawn.current.clear();
+    };
+  }, [createAdapter]);
+
+  useEffect(() => {
+    onAdapter?.(adapter);
+  }, [adapter, onAdapter]);
+
+  // 경로·말풍선·출발/도착 마커
+  useEffect(() => {
+    if (!adapter) return;
+    const next = new Set<string>();
+    routes.forEach((r, i) => {
+      const id = `route:${r.provider}`;
+      adapter.drawRoute(id, r.path, routeStyle(r.provider, highlight));
+      next.add(id);
+      // 두 말풍선이 겹치지 않게 조금 어긋난 지점에 둔다
+      const at = routes.length === 2 ? (i === 0 ? 0.4 : 0.6) : 0.5;
+      const labelId = `label:${r.provider}`;
+      const dim = highlight !== null && highlight !== r.provider;
+      adapter.addMarker(labelId, pointAtFraction(r.path, at), {
+        html: labelHtml(r.provider, `${PROVIDER_LABEL[r.provider]} ${formatDuration(r.durationSec)}`, dim),
+        anchor: [0, 0],
+        zIndex: highlight === r.provider ? 300 : 200,
+      });
+      next.add(labelId);
+    });
+    adapter.addMarker("pin:origin", origin, { html: pinHtml("origin"), anchor: [0, 0], zIndex: 400, title: "출발" });
+    adapter.addMarker("pin:destination", destination, { html: pinHtml("destination"), anchor: [0, 0], zIndex: 400, title: "도착" });
+    for (const id of drawn.current) {
+      if (next.has(id)) continue;
+      if (id.startsWith("route:")) adapter.removeRoute(id);
+      else adapter.removeMarker(id);
+    }
+    drawn.current = next;
+  }, [adapter, routes, highlight, origin, destination]);
+
+  // 경로가 바뀔 때만 화면 맞춤 (강조만 바뀔 때는 그대로)
+  const fitKey = useMemo(
+    () => routes.map((r) => `${r.provider}:${r.option}:${r.path.length}`).join("|") + `|${origin}|${destination}`,
+    [routes, origin, destination],
+  );
+  const fitPoints = useRef<LngLat[]>([]);
+  useEffect(() => {
+    fitPoints.current = [origin, destination, ...routes.flatMap((r) => r.path)];
+  }, [routes, origin, destination]);
+  useEffect(() => {
+    adapter?.fitBounds(fitPoints.current, 48);
+  }, [adapter, fitKey]);
+
+  return (
+    <div className={`relative overflow-hidden rounded-2xl bg-[#eef2f5] ${className}`}>
+      <div ref={ref} className="absolute inset-0" data-testid="map" />
+      {notice && (
+        <p className="absolute top-2 left-2 right-2 rounded-lg bg-white/90 px-2 py-1 text-xs text-[#4b5563] shadow-sm">{notice}</p>
+      )}
+    </div>
+  );
+}

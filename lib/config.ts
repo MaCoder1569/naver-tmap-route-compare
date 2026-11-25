@@ -82,6 +82,27 @@ export const STATION_SEARCH = {
   verified: false,
 } as const;
 
+/**
+ * 네이버 Dynamic Map JS SDK. 신규 NCP Maps 상품은 `ncpKeyId` 파라미터를 쓴다(가정, 실기기·배포에서 확인).
+ * 웹 서비스 URL(도메인)을 NCP 콘솔 Maps 앱에 등록해야 인증된다.
+ */
+export const NAVER_MAP_SDK = {
+  url: "https://oapi.map.naver.com/openapi/v3/maps.js",
+  keyParam: "ncpKeyId",
+  loadTimeoutMs: 8_000,
+  verified: false,
+} as const;
+
+/** 지도 경로 선 스타일. 겹치는 구간은 네이버를 굵게 아래에, TMAP 을 가늘게 위에 그려 둘 다 보이게 한다. */
+export const ROUTE_LINE = {
+  naver: { width: 9, zIndex: 10 },
+  tmap: { width: 4, zIndex: 20 },
+  /** 강조된 경로는 굵기 +2, 나머지는 흐리게 */
+  highlightExtraWidth: 2,
+  dimOpacity: 0.3,
+  opacity: 0.9,
+} as const;
+
 /** 경로 색상 (네이버 = 초록, TMAP = 파랑) */
 export const PROVIDER_COLORS = {
   naver: "#03c75a",

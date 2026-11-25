@@ -3,7 +3,7 @@
  * M4 장소 입력 화면: 출발·도착 입력(자동완성), 현재 위치, 스왑, 비교 버튼.
  * 비교 결과(카드·지도)는 M5에서 이 자리에 붙인다.
  */
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { PROVIDER_COLORS } from "@/lib/config";
 import { fetchPlaces, usePlaceSearch, type PlaceFetcher } from "@/lib/usePlaceSearch";
 import type { Place } from "@/lib/types";
@@ -33,9 +33,19 @@ export interface RouteFormProps {
   fetcher?: PlaceFetcher;
   locate?: Locate;
   onCompare?: (origin: Place, destination: Place) => void;
+  /** 출발·도착 선택이 바뀔 때 (비교 결과를 지우는 용도) */
+  onPlacesChange?: () => void;
+  /** 비교 결과 영역 (있으면 안내 문구 대신 보여준다) */
+  result?: ReactNode;
 }
 
-export default function RouteForm({ fetcher = fetchPlaces, locate = browserLocate, onCompare }: RouteFormProps) {
+export default function RouteForm({
+  fetcher = fetchPlaces,
+  locate = browserLocate,
+  onCompare,
+  onPlacesChange,
+  result,
+}: RouteFormProps) {
   const [places, setPlaces] = useState<Record<Field, Place | null>>({ origin: null, destination: null });
   const [texts, setTexts] = useState<Record<Field, string>>({ origin: "", destination: "" });
   const [active, setActive] = useState<Field | null>(null);
@@ -50,11 +60,13 @@ export default function RouteForm({ fetcher = fetchPlaces, locate = browserLocat
 
   function edit(field: Field, value: string) {
     setTexts((t) => ({ ...t, [field]: value }));
+    if (places[field]) onPlacesChange?.();
     setPlaces((p) => ({ ...p, [field]: null }));
     setActive(field);
   }
 
   function select(field: Field, place: Place) {
+    onPlacesChange?.();
     setPlaces((p) => ({ ...p, [field]: place }));
     setTexts((t) => ({ ...t, [field]: place.name }));
     setActive(null);
@@ -65,6 +77,7 @@ export default function RouteForm({ fetcher = fetchPlaces, locate = browserLocat
   }
 
   function swap() {
+    onPlacesChange?.();
     setPlaces((p) => ({ origin: p.destination, destination: p.origin }));
     setTexts((t) => ({ origin: t.destination, destination: t.origin }));
     setActive(null);
@@ -92,7 +105,7 @@ export default function RouteForm({ fetcher = fetchPlaces, locate = browserLocat
   const showResults = active !== null && activeQuery !== null && search.searched;
 
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col bg-white text-[#111827]">
+    <main className="mx-auto flex w-full max-w-md flex-1 md:max-w-2xl flex-col bg-white text-[#111827]">
       <header className="px-5 pt-5 pb-3">
         <h1 className="text-xl font-bold">경로 비교</h1>
       </header>
@@ -179,8 +192,10 @@ export default function RouteForm({ fetcher = fetchPlaces, locate = browserLocat
             error={search.error}
             onSelect={(p) => select(active, p)}
           />
+        ) : result ? (
+          result
         ) : places.origin && places.destination ? (
-          <ComparePlaceholder origin={places.origin} destination={places.destination} />
+          <ReadyHint origin={places.origin} destination={places.destination} />
         ) : (
           <EmptyState loading={search.loading} />
         )}
@@ -254,15 +269,14 @@ function Legend() {
   );
 }
 
-function ComparePlaceholder({ origin, destination }: { origin: Place; destination: Place }) {
+function ReadyHint({ origin, destination }: { origin: Place; destination: Place }) {
   return (
-    <div className="flex flex-col gap-3">
-      <p className="px-1 text-base font-semibold">
+    <div className="flex flex-col items-center gap-3 py-8 text-center">
+      <p className="text-base font-semibold">
         {origin.name} → {destination.name}
       </p>
-      <div className="flex h-48 items-center justify-center rounded-2xl border-2 border-dashed border-[#d1d5db] text-sm text-[#9ca3af]">
-        비교 카드 · 지도 자리 (M5에서 채워요)
-      </div>
+      <p className="text-sm text-[#4b5563]">경로 비교하기를 누르면 두 앱의 경로를 지도에 겹쳐 보여드려요</p>
+      <Legend />
     </div>
   );
 }
