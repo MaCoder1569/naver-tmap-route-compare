@@ -26,7 +26,7 @@ describe("lib/config", () => {
     expect(CACHE_TTL_MS.routes).toBe(60_000);
     expect(CACHE_TTL_MS.stations).toBe(600_000);
     expect(RATE_LIMIT).toEqual({ windowMs: 60_000, maxRequests: 10 });
-    expect(PLACE_SEARCH).toEqual({ minQueryLength: 2, debounceMs: 300 });
+    expect(PLACE_SEARCH).toMatchObject({ minQueryLength: 2, debounceMs: 300 });
     expect(STATION_SEARCH.maxDistFromRouteM).toBe(500);
     expect(STATION_SEARCH.maxSamplePoints).toBe(40);
   });

@@ -2,7 +2,7 @@ import { isFixtureMode } from "@/lib/env";
 import { fixtureNaverDirections, fixtureTmapRoute } from "@/lib/providers/fixtures";
 import { fetchNaverDirections } from "@/lib/providers/naver";
 import { fetchTmapRoute } from "@/lib/providers/tmap";
-import { RateLimiter } from "@/lib/rateLimit";
+import { RateLimiter, clientIp } from "@/lib/rateLimit";
 import { BadRequestError, parseRouteRequest } from "@/lib/routeRequest";
 import { createRouteService } from "@/lib/routeService";
 
@@ -16,10 +16,6 @@ const getRoutes = createRouteService(
     : { naver: fetchNaverDirections, tmap: fetchTmapRoute },
 );
 const limiter = new RateLimiter();
-
-function clientIp(request: Request): string {
-  return request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "unknown";
-}
 
 export async function POST(request: Request) {
   const limit = limiter.check(clientIp(request));

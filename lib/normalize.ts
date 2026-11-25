@@ -3,7 +3,7 @@
  * 필드는 M1에서 실제 응답(fixtures/)으로 확인한 것만 쓴다.
  */
 import { optionIdFromNaverCode, type RouteOptionId } from "@/lib/routeOptions";
-import type { LngLat, RouteResult } from "@/lib/types";
+import type { LngLat, Place, RouteResult } from "@/lib/types";
 
 export class ProviderResponseError extends Error {
   constructor(message: string) {
@@ -103,4 +103,32 @@ export function normalizeTmap(raw: unknown, option: RouteOptionId): RouteResult 
     taxiFare: optNum(p.taxiFare),
     path: dedupeConsecutive(coords),
   };
+}
+
+/**
+ * TMAP POI 검색 응답 → Place[]. 결과 없음(204)은 null 로 들어온다.
+ * 좌표는 길안내에 쓰는 입구 좌표(frontLat/frontLon, 문자열)를 쓴다.
+ */
+export function normalizePois(raw: unknown | null): Place[] {
+  if (raw === null) return [];
+  const poi = (raw as { searchPoiInfo?: { pois?: { poi?: unknown } } })?.searchPoiInfo?.pois?.poi;
+  if (!Array.isArray(poi)) throw new ProviderResponseError("TMAP 장소 검색 응답 형식이 올바르지 않습니다.");
+
+  const places: Place[] = [];
+  for (const p of poi) {
+    if (!isRecord(p)) continue;
+    const lng = Number(p.frontLon);
+    const lat = Number(p.frontLat);
+    if (typeof p.name !== "string" || !Number.isFinite(lng) || !Number.isFinite(lat)) continue;
+    const area = [p.upperAddrName, p.middleAddrName, p.lowerAddrName].filter((v) => typeof v === "string" && v).join(" ");
+    const road = [p.roadName, p.firstBuildNo].filter((v) => typeof v === "string" && v && v !== "0").join(" ");
+    places.push({
+      id: String(p.id ?? `${p.name}-${lng}-${lat}`),
+      name: p.name,
+      address: [area, road].filter(Boolean).join(" · "),
+      lng,
+      lat,
+    });
+  }
+  return places;
 }

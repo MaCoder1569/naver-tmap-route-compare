@@ -30,3 +30,8 @@ export async function fixtureNaverDirections(optionCodes: string[]): Promise<unk
 export async function fixtureTmapRoute(searchOption: string): Promise<unknown> {
   return readFixture(`tmap/route_seoul-gangnam_opt${searchOption}.json`);
 }
+
+/** 검색어와 상관없이 저장된 '강남역' 검색 결과 */
+export async function fixtureTmapPois(): Promise<unknown> {
+  return readFixture("tmap/pois_gangnam.json");
+}

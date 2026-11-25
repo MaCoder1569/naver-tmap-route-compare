@@ -59,6 +59,10 @@ export const RATE_LIMIT = {
 export const PLACE_SEARCH = {
   minQueryLength: 2,
   debounceMs: 300,
+  /** 한 번에 받을 결과 수 */
+  count: 8,
+  /** 검색어 최대 길이 */
+  maxQueryLength: 50,
 } as const;
 
 /**

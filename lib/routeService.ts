@@ -56,8 +56,9 @@ export async function withTimeout<T>(run: (signal: AbortSignal) => Promise<T>, m
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
-      controller.abort();
+      // 먼저 reject 해야 race 에서 abort 로 생긴 공급사 에러보다 TimeoutError 가 이긴다
       reject(new TimeoutError(ms));
+      controller.abort();
     }, ms);
   });
   try {

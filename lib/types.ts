@@ -21,6 +21,15 @@ export interface RouteResult {
   path: LngLat[];
 }
 
+/** 장소 검색 결과 (DESIGN 3.4 /api/places) */
+export interface Place {
+  id: string;
+  name: string;
+  address: string;
+  lng: number;
+  lat: number;
+}
+
 export type FuelType = "gasoline" | "diesel" | "lpg" | "premium";
 
 export interface GasStation {
