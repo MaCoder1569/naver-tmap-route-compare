@@ -18,6 +18,7 @@
 
 ### 주의할 점
 1. API 결과는 앱 추천경로와 **완전히 같지 않을 수 있음**(요청 시점·개인화 차이) → "API 기준 경로" 표기.
+   - 2026-11-25 서울역→강남역 실측: TMAP 앱 추천 34분·10km vs API(`searchOption=0`) 35분·11.7km, 네이버 앱 실시간 추천 35분·12km vs API(`traoptimal`) 37분·11.3km — 1~2분 차이
 2. **약관 확인 필요:** 네이버 지도 위에 TMAP 경로를 겹쳐 그리는 것의 허용 여부 미확인.
    요구사항상 겹쳐보기가 핵심이므로 아래 3.2처럼 설계하되, 문제가 되면 지도 엔진만 교체할 수 있게 추상화.
 3. 오피넷 좌표는 KATEC → WGS84 변환 필요(proj4).
@@ -177,7 +178,7 @@ components/map/{MapAdapter.ts,NaverMapAdapter.ts}
 - [x] TMAP 앱키 — SK open API에서 앱 생성 후 **TMAP 상품 사용 신청(Free)** 까지 해야 동작 (신청 전 `403 INVALID_API_KEY`, 신청 직후 몇 분간 경로 API만 403이 이어지다 풀림)
 - [x] TMAP 자동차 경로 `searchOption` 0·1·2·3·4·10 모두 200 응답 (2026-11-25, `scripts/check-tmap.sh`). 서울역→강남역에서 2가 최소시간, 10이 최단거리로 의미와 일치. 응답은 GeoJSON `FeatureCollection`: `features[0].properties`에 `totalTime`(s)·`totalDistance`(m)·`totalFare`·`taxiFare`, 경로 좌표는 `LineString` feature들을 이어 붙임(구간 끝점이 다음 구간 시작점과 중복 → 정규화 때 제거). POI는 `searchPoiInfo.pois.poi[]`의 `name`, `frontLat`/`frontLon`(문자열)
 - [ ] TMAP 일일 무료량 (콘솔에서 확인 필요)
-- [ ] 네이버 `tracomfort` ↔ TMAP `3 초보`가 "큰길"로 묶어도 될 만큼 비슷한지 실제 경로로 비교 — 서울역→강남역 1건: 네이버 15.8km·46분(다른 옵션보다 4km 우회), TMAP 11.7km·35분(추천과 같은 거리). 표본 1건이라 결론 보류, 경로를 더 비교해 M6 전에 결정
+- [ ] 네이버 `tracomfort` ↔ TMAP `3 초보`가 "큰길"로 묶어도 될 만큼 비슷한지 실제 경로로 비교 — 서울역→강남역 1건: 네이버 15.8km·46분(다른 옵션보다 4km 우회), TMAP 11.7km·35분(추천과 같은 거리). 표본 1건이라 결론 보류, 경로를 더 비교해 M6 전에 결정. 같은 시각 앱 화면(사용자 캡처): 네이버 앱 "큰길우선" 39분·11km로 API `tracomfort`(46분·15.8km)와 다름 → `tracomfort`가 앱의 "큰길우선"과 같은 옵션인지도 확인 필요
 - [x] 오피넷 API 키 발급, `aroundAll.do` 호출 확인 (2026-11-25, `scripts/check-opinet.sh`) — 파라미터 `code`(키)·`out=json`·`x`·`y`(KATEC)·`radius`(m)·`prodcd`(B027 휘발유)·`sort`. 응답 `RESULT.OIL[]`: `UNI_ID`, `POLL_DIV_CD`(브랜드 코드), `OS_NM`, `PRICE`, `DISTANCE`(m), `GIS_X_COOR`/`GIS_Y_COOR`(KATEC)
 - [ ] 오피넷 반경 최대값·일일 호출 한도 (문서/실측 필요)
   (KATEC proj4 정의는 `lib/config.ts` `KATEC_PROJ`에 가정값으로 둠 — 오피넷 응답 좌표를 실제 위치와 대조해 확인)
