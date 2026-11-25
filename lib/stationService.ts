@@ -1,0 +1,134 @@
+/**
+ * 경로 주변 주유소 (DESIGN 3.3, M7 재설계).
+ * 두 경로를 함께 덮는 중심점마다 오피넷 반경 5km 조회 → ID 중복 제거 → 경로별로 500m 안만 남겨 경로상 위치 순 정렬.
+ * 오피넷 하루 한도 때문에 중심점 수를 제한하고, 하루 호출 수를 세어 예산을 넘으면 부르지 않는다.
+ */
+import { CACHE_TTL_MS, PROVIDER_TIMEOUT_MS, STATION_SEARCH } from "@/lib/config";
+import { TtlCache, type Clock } from "@/lib/cache";
+import { coverCenters, positionOnRoute, roundCoord } from "@/lib/geo";
+import { normalizeOpinetAround, type OpinetStation } from "@/lib/normalize";
+import { withTimeout } from "@/lib/routeService";
+import type { FuelType, GasStation, LngLat, Provider, RouteStations } from "@/lib/types";
+
+export type OpinetProvider = (center: LngLat, fuel: FuelType, signal: AbortSignal) => Promise<unknown>;
+
+export interface StationRequest {
+  routes: { provider: Provider; path: LngLat[] }[];
+  fuel: FuelType;
+}
+
+export interface StationsResponse {
+  routes: RouteStations[];
+  fuel: FuelType;
+  /** 경로가 길어 일부 구간만 조회했는지 */
+  partial: boolean;
+  /** 조회 시각 (ISO) */
+  fetchedAt: string;
+}
+
+export class DailyBudgetError extends Error {
+  constructor() {
+    super("오늘 주유소 조회 한도가 다 찼어요. 내일 다시 시도해 주세요.");
+    this.name = "DailyBudgetError";
+  }
+}
+
+/** 한국 날짜 기준 하루 호출 수 (서버 인스턴스 메모리. 서버리스에서는 인스턴스마다 따로 센다) */
+export class DailyCounter {
+  private day = "";
+  private used = 0;
+  constructor(
+    private readonly limit: number,
+    private readonly now: Clock = Date.now,
+  ) {}
+  private today(): string {
+    return new Date(this.now() + 9 * 3_600_000).toISOString().slice(0, 10);
+  }
+  remaining(): number {
+    if (this.today() !== this.day) {
+      this.day = this.today();
+      this.used = 0;
+    }
+    return this.limit - this.used;
+  }
+  take(n: number): void {
+    this.remaining();
+    this.used += n;
+  }
+}
+
+async function mapPool<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<PromiseSettledResult<R>[]> {
+  const out: PromiseSettledResult<R>[] = new Array(items.length);
+  let next = 0;
+  async function worker() {
+    while (next < items.length) {
+      const i = next++;
+      try {
+        out[i] = { status: "fulfilled", value: await fn(items[i]) };
+      } catch (reason) {
+        out[i] = { status: "rejected", reason };
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return out;
+}
+
+export function stationsAlong(path: LngLat[], stations: OpinetStation[], fuel: FuelType): GasStation[] {
+  const out: GasStation[] = [];
+  for (const s of stations) {
+    const { distFromRouteM, distAlongRouteM } = positionOnRoute([s.lng, s.lat], path);
+    if (distFromRouteM > STATION_SEARCH.maxDistFromRouteM) continue;
+    out.push({
+      id: s.id,
+      name: s.name,
+      brand: s.brand,
+      lng: s.lng,
+      lat: s.lat,
+      prices: Number.isFinite(s.price) ? { [fuel]: s.price } : {},
+      distFromRouteM: Math.round(distFromRouteM),
+      distAlongRouteM: Math.round(distAlongRouteM),
+    });
+  }
+  return out.sort((a, b) => a.distAlongRouteM - b.distAlongRouteM);
+}
+
+export interface StationServiceOptions {
+  cache?: TtlCache<OpinetStation[]>;
+  counter?: DailyCounter;
+  timeoutMs?: number;
+  now?: Clock;
+}
+
+export function createStationService(provider: OpinetProvider, opts: StationServiceOptions = {}) {
+  const now = opts.now ?? Date.now;
+  const cache = opts.cache ?? new TtlCache<OpinetStation[]>(CACHE_TTL_MS.stations, now);
+  const counter = opts.counter ?? new DailyCounter(STATION_SEARCH.opinetDailyBudget, now);
+  const timeoutMs = opts.timeoutMs ?? PROVIDER_TIMEOUT_MS;
+
+  return async function findStations(req: StationRequest): Promise<StationsResponse> {
+    const { centers, partial } = coverCenters(req.routes.map((r) => r.path));
+    const keyOf = (c: LngLat) => `${req.fuel}:${roundCoord(c, STATION_SEARCH.cacheCoordDecimals).join(",")}`;
+    const uncached = new Set(centers.map(keyOf).filter((k) => cache.get(k) === undefined));
+    if (uncached.size > counter.remaining()) throw new DailyBudgetError();
+    counter.take(uncached.size);
+
+    const settled = await mapPool(centers, STATION_SEARCH.concurrency, (c) =>
+      cache.getOrLoad(keyOf(c), async () => normalizeOpinetAround(await withTimeout((s) => provider(c, req.fuel, s), timeoutMs))),
+    );
+    const ok = settled.filter((s): s is PromiseFulfilledResult<OpinetStation[]> => s.status === "fulfilled");
+    if (ok.length === 0 && settled.length > 0) {
+      const first = settled[0] as PromiseRejectedResult;
+      throw first.reason instanceof Error ? first.reason : new Error(String(first.reason));
+    }
+    const unique = new Map<string, OpinetStation>();
+    for (const s of ok.flatMap((r) => r.value)) unique.set(s.id, s);
+
+    return {
+      routes: req.routes.map((r) => ({ provider: r.provider, stations: stationsAlong(r.path, [...unique.values()], req.fuel) })),
+      fuel: req.fuel,
+      partial: partial || ok.length < settled.length,
+      fetchedAt: new Date(now()).toISOString(),
+    };
+  };
+}

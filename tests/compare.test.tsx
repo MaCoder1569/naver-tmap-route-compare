@@ -1,0 +1,173 @@
+// @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import CompareBar from "@/components/CompareBar";
+import MapView, { routeStyle } from "@/components/MapView";
+import RouteCompareApp from "@/components/RouteCompareApp";
+import { ROUTE_LINE } from "@/lib/config";
+import { normalizeNaver, normalizeTmap } from "@/lib/normalize";
+import type { RoutesResponse } from "@/lib/routeService";
+import type { RoutesFetcher } from "@/lib/useRouteCompare";
+import type { Place, RouteResult } from "@/lib/types";
+import { mockAdapter } from "./helpers/mockAdapter";
+
+afterEach(cleanup);
+
+const read = (p: string) => JSON.parse(readFileSync(resolve("fixtures", p), "utf8"));
+const naverAll = normalizeNaver(read("naver/seoul-gangnam_default3.json"));
+const naver = naverAll.find((r) => r.option === "recommend")!;
+const tmap = normalizeTmap(read("tmap/route_seoul-gangnam_opt0.json"), "recommend");
+
+const seoul: Place = { id: "s", name: "서울역", address: "", lng: 126.9707, lat: 37.5547 };
+const gangnam: Place = { id: "g", name: "강남역", address: "", lng: 127.028, lat: 37.498 };
+
+describe("CompareBar", () => {
+  const withDur = (r: RouteResult, min: number) => ({ ...r, durationSec: min * 60 });
+
+  it("더 빠른 쪽에 N분 빠름 배지", () => {
+    render(
+      <CompareBar
+        entries={[{ provider: "naver", result: withDur(naver, 32) }, { provider: "tmap", result: withDur(tmap, 29) }]}
+        highlight={null}
+        onHighlight={() => {}}
+      />,
+    );
+    expect(screen.getByText("3분 빠름")).toBeDefined();
+    expect(screen.getByRole("button", { name: /TMAP 경로 29분/ }).textContent).toContain("3분 빠름");
+  });
+
+  it("카드를 누르면 그 경로 강조, 다시 누르면 해제", () => {
+    const onHighlight = vi.fn();
+    const { rerender } = render(
+      <CompareBar entries={[{ provider: "naver", result: naver }, { provider: "tmap", result: tmap }]} highlight={null} onHighlight={onHighlight} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /네이버 경로/ }));
+    expect(onHighlight).toHaveBeenLastCalledWith("naver");
+    rerender(
+      <CompareBar entries={[{ provider: "naver", result: naver }, { provider: "tmap", result: tmap }]} highlight="naver" onHighlight={onHighlight} />,
+    );
+    expect(screen.getByRole("button", { name: /네이버 경로/ }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: /네이버 경로/ }));
+    expect(onHighlight).toHaveBeenLastCalledWith(null);
+  });
+
+  it("한쪽 실패는 실패 카드로 안내하고 배지는 없다", () => {
+    render(
+      <CompareBar
+        entries={[{ provider: "naver", result: naver }, { provider: "tmap", error: "5초 안에 응답이 없습니다." }]}
+        highlight={null}
+        onHighlight={() => {}}
+      />,
+    );
+    expect(screen.getByRole("alert").textContent).toContain("TMAP 경로를 불러오지 못했어요");
+    expect(screen.queryByText(/빠름/)).toBeNull();
+  });
+});
+
+describe("MapView", () => {
+  it("경로 2개를 그리고 출발·도착·말풍선 마커를 단다", async () => {
+    const { adapter, create } = mockAdapter();
+    render(<MapView routes={[naver, tmap]} highlight={null} origin={[126.97, 37.55]} destination={[127.02, 37.49]} createAdapter={create} />);
+    await waitFor(() => expect(adapter.drawRoute).toHaveBeenCalledTimes(2));
+    expect(adapter.drawRoute.mock.calls.map((c) => c[0])).toEqual(["route:naver", "route:tmap"]);
+    const markerIds = adapter.addMarker.mock.calls.map((c) => c[0]);
+    expect(markerIds).toEqual(expect.arrayContaining(["label:naver", "label:tmap", "pin:origin", "pin:destination"]));
+    expect(adapter.fitBounds).toHaveBeenCalledTimes(1);
+  });
+
+  it("강조가 바뀌면 다시 그리지만 화면 맞춤은 하지 않는다", async () => {
+    const { adapter, create } = mockAdapter();
+    const props = { routes: [naver, tmap], origin: [126.97, 37.55] as [number, number], destination: [127.02, 37.49] as [number, number], createAdapter: create };
+    const { rerender } = render(<MapView {...props} highlight={null} />);
+    await waitFor(() => expect(adapter.drawRoute).toHaveBeenCalledTimes(2));
+    rerender(<MapView {...props} highlight="tmap" />);
+    expect(adapter.drawRoute).toHaveBeenCalledTimes(4);
+    expect(adapter.drawRoute.mock.calls[3][2]).toMatchObject({ zIndex: 50, opacity: ROUTE_LINE.opacity });
+    expect(adapter.drawRoute.mock.calls[2][2]).toMatchObject({ opacity: ROUTE_LINE.dimOpacity });
+    expect(adapter.fitBounds).toHaveBeenCalledTimes(1);
+  });
+
+  it("빠진 경로는 지운다", async () => {
+    const { adapter, create } = mockAdapter();
+    const props = { origin: [126.97, 37.55] as [number, number], destination: [127.02, 37.49] as [number, number], createAdapter: create, highlight: null };
+    const { rerender } = render(<MapView {...props} routes={[naver, tmap]} />);
+    await waitFor(() => expect(adapter.drawRoute).toHaveBeenCalledTimes(2));
+    rerender(<MapView {...props} routes={[tmap]} />);
+    expect(adapter.removeRoute).toHaveBeenCalledWith("route:naver");
+    expect(adapter.removeMarker).toHaveBeenCalledWith("label:naver");
+  });
+
+  it("겹치는 구간이 보이게 네이버는 굵게 아래, TMAP 은 가늘게 위", () => {
+    const n = routeStyle("naver", null);
+    const t = routeStyle("tmap", null);
+    expect(n.width).toBeGreaterThan(t.width);
+    expect(t.zIndex).toBeGreaterThan(n.zIndex);
+  });
+});
+
+describe("RouteCompareApp", () => {
+  async function pick(label: string, place: Place) {
+    fireEvent.change(screen.getByRole("textbox", { name: label }), { target: { value: place.name } });
+    fireEvent.click(await screen.findByRole("button", { name: new RegExp(place.name) }));
+  }
+
+  it("비교하기 → /api/routes 결과를 카드와 지도에 보여준다", async () => {
+    const { adapter, create } = mockAdapter();
+    let resolve!: (r: RoutesResponse) => void;
+    const routesFetcher = vi.fn<RoutesFetcher>(() => new Promise<RoutesResponse>((r) => (resolve = r)));
+    render(
+      <RouteCompareApp
+        placeFetcher={async (q) => [seoul, gangnam].filter((p) => p.name === q)}
+        routesFetcher={routesFetcher}
+        createAdapter={create}
+      />,
+    );
+    await pick("출발지", seoul);
+    await pick("도착지", gangnam);
+    fireEvent.click(screen.getByRole("button", { name: "경로 비교하기" }));
+
+    expect(routesFetcher).toHaveBeenCalledTimes(1);
+    expect(routesFetcher.mock.calls[0][0]).toEqual({ origin: { lng: 126.9707, lat: 37.5547 }, destination: { lng: 127.028, lat: 37.498 } });
+    expect(document.querySelectorAll('div[aria-busy="true"]')).toHaveLength(2);
+
+    await act(async () => resolve({ results: [...naverAll, tmap], errors: [] }));
+    expect(screen.getByRole("button", { name: /네이버 경로/ })).toBeDefined();
+    expect(screen.getByRole("button", { name: /TMAP 경로/ })).toBeDefined();
+    await waitFor(() => expect(adapter.drawRoute).toHaveBeenCalledTimes(2));
+  });
+
+  it("한쪽 공급사 실패 시 다른 쪽은 보이고 실패 카드", async () => {
+    const { create } = mockAdapter();
+    render(
+      <RouteCompareApp
+        placeFetcher={async (q) => [seoul, gangnam].filter((p) => p.name === q)}
+        routesFetcher={async () => ({ results: [naver], errors: [{ provider: "tmap", options: ["recommend"], message: "TMAP 403" }] })}
+        createAdapter={create}
+      />,
+    );
+    await pick("출발지", seoul);
+    await pick("도착지", gangnam);
+    fireEvent.click(screen.getByRole("button", { name: "경로 비교하기" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("TMAP 403");
+    expect(screen.getByRole("button", { name: /네이버 경로/ })).toBeDefined();
+  });
+
+  it("장소를 바꾸면 비교 결과가 사라진다", async () => {
+    const { create } = mockAdapter();
+    render(
+      <RouteCompareApp
+        placeFetcher={async (q) => [seoul, gangnam].filter((p) => p.name === q)}
+        routesFetcher={async () => ({ results: [naver, tmap], errors: [] })}
+        createAdapter={create}
+      />,
+    );
+    await pick("출발지", seoul);
+    await pick("도착지", gangnam);
+    fireEvent.click(screen.getByRole("button", { name: "경로 비교하기" }));
+    await screen.findByRole("button", { name: /네이버 경로/ });
+    fireEvent.click(screen.getByRole("button", { name: "출발지와 도착지 바꾸기" }));
+    expect(screen.queryByRole("button", { name: /네이버 경로/ })).toBeNull();
+  });
+});

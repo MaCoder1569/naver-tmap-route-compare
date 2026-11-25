@@ -1,0 +1,197 @@
+// @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import RouteCompareApp from "@/components/RouteCompareApp";
+import StationSheet from "@/components/StationSheet";
+import { normalizeNaver, normalizeTmap } from "@/lib/normalize";
+import type { StationsResponse } from "@/lib/stationService";
+import type { GasStation, Place, RouteStations } from "@/lib/types";
+import type { RoutesFetcher } from "@/lib/useRouteCompare";
+import type { StationsFetcher } from "@/lib/useStations";
+import { mockAdapter } from "./helpers/mockAdapter";
+
+afterEach(cleanup);
+
+const read = (p: string) => JSON.parse(readFileSync(resolve("fixtures", p), "utf8"));
+const naver = normalizeNaver(read("naver/seoul-gangnam_default3.json"));
+const tmap0 = normalizeTmap(read("tmap/route_seoul-gangnam_opt0.json"), "recommend");
+const tmap2 = normalizeTmap(read("tmap/route_seoul-gangnam_opt2.json"), "fast");
+
+const st = (id: string, price: number, along: number, fuel = "gasoline"): GasStation => ({
+  id, name: `${id}주유소`, brand: "S-OIL", lng: 126.97 + along / 1e6, lat: 37.55, prices: { [fuel]: price }, distFromRouteM: 50, distAlongRouteM: along,
+});
+
+function response(fuel: "gasoline" | "diesel"): StationsResponse {
+  const routes: RouteStations[] = [
+    { provider: "naver", stations: [st("가", 1900, 500, fuel), st("나", 1700, 3000, fuel)] },
+    { provider: "tmap", stations: [st("나", 1700, 3500, fuel), st("다", 1800, 800, fuel)] },
+  ];
+  return { routes, fuel, partial: false, fetchedAt: "2026-11-25T06:30:00Z" };
+}
+
+const seoul: Place = { id: "s", name: "서울역", address: "", lng: 126.9707, lat: 37.5547 };
+const gangnam: Place = { id: "g", name: "강남역", address: "", lng: 127.028, lat: 37.498 };
+
+async function setup() {
+  const { adapter, create } = mockAdapter();
+  const routesFetcher = vi.fn<RoutesFetcher>(async (body) =>
+    body.options ? { results: [...naver.filter((r) => r.option === "fast"), tmap2], errors: [] } : { results: [...naver, tmap0], errors: [] },
+  );
+  const stationsFetcher = vi.fn<StationsFetcher>(async (body) => response(body.fuel as "gasoline" | "diesel"));
+  render(
+    <RouteCompareApp
+      placeFetcher={async (q) => [seoul, gangnam].filter((p) => p.name === q)}
+      routesFetcher={routesFetcher}
+      stationsFetcher={stationsFetcher}
+      createAdapter={create}
+    />,
+  );
+  for (const [label, p] of [["출발지", seoul], ["도착지", gangnam]] as const) {
+    fireEvent.change(screen.getByRole("textbox", { name: label }), { target: { value: p.name } });
+    fireEvent.click(await screen.findByRole("button", { name: new RegExp(p.name) }));
+  }
+  fireEvent.click(screen.getByRole("button", { name: "경로 비교하기" }));
+  await screen.findByRole("button", { name: /TMAP 경로/ });
+  return { adapter, stationsFetcher };
+}
+
+const stationMarkerIds = (calls: unknown[][]) => [...new Set(calls.map((c) => c[0] as string).filter((id) => id.startsWith("station:")))];
+
+describe("주유소 화면", () => {
+  it("버튼을 누르기 전에는 부르지 않고, 누르면 보이는 경로로 한 번 부른다", async () => {
+    const { adapter, stationsFetcher } = await setup();
+    expect(stationsFetcher).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "주유소 보기" }));
+    await screen.findByRole("button", { name: "주유소 숨기기" });
+    expect(stationsFetcher).toHaveBeenCalledTimes(1);
+    const body = stationsFetcher.mock.calls[0][0];
+    expect(body.fuel).toBe("gasoline");
+    expect(body.routes.map((r) => r.provider)).toEqual(["naver", "tmap"]);
+    await waitFor(() => expect(stationMarkerIds(adapter.addMarker.mock.calls).sort()).toEqual(["station:가", "station:나", "station:다"]));
+  });
+
+  it("두 경로 공유 주유소는 양쪽 색, 최저가 표시", async () => {
+    const { adapter } = await setup();
+    fireEvent.click(screen.getByRole("button", { name: "주유소 보기" }));
+    await waitFor(() => expect(stationMarkerIds(adapter.addMarker.mock.calls)).toHaveLength(3));
+    const html = (id: string) => adapter.addMarker.mock.calls.filter((c) => c[0] === id).at(-1)![2].html as string;
+    expect(html("station:나")).toContain("box-shadow:0 0 0 2px #2563eb");
+    expect(html("station:나")).toContain("최저");
+    expect(html("station:가")).not.toContain("최저");
+  });
+
+  it("마커를 누르면 팝업 (상호·가격·경로상 위치)", async () => {
+    const { adapter } = await setup();
+    fireEvent.click(screen.getByRole("button", { name: "주유소 보기" }));
+    await waitFor(() => expect(stationMarkerIds(adapter.addMarker.mock.calls)).toHaveLength(3));
+    const call = adapter.addMarker.mock.calls.find((c) => c[0] === "station:나")!;
+    act(() => call[2].onClick!());
+    await waitFor(() => expect(adapter.openPopup).toHaveBeenCalled());
+    const el = adapter.openPopup.mock.calls.at(-1)![1] as HTMLElement;
+    await waitFor(() => expect(el.textContent).toContain("나주유소"));
+    expect(el.textContent).toContain("1,700원");
+    expect(el.textContent).toContain("네이버 경로 출발 후 3.0km");
+    expect(el.textContent).toContain("TMAP 경로 출발 후 3.5km");
+  });
+
+  it("유종을 바꾸면 다시 불러온다", async () => {
+    const { stationsFetcher } = await setup();
+    fireEvent.click(screen.getByRole("button", { name: "주유소 보기" }));
+    await screen.findByRole("button", { name: "주유소 숨기기" });
+    fireEvent.click(screen.getByRole("radio", { name: "경유" }));
+    await waitFor(() => expect(stationsFetcher).toHaveBeenCalledTimes(2));
+    expect(stationsFetcher.mock.calls[1][0].fuel).toBe("diesel");
+  });
+
+  it("불러오는 중에 유종을 바꾸면 새 유종으로 다시 부르고 이전 응답은 버린다", async () => {
+    const { adapter, create } = mockAdapter();
+    const pending: { fuel: string; resolve: (r: StationsResponse) => void; signal: AbortSignal }[] = [];
+    const stationsFetcher = vi.fn<StationsFetcher>(
+      (body, signal) => new Promise<StationsResponse>((r) => pending.push({ fuel: body.fuel, resolve: r, signal })),
+    );
+    render(
+      <RouteCompareApp
+        placeFetcher={async (q) => [seoul, gangnam].filter((p) => p.name === q)}
+        routesFetcher={async () => ({ results: [...naver, tmap0], errors: [] })}
+        stationsFetcher={stationsFetcher}
+        createAdapter={create}
+      />,
+    );
+    for (const [label, p] of [["출발지", seoul], ["도착지", gangnam]] as const) {
+      fireEvent.change(screen.getByRole("textbox", { name: label }), { target: { value: p.name } });
+      fireEvent.click(await screen.findByRole("button", { name: new RegExp(p.name) }));
+    }
+    fireEvent.click(screen.getByRole("button", { name: "경로 비교하기" }));
+    fireEvent.click(await screen.findByRole("button", { name: "주유소 보기" }));
+    fireEvent.click(screen.getByRole("radio", { name: "경유" }));
+    expect(stationsFetcher).toHaveBeenCalledTimes(2);
+    expect(pending[0].signal.aborted).toBe(true);
+    await act(async () => pending[0].resolve(response("gasoline")));
+    await act(async () => pending[1].resolve(response("diesel")));
+    await waitFor(() => expect(stationMarkerIds(adapter.addMarker.mock.calls)).toHaveLength(3));
+    const call = adapter.addMarker.mock.calls.find((c) => c[0] === "station:나")!;
+    act(() => call[2].onClick!());
+    const el = adapter.openPopup.mock.calls.at(-1)![1] as HTMLElement;
+    await waitFor(() => expect(el.textContent).toContain("경유"));
+  });
+
+  it("옵션을 바꾸면 주유소 표시를 지우고, 다시 누르면 현재 경로로 부른다", async () => {
+    const { adapter, stationsFetcher } = await setup();
+    fireEvent.click(screen.getByRole("button", { name: "주유소 보기" }));
+    await waitFor(() => expect(stationMarkerIds(adapter.addMarker.mock.calls)).toHaveLength(3));
+    fireEvent.click(screen.getByRole("button", { name: "시간" }));
+    await waitFor(() => expect(adapter.removeMarker).toHaveBeenCalledWith("station:가"));
+    expect(screen.getByRole("button", { name: "주유소 보기" })).toBeDefined();
+    await waitFor(() => expect(screen.getByRole("button", { name: "주유소 보기" }).hasAttribute("disabled")).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: "주유소 보기" }));
+    await waitFor(() => expect(stationsFetcher).toHaveBeenCalledTimes(2));
+    expect(stationsFetcher.mock.calls[1][0].routes.find((r) => r.provider === "tmap")!.path).toEqual(tmap2.path);
+  });
+
+  it("한도 초과 등 에러를 보여준다", async () => {
+    const { create } = mockAdapter();
+    render(
+      <RouteCompareApp
+        placeFetcher={async (q) => [seoul, gangnam].filter((p) => p.name === q)}
+        routesFetcher={async () => ({ results: [...naver, tmap0], errors: [] })}
+        stationsFetcher={async () => {
+          throw new Error("오늘 주유소 조회 한도가 다 찼어요.");
+        }}
+        createAdapter={create}
+      />,
+    );
+    for (const [label, p] of [["출발지", seoul], ["도착지", gangnam]] as const) {
+      fireEvent.change(screen.getByRole("textbox", { name: label }), { target: { value: p.name } });
+      fireEvent.click(await screen.findByRole("button", { name: new RegExp(p.name) }));
+    }
+    fireEvent.click(screen.getByRole("button", { name: "경로 비교하기" }));
+    fireEvent.click(await screen.findByRole("button", { name: "주유소 보기" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("한도가 다 찼어요");
+  });
+});
+
+describe("StationSheet", () => {
+  it("가는 길 최저가를 경로별로 맨 위에 보여준다", () => {
+    const res = response("gasoline");
+    const onSelect = vi.fn();
+    render(<StationSheet routes={res.routes} fuel="gasoline" cheapest={{ naver: ["나"], tmap: ["나"] }} selectedId={null} onSelect={onSelect} />);
+    const box = screen.getByLabelText("가는 길 최저가");
+    expect(box.textContent).toContain("가는 길 최저가 (휘발유)");
+    expect(within(box).getAllByRole("button")).toHaveLength(2);
+    fireEvent.click(within(box).getAllByRole("button")[0]);
+    expect(onSelect).toHaveBeenCalledWith("나");
+  });
+
+  it("경로 탭, 가격순 / 가까운 순 정렬", () => {
+    const res = response("gasoline");
+    render(<StationSheet routes={res.routes} fuel="gasoline" cheapest={{ naver: ["나"] }} selectedId={null} onSelect={() => {}} />);
+    const names = () => within(screen.getByRole("list")).getAllByRole("button").map((b) => b.textContent!.slice(0, 4));
+    expect(names()).toEqual(["나주유소", "가주유소"]);
+    fireEvent.click(screen.getByRole("button", { name: "가까운 순" }));
+    expect(names()).toEqual(["가주유소", "나주유소"]);
+    fireEvent.click(screen.getByRole("tab", { name: /TMAP/ }));
+    expect(names()).toEqual(["다주유소", "나주유소"]);
+  });
+});

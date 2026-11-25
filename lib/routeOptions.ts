@@ -4,7 +4,15 @@
  */
 import type { Provider } from "@/lib/types";
 
-export type RouteOptionId = "recommend" | "fast" | "free" | "comfort" | "highway" | "shortest" | "avoidCarOnly";
+export type RouteOptionId =
+  | "recommend"
+  | "fast"
+  | "free"
+  | "comfort"
+  | "beginner"
+  | "highway"
+  | "shortest"
+  | "avoidCarOnly";
 
 export interface RouteOptionDef {
   id: RouteOptionId;
@@ -23,14 +31,10 @@ export const ROUTE_OPTIONS: readonly RouteOptionDef[] = [
   { id: "recommend", label: "추천", naver: "traoptimal", tmap: "0", verified: true },
   { id: "fast", label: "시간", naver: "trafast", tmap: "2", verified: true },
   { id: "free", label: "무료", naver: "traavoidtoll", tmap: "1", verified: true },
-  {
-    id: "comfort",
-    label: "큰길",
-    naver: "tracomfort",
-    tmap: "3",
-    verified: false,
-    note: "네이버 tracomfort가 앱의 '큰길우선'과 다를 수 있음 (DESIGN 8장). M6 전에 결정",
-  },
+  // "큰길": 네이버 tracomfort(서울역→강남역 15.8km·46분)와 TMAP 3(11.7km·35분)이 성격이 달라
+  // 공통 버튼으로 묶지 않고 앱별 줄에 따로 둔다 (2026-11-25, DESIGN 3.5)
+  { id: "comfort", label: "편한길", naver: "tracomfort", verified: true },
+  { id: "beginner", label: "큰길(초보)", tmap: "3", verified: true },
   { id: "highway", label: "고속도로", tmap: "4", verified: true },
   { id: "shortest", label: "거리", tmap: "10", verified: true },
   { id: "avoidCarOnly", label: "자동차전용 회피", naver: "traavoidcaronly", verified: true },

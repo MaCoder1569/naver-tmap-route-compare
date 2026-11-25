@@ -135,3 +135,38 @@ describe("roundCoord", () => {
     expect(roundCoord([126.97071, 37.55468], 2)).toEqual([126.97, 37.55]);
   });
 });
+
+describe("coverCenters", async () => {
+  const { coverCenters, positionOnRoute: pos } = await import("@/lib/geo");
+  const { normalizeNaver, normalizeTmap } = await import("@/lib/normalize");
+  const { readFileSync } = await import("node:fs");
+  const read = (p: string) => JSON.parse(readFileSync(new URL(`../fixtures/${p}`, import.meta.url), "utf8"));
+  const naverPath = normalizeNaver(read("naver/seoul-gangnam_default3.json")).find((r) => r.option === "recommend")!.path;
+  const tmapPath = normalizeTmap(read("tmap/route_seoul-gangnam_opt0.json"), "recommend").path;
+
+  it("경로 위 모든 점이 어떤 중심점에서 4.5km 안이다", () => {
+    const { centers, partial } = coverCenters([naverPath, tmapPath]);
+    expect(partial).toBe(false);
+    for (const path of [naverPath, tmapPath]) {
+      for (const p of path) {
+        const nearest = Math.min(...centers.map((c) => pos(p, [c, [c[0] + 1e-6, c[1]]]).distFromRouteM));
+        expect(nearest).toBeLessThanOrEqual(4_500 + 1);
+      }
+    }
+  });
+
+  it("서울역→강남역 두 경로를 합쳐도 호출은 몇 번이면 된다 (겹치는 구간 공유)", () => {
+    const one = coverCenters([naverPath]).centers.length;
+    const both = coverCenters([naverPath, tmapPath]).centers.length;
+    expect(one).toBeLessThanOrEqual(3);
+    expect(both).toBeLessThan(one * 2 + 1);
+    expect(both).toBeLessThanOrEqual(4);
+  });
+
+  it("긴 경로는 maxCenters 로 줄이고 partial", () => {
+    const long: [number, number][] = [[126.9, 35.0], [126.9, 37.5]]; // 약 278km
+    const { centers, partial } = coverCenters([long], { maxCenters: 12 });
+    expect(centers).toHaveLength(12);
+    expect(partial).toBe(true);
+  });
+});

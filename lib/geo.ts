@@ -2,7 +2,7 @@
  * 좌표 변환 · 경로 샘플링 · 거리 계산.
  * 내부 좌표는 항상 WGS84 [lng, lat]. KATEC 변환은 이 파일에서만 한다.
  */
-import { along, length, lineOffset, lineString, nearestPointOnLine, point, pointToLineDistance } from "@turf/turf";
+import { along, distance, length, lineOffset, lineString, nearestPointOnLine, point, pointToLineDistance } from "@turf/turf";
 import proj4 from "proj4";
 import { KATEC_PROJ, STATION_SEARCH } from "@/lib/config";
 import type { LngLat } from "@/lib/types";
@@ -99,4 +99,42 @@ export function roundCoord(
 ): LngLat {
   const f = 10 ** decimals;
   return [Math.round(lng * f) / f, Math.round(lat * f) / f];
+}
+
+export interface CoverOptions {
+  /** 중심점 하나가 덮는 경로 반경 (= 조회 반경 - 경로에서 허용 거리) */
+  coverRadiusM?: number;
+  stepM?: number;
+  maxCenters?: number;
+}
+
+/**
+ * 여러 경로를 함께 덮는 조회 중심점 (M7, 오피넷 호출 절약).
+ * 경로를 stepM 간격으로 걸으며 아직 덮이지 않은 점을 만나면, 그 점에서 coverRadiusM 앞의 경로 위에 중심점을 둔다.
+ * 직선거리 ≤ 경로거리이므로 그 중심점은 뒤쪽 점을 반드시 덮는다. 두 경로가 겹치는 구간은 중심점을 함께 쓴다.
+ * 중심점이 maxCenters 를 넘으면 고르게 골라내고 partial=true (일부 구간만 조회).
+ */
+export function coverCenters(
+  paths: LngLat[][],
+  {
+    coverRadiusM = STATION_SEARCH.searchRadiusM - STATION_SEARCH.maxDistFromRouteM,
+    stepM = STATION_SEARCH.coverStepM,
+    maxCenters = STATION_SEARCH.maxCenters,
+  }: CoverOptions = {},
+): { centers: LngLat[]; partial: boolean } {
+  const centers: LngLat[] = [];
+  const covered = (p: LngLat) => centers.some((c) => distance(point(c), point(p), { units: "meters" }) <= coverRadiusM);
+  for (const path of paths) {
+    assertPath(path);
+    const line = lineString(path);
+    const total = length(line, { units: "meters" });
+    for (let t = 0; ; t = Math.min(t + stepM, total)) {
+      const p = along(line, t, { units: "meters" }).geometry.coordinates as LngLat;
+      if (!covered(p)) centers.push(along(line, Math.min(t + coverRadiusM, total), { units: "meters" }).geometry.coordinates as LngLat);
+      if (t >= total) break;
+    }
+  }
+  if (centers.length <= maxCenters) return { centers, partial: false };
+  const picked = Array.from({ length: maxCenters }, (_, i) => centers[Math.round((i * (centers.length - 1)) / (maxCenters - 1))]);
+  return { centers: picked, partial: true };
 }

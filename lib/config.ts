@@ -59,23 +59,122 @@ export const RATE_LIMIT = {
 export const PLACE_SEARCH = {
   minQueryLength: 2,
   debounceMs: 300,
+  /** 한 번에 받을 결과 수 */
+  count: 8,
+  /** 검색어 최대 길이 */
+  maxQueryLength: 50,
 } as const;
 
 /**
- * 경로 주변 주유소 탐색 (DESIGN 3.3).
- * 오피넷 반경 최대값·일일 호출 한도는 미확인 → M1/M7에서 조정.
+ * 경로 주변 주유소 탐색 (DESIGN 3.3, M7 재설계).
+ * 오피넷 하루 300회 한도 때문에 반경을 최대(5km)로 키우고, 두 경로가 같은 조회 중심점을 함께 쓴다.
+ * 중심점 간격은 "경로에서 500m 안의 주유소를 놓치지 않는" 최대값(반경 - 500m 안을 덮도록)으로 잡는다.
  */
 export const STATION_SEARCH = {
-  sampleIntervalM: 3_000,
-  maxSamplePoints: 40,
-  searchRadiusM: 2_000,
+  /** 오피넷 aroundAll 반경. 10km 를 요청해도 5km 안만 돌려줌 (2026-11-25 실측, 최대 4,974m) */
+  searchRadiusM: 5_000,
   maxDistFromRouteM: 500,
+  /** 경로를 따라 덮였는지 검사하는 간격 */
+  coverStepM: 500,
+  /** 주유소 보기 1회에 부르는 최대 중심점 수 (두 경로 합계). 넘으면 고르게 골라 일부 구간만 조회 */
+  maxCenters: 12,
   concurrency: 5,
-  /** 오피넷 일일 호출 한도 (사용자 확인, 2026-11-25). 비교 1회 최대 호출 수를 이 안에서 설계해야 함 → M7 */
+  /** 오피넷 일일 한도 (사용자 확인, 2026-11-25) */
   opinetDailyLimit: 300,
+  /** 서버가 스스로 멈추는 하루 호출 수 (한도보다 조금 낮게, 수동 확인용 여유) */
+  opinetDailyBudget: 280,
   /** 캐시 키용 좌표 반올림 자릿수 */
   cacheCoordDecimals: 3,
+  /** 레거시 샘플링(samplePath) 기본값 */
+  sampleIntervalM: 3_000,
+  maxSamplePoints: 40,
+  verified: true,
+} as const;
+
+/** 오피넷 유종 코드 (prodcd) */
+export const OPINET_FUEL_CODES = {
+  gasoline: "B027",
+  diesel: "D047",
+  lpg: "K015",
+  premium: "B034",
+} as const;
+
+/** 지도에는 "가는 길 최저가"만: 경로별 가격이 낮은 순 몇 곳 (전체는 목록에서) */
+export const STATION_MAP = {
+  cheapestPerRoute: 3,
+} as const;
+
+/** 지도 말풍선의 상표 배지 (로고 대신 짧은 글자 + 색) */
+export const BRAND_BADGE: Record<string, { text: string; color: string }> = {
+  "SK에너지": { text: "SK", color: "#e2231a" },
+  "GS칼텍스": { text: "GS", color: "#00a651" },
+  "HD현대오일뱅크": { text: "HD", color: "#0060ae" },
+  "S-OIL": { text: "S", color: "#f6a800" },
+  "자영알뜰": { text: "알", color: "#6b7280" },
+  "고속도로알뜰": { text: "알", color: "#6b7280" },
+  "농협알뜰": { text: "농", color: "#2e7d32" },
+  "자가상표": { text: "자", color: "#9ca3af" },
+  E1: { text: "E1", color: "#d81b60" },
+  "SK가스": { text: "SK", color: "#e2231a" },
+};
+
+/** 오피넷 상표 코드 (POLL_DIV_CD) → 표시 이름 */
+export const OPINET_BRANDS: Record<string, string> = {
+  SKE: "SK에너지",
+  GSC: "GS칼텍스",
+  HDO: "HD현대오일뱅크",
+  SOL: "S-OIL",
+  RTE: "자영알뜰",
+  RTX: "고속도로알뜰",
+  NHO: "농협알뜰",
+  ETC: "자가상표",
+  E1G: "E1",
+  SKG: "SK가스",
+};
+
+/**
+ * 네이버 Dynamic Map JS SDK. 신규 NCP Maps 상품은 `ncpKeyId` 파라미터를 쓴다(가정, 실기기·배포에서 확인).
+ * 웹 서비스 URL(도메인)을 NCP 콘솔 Maps 앱에 등록해야 인증된다.
+ */
+export const NAVER_MAP_SDK = {
+  url: "https://oapi.map.naver.com/openapi/v3/maps.js",
+  keyParam: "ncpKeyId",
+  loadTimeoutMs: 8_000,
   verified: false,
+} as const;
+
+/** 지도 경로 선 스타일. 겹치는 구간은 네이버를 굵게 아래에, TMAP 을 가늘게 위에 그려 둘 다 보이게 한다. */
+export const ROUTE_LINE = {
+  naver: { width: 9, zIndex: 10 },
+  tmap: { width: 4, zIndex: 20 },
+  /** 강조된 경로는 굵기 +2, 나머지는 흐리게 */
+  highlightExtraWidth: 2,
+  dimOpacity: 0.3,
+  opacity: 0.9,
+} as const;
+
+/**
+ * 앱 길안내 딥링크 (DESIGN 3.6). 네이버는 공식 URL Scheme, TMAP 은 공개 예시 기반이라 실기기 검증 전.
+ * 안드로이드는 intent:// 로 열어 앱이 없으면 스토어로 가게 하고, iOS 는 일정 시간 뒤 스토어로 보낸다.
+ */
+export const DEEPLINK = {
+  naver: {
+    url: "nmap://route/car",
+    scheme: "nmap",
+    androidPackage: "com.nhn.android.nmap",
+    iosStore: "https://apps.apple.com/kr/app/id311867728",
+    verified: true,
+  },
+  tmap: {
+    url: "tmap://route",
+    scheme: "tmap",
+    androidPackage: "com.skt.tmap.ku",
+    iosStore: "https://apps.apple.com/kr/app/id431589174",
+    /** rGoName/rGoX/rGoY(도착), rStName/rStX/rStY(출발), rV1Name/rV1X/rV1Y(경유) — 실기기 확인 필요 */
+    verified: false,
+  },
+  /** iOS 에서 앱이 안 열렸다고 보고 스토어로 보내기까지 */
+  storeFallbackMs: 1_500,
 } as const;
 
 /** 경로 색상 (네이버 = 초록, TMAP = 파랑) */
@@ -89,11 +188,12 @@ export const PROVIDER_COLORS = {
  * 국내에서 널리 쓰이는 KATEC(TM128, Bessel + towgs84 7파라미터) 정의를 가정했다.
  * 2026-11-25: 이 정의로 변환한 좌표로 오피넷을 호출했을 때, 응답 DISTANCE와
  * 우리가 계산한 KATEC 평면거리가 1m 이내로 일치 (fixtures/opinet). 절대 위치(towgs84)는
- * M7/M8에서 지도 위 실제 주유소 위치와 대조해 최종 확인한다.
+ * 2026-11-25 M7: 변환한 "GS칼텍스 서계주유소" 좌표(37.55236, 126.96893)가 TMAP POI 같은 주유소
+ * 좌표(37.55234, 126.96897)와 약 4m 차이 → 절대 위치도 확인.
  */
 export const KATEC_PROJ = {
   def:
     "+proj=tmerc +lat_0=38 +lon_0=128 +k=0.9999 +x_0=400000 +y_0=600000 +ellps=bessel +units=m +no_defs " +
     "+towgs84=-115.80,474.99,674.11,1.16,-2.31,-1.63,6.43",
-  verified: false,
+  verified: true,
 } as const;
