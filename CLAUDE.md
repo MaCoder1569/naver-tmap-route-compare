@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - 진행 상황은 `README.md`의 "진행 상황" 체크리스트를 갱신한다.
 
 ## 프로젝트 개요
-네이버지도(NCP Maps Directions 5)와 TMAP(자동차 경로안내)의 자동차 경로를 한 지도에 겹쳐 비교하고, 경로 옵션(추천·시간·무료·큰길 등)을 전환하며, 경로 주변 주유소 유가(오피넷)를 보여주는 모바일 우선 웹앱. 현재는 설계 단계이며 아직 코드가 없다.
+네이버지도(NCP Maps Directions 5)와 TMAP(자동차 경로안내)의 자동차 경로를 한 지도에 겹쳐 비교하고, 경로 옵션(추천·시간·무료·큰길 등)을 전환하며, 경로 주변 주유소 유가(오피넷)를 보여주는 모바일 우선 웹앱. Next.js 초기 세팅(M0)까지 되어 있고, 구현 마일스톤은 `TODO.md`에 있다.
 
 ## 기술 스택 (예정)
 - Next.js (App Router) + TypeScript, Tailwind CSS
@@ -17,17 +17,37 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - 배포: Vercel
 
 ## 명령어
-아직 `package.json`이 없다. 프로젝트를 초기화하면 아래 표준 Next.js 스크립트를 기준으로 하고, 테스트 러너를 정한 뒤 이 섹션을 실제 명령어(단일 테스트 실행 포함)로 갱신한다.
+테스트 러너는 **Vitest**로 확정했다. 표준 Next.js 스크립트와 함께 아래 명령을 쓴다.
 ```bash
 npm install
 npm run dev     # 개발 서버
 npm run build   # 프로덕션 빌드
 npm run lint
+npm run typecheck                       # tsc --noEmit
+npm test                                # 전체 테스트
+npx vitest run tests/x.test.ts          # 파일 하나만 실행
+npx vitest run -t "이름"                # 테스트 이름으로 선택
 ```
+- 우선 테스트할 대상: `lib/normalize.ts`(공급사 응답 → 공통 모델), `lib/geo.ts`(KATEC 변환, 샘플링, 경로까지 거리), `lib/routeOptions.ts`(매핑). 공급사 응답 픽스처는 실제 curl 결과로만 만든다.
+- 완료 검증(DESIGN.md 9장): 서울역→강남역으로 `/api/routes` 두 결과 확인 → `/api/stations`가 경로 500m 내 주유소만 반환하는지 지도에서 확인.
 
 ## 환경 변수
 `.env.local`에 둔다(`.env*`는 gitignore, 키 이름만 `.env.example`에 기록).
 `NAVER_MAPS_KEY_ID`, `NAVER_MAPS_KEY`, `TMAP_APP_KEY`, `OPINET_KEY` + 지도 JS용 네이버 클라이언트 ID(도메인 제한, 공개 가능).
+
+## 디렉터리 구조 (DESIGN.md 5장, 예정)
+```
+app/page.tsx
+app/api/{places,routes,stations}/route.ts
+lib/providers/{naver,tmap,opinet}.ts     # 외부 API 클라이언트(서버 전용)
+lib/normalize.ts                         # 공급사 응답 → RouteResult / GasStation
+lib/geo.ts                               # proj4 KATEC↔WGS84, turf 샘플링·거리
+lib/routeOptions.ts                      # 옵션 매핑 (유일한 출처)
+lib/{deeplink,cache,rateLimit}.ts
+components/{PlaceInput,CompareBar,RouteCard,MapView,OptionButtons,StationPopup,StationSheet,FuelToggle}.tsx
+components/map/{MapAdapter.ts,NaverMapAdapter.ts}
+```
+공통 타입(`Provider`, `RouteResult`, `GasStation`, `RouteStations`)은 DESIGN.md 3.1의 정의를 그대로 따른다.
 
 ## 아키텍처 (DESIGN.md 3장 요약)
 ```
@@ -39,12 +59,15 @@ npm run lint
 - `lib/providers/{naver,tmap,opinet}.ts`: 외부 API 클라이언트. 각 공급사 응답은 바로 `lib/normalize.ts`에서 공통 모델(`RouteResult`, `GasStation`)로 변환한다. UI·API 응답에는 공급사 원본 형태를 노출하지 않는다.
 - `lib/routeOptions.ts`: 옵션 버튼 ↔ 네이버 `option` / TMAP `searchOption` 매핑의 **유일한 출처**. 지도 아래 버튼 줄("같이 비교", "네이버만", "TMAP만")은 이 설정에서 자동 생성한다.
 - `lib/geo.ts`: 좌표 변환·경로 샘플링·거리 계산.
+- `/api/stations` 알고리즘(3.3): 경로를 약 3km 간격(최대 40점)으로 샘플링 → 샘플점마다 오피넷 `aroundAll.do` 반경 2km(동시성 5) → 주유소 ID로 중복 제거 → 경로까지 500m 초과 제외 → `distAlongRouteM` 순 정렬. 이 수치들은 상수로 한 곳에 둔다.
+- 경로 결과를 먼저 보여주고 주유소는 이어서 비동기로 불러온다.
+- `lib/deeplink.ts`: 네이버 `nmap://route/car`(공식), TMAP `tmap://route`(비공식, 실기기 검증 전).
 - `components/map/MapAdapter.ts`: 지도 SDK 추상화(`drawRoute`, `addMarker`, `fitBounds`, `openPopup`). 컴포넌트는 SDK를 직접 호출하지 않는다(약관 문제 시 지도 엔진 교체 대비).
 
 ## 코딩 규칙
 - **API 키는 서버에서만 사용한다.** 외부 API 호출은 Route Handler/`lib/providers`에서만 하고, 클라이언트 컴포넌트에서 직접 호출하지 않는다.
 - 좌표는 내부적으로 항상 **WGS84 `[lng, lat]`** 순서. 오피넷 KATEC 변환은 `lib/geo.ts`에서만 한다. 시간 단위는 초(네이버 ms → s 변환), 거리는 m, 요금은 원.
-- 두 공급사 호출은 `Promise.allSettled` + 타임아웃으로 처리해 한쪽이 실패해도 다른 쪽 결과를 반환한다(`errors` 배열에 실패 공급사 기록).
-- 비용 제어: 경로 60초, 오피넷 10분 캐시, IP 기준 레이트리밋. 옵션 경로는 버튼 클릭 시에만 호출(lazy). 네이버는 첫 요청에 `traoptimal:trafast:traavoidtoll`을 묶어 호출.
+- 두 공급사 호출은 `Promise.allSettled` + 타임아웃(5초)으로 처리해 한쪽이 실패해도 다른 쪽 결과를 반환한다(`errors` 배열에 실패 공급사 기록).
+- 비용 제어: 경로 60초, 오피넷 10분 캐시, IP 기준 레이트리밋(분당 비교 10회). 옵션 경로는 버튼 클릭 시에만 호출(lazy). 네이버는 첫 요청에 `traoptimal:trafast:traavoidtoll`을 묶어 호출.
 - 색상 규칙: 네이버 = 초록, TMAP = 파랑(경로·카드·주유소 마커 공통).
 - UI 문구는 한국어. API 결과는 "API 기준 경로"임을 표시한다(앱 추천경로와 다를 수 있음).
