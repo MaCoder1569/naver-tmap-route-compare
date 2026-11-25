@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { MissingEnvError, SERVER_ENV_KEYS, getServerEnv, missingServerEnv, useFixtures } from "@/lib/env";
+import { MissingEnvError, SERVER_ENV_KEYS, getServerEnv, missingServerEnv, isFixtureMode } from "@/lib/env";
 
 describe("lib/env", () => {
   it("설정된 키를 앞뒤 공백 없이 반환한다", () => {
@@ -18,9 +18,9 @@ describe("lib/env", () => {
   });
 
   it("USE_FIXTURES=1 일 때만 픽스처 모드", () => {
-    expect(useFixtures({ USE_FIXTURES: "1" })).toBe(true);
-    expect(useFixtures({ USE_FIXTURES: "0" })).toBe(false);
-    expect(useFixtures({})).toBe(false);
+    expect(isFixtureMode({ USE_FIXTURES: "1" })).toBe(true);
+    expect(isFixtureMode({ USE_FIXTURES: "0" })).toBe(false);
+    expect(isFixtureMode({})).toBe(false);
   });
 
   it(".env.example 에 모든 서버 키 이름이 있고 값은 비어 있다", () => {

@@ -1,0 +1,35 @@
+/** TMAP 자동차 경로안내 클라이언트 (서버 전용). */
+import { ENDPOINTS } from "@/lib/config";
+import { getServerEnv } from "@/lib/env";
+import { readJson } from "@/lib/providers/http";
+import type { LngLat } from "@/lib/types";
+
+export async function fetchTmapRoute(
+  origin: LngLat,
+  destination: LngLat,
+  searchOption: string,
+  signal?: AbortSignal,
+): Promise<unknown> {
+  const res = await fetch(ENDPOINTS.tmapRoutes.url, {
+    method: "POST",
+    headers: {
+      appKey: getServerEnv("TMAP_APP_KEY"),
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify({
+      startX: String(origin[0]),
+      startY: String(origin[1]),
+      endX: String(destination[0]),
+      endY: String(destination[1]),
+      reqCoordType: "WGS84GEO",
+      resCoordType: "WGS84GEO",
+      searchOption,
+      startName: "출발",
+      endName: "도착",
+    }),
+    signal,
+    cache: "no-store",
+  });
+  return readJson(res, "TMAP");
+}

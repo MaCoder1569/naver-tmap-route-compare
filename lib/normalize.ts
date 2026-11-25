@@ -1,0 +1,106 @@
+/**
+ * 공급사 응답 → 공통 모델(RouteResult). 공급사 원본 형태는 이 파일 밖으로 나가지 않는다.
+ * 필드는 M1에서 실제 응답(fixtures/)으로 확인한 것만 쓴다.
+ */
+import { optionIdFromNaverCode, type RouteOptionId } from "@/lib/routeOptions";
+import type { LngLat, RouteResult } from "@/lib/types";
+
+export class ProviderResponseError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ProviderResponseError";
+  }
+}
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null;
+}
+
+function num(v: unknown, field: string): number {
+  if (typeof v !== "number" || !Number.isFinite(v)) {
+    throw new ProviderResponseError(`응답 필드 ${field} 가 숫자가 아닙니다.`);
+  }
+  return v;
+}
+
+function optNum(v: unknown): number | undefined {
+  return typeof v === "number" && Number.isFinite(v) ? v : undefined;
+}
+
+function isLngLat(v: unknown): v is LngLat {
+  return Array.isArray(v) && v.length >= 2 && typeof v[0] === "number" && typeof v[1] === "number";
+}
+
+/** 연속으로 같은 좌표는 하나로 합친다 (TMAP은 구간 끝점과 다음 구간 시작점이 겹침) */
+export function dedupeConsecutive(path: LngLat[]): LngLat[] {
+  const out: LngLat[] = [];
+  for (const p of path) {
+    const last = out[out.length - 1];
+    if (!last || last[0] !== p[0] || last[1] !== p[1]) out.push([p[0], p[1]]);
+  }
+  return out;
+}
+
+/**
+ * 네이버 Directions 5 응답 → 옵션별 RouteResult.
+ * `code` 가 0이 아니면 에러. duration 은 ms → s.
+ */
+export function normalizeNaver(raw: unknown): RouteResult[] {
+  if (!isRecord(raw)) throw new ProviderResponseError("네이버 응답 형식이 올바르지 않습니다.");
+  if (raw.code !== 0) {
+    throw new ProviderResponseError(`네이버 경로 탐색 실패 (code ${String(raw.code)}): ${String(raw.message ?? "")}`);
+  }
+  if (!isRecord(raw.route)) throw new ProviderResponseError("네이버 응답에 route 가 없습니다.");
+
+  const results: RouteResult[] = [];
+  for (const [code, list] of Object.entries(raw.route)) {
+    const option = optionIdFromNaverCode(code);
+    if (!option || !Array.isArray(list) || !isRecord(list[0])) continue;
+    const { summary, path } = list[0] as Record<string, unknown>;
+    if (!isRecord(summary) || !Array.isArray(path)) {
+      throw new ProviderResponseError(`네이버 ${code} 응답에 summary/path 가 없습니다.`);
+    }
+    results.push({
+      provider: "naver",
+      option,
+      durationSec: Math.round(num(summary.duration, "summary.duration") / 1000),
+      distanceM: num(summary.distance, "summary.distance"),
+      tollFare: num(summary.tollFare, "summary.tollFare"),
+      fuelPrice: optNum(summary.fuelPrice),
+      taxiFare: optNum(summary.taxiFare),
+      path: dedupeConsecutive(path.filter(isLngLat)),
+    });
+  }
+  return results;
+}
+
+/** TMAP 자동차 경로 응답(GeoJSON) → RouteResult. 시간은 이미 초. */
+export function normalizeTmap(raw: unknown, option: RouteOptionId): RouteResult {
+  if (!isRecord(raw) || !Array.isArray(raw.features) || raw.features.length === 0) {
+    throw new ProviderResponseError("TMAP 응답에 features 가 없습니다.");
+  }
+  const features = raw.features as unknown[];
+  const first = features[0];
+  if (!isRecord(first) || !isRecord(first.properties)) {
+    throw new ProviderResponseError("TMAP 응답에 요약 정보가 없습니다.");
+  }
+  const p = first.properties;
+
+  const coords: LngLat[] = [];
+  for (const f of features) {
+    if (!isRecord(f) || !isRecord(f.geometry) || f.geometry.type !== "LineString") continue;
+    const line = f.geometry.coordinates;
+    if (Array.isArray(line)) coords.push(...line.filter(isLngLat));
+  }
+  if (coords.length < 2) throw new ProviderResponseError("TMAP 응답에 경로 좌표가 없습니다.");
+
+  return {
+    provider: "tmap",
+    option,
+    durationSec: num(p.totalTime, "totalTime"),
+    distanceM: num(p.totalDistance, "totalDistance"),
+    tollFare: num(p.totalFare, "totalFare"),
+    taxiFare: optNum(p.taxiFare),
+    path: dedupeConsecutive(coords),
+  };
+}

@@ -1,4 +1,5 @@
 /** 공통 데이터 모델 (DESIGN.md 3.1). 공급사 원본 형태는 이 밖으로 내보내지 않는다. */
+import type { RouteOptionId } from "@/lib/routeOptions";
 
 export type Provider = "naver" | "tmap";
 
@@ -7,6 +8,8 @@ export type LngLat = [number, number];
 
 export interface RouteResult {
   provider: Provider;
+  /** 경로 옵션 id (lib/routeOptions.ts) */
+  option: RouteOptionId;
   /** 초 */
   durationSec: number;
   /** 미터 */

@@ -34,6 +34,6 @@ export function missingServerEnv(source: EnvSource = process.env): ServerEnvKey[
 }
 
 /** 키 대신 저장된 픽스처를 쓰는 모드 (M3에서 사용) */
-export function useFixtures(source: EnvSource = process.env): boolean {
+export function isFixtureMode(source: EnvSource = process.env): boolean {
   return source.USE_FIXTURES === "1";
 }
