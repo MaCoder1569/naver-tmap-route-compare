@@ -54,8 +54,18 @@ bash scripts/check-tmap.sh    # TMAP 경로(searchOption별)·POI
 bash scripts/check-opinet.sh  # 오피넷 반경 주유소
 ```
 
+## API 키 보안
+- 키는 **소스 코드·git·빌드 결과물에 넣지 않는다.** 로컬은 `.env.local`(gitignore), 배포는 Vercel 환경 변수에만 둔다.
+- Vercel에 등록할 때 `NAVER_MAPS_KEY`, `TMAP_APP_KEY`, `OPINET_KEY`는 **Sensitive**로 체크한다. 저장 시 암호화되고 등록 후에는 대시보드에서도 값이 다시 보이지 않는다.
+- 키를 읽는 코드(`lib/env.ts`, `lib/providers/*`)는 `server-only`로 표시해 두어서, 실수로 브라우저 코드에서 불러오면 **빌드가 실패**한다. 키는 서버에서 외부 API를 부를 때만 쓰고 응답·에러 메시지에도 담지 않는다.
+- 브라우저에 보이는 값은 지도용 `NEXT_PUBLIC_NAVER_MAP_CLIENT_ID` 하나뿐이다. 네이버가 공개용으로 만든 ID라 NCP 콘솔의 Web 서비스 URL(도메인)로 쓸 곳을 제한한다. 이 ID만으로는 경로 API를 부를 수 없다(비밀 키 `NAVER_MAPS_KEY`가 필요).
+- 소스 코드 안에 키를 암호화해 넣는 방식은 쓰지 않는다. 복호화 키도 같은 곳에 있어야 해서 보호가 되지 않는다. 대신 키가 서버 밖으로 나가지 않게 한다.
+- 키가 샜다고 의심되면 각 콘솔(NCP, SK open API, 오피넷)에서 키를 재발급하고 Vercel 환경 변수만 바꾸면 된다. 코드는 바꿀 필요가 없다.
+- 노출 검사: `npm run build && bash scripts/check-secrets.sh`. git 추적 파일·git 기록·빌드 결과물에 키 값이 있는지 찾고, 키 값은 출력하지 않는다.
+
 ## 배포 (Vercel)
 1. Vercel에서 이 저장소로 프로젝트를 만들고 위 환경 변수를 등록한다 (`USE_FIXTURES`는 비워 둔다).
+   비밀 키 3개는 **Sensitive**로 체크한다.
 2. NCP 콘솔 → Maps 앱 → **Web 서비스 URL**에 배포 주소(`https://<프로젝트>.vercel.app`)를 추가한다. 없으면 지도 대신 간이 지도가 뜬다.
 3. 배포 주소로 전체 흐름 확인 (오피넷 3~4회 사용):
    ```bash
