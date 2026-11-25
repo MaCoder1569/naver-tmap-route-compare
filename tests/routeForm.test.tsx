@@ -60,6 +60,22 @@ describe("RouteForm", () => {
     await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(3));
   });
 
+  it("다른 검색어가 실패한 뒤 처음 검색어로 돌아오면 다시 불러 결과를 보여 준다", async () => {
+    const fetcher = vi.fn(async (q: string) => {
+      if (q === "서울역") throw new Error("네트워크 오류");
+      return [gangnam];
+    });
+    render(<RouteForm fetcher={fetcher} />);
+    const input = screen.getByLabelText("도착지");
+    fireEvent.change(input, { target: { value: "강남역" } });
+    await screen.findByRole("button", { name: /강남역/ });
+    fireEvent.change(input, { target: { value: "서울역" } });
+    await screen.findByText(/네트워크 오류/);
+    fireEvent.change(input, { target: { value: "강남역" } });
+    await screen.findByRole("button", { name: /강남역/ });
+    expect(fetcher).toHaveBeenCalledTimes(3);
+  });
+
   it("검색 결과가 없으면 안내한다", async () => {
     render(<RouteForm fetcher={vi.fn(async () => [])} />);
     fireEvent.change(screen.getByLabelText("출발지"), { target: { value: "없는곳" } });

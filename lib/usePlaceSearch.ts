@@ -47,6 +47,8 @@ export function usePlaceSearch(query: string | null, fetcher: PlaceFetcher = fet
         })
         .catch((e: unknown) => {
           if (controller.signal.aborted) return;
+          // 화면 결과가 이 에러로 바뀌므로 들고 있던 결과도 버린다 (돌아오면 다시 부르게)
+          last.current = null;
           setState({ query: q, results: [], loading: false, error: e instanceof Error ? e.message : String(e), searched: true });
         });
     }, PLACE_SEARCH.debounceMs);
