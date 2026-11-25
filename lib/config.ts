@@ -13,25 +13,25 @@ export interface Endpoint {
 }
 
 export const ENDPOINTS = {
-  /** 네이버 NCP Maps Directions 5 (자동차) — 신규 Maps 상품 도메인 확인 필요 */
+  /** 네이버 NCP Maps Directions 5 (자동차) — 2026-11-25 실제 호출로 확인 (scripts/check-naver.sh) */
   naverDirections: {
     url: "https://maps.apigw.ntruss.com/map-direction/v1/driving",
-    verified: false,
+    verified: true,
   },
   /** TMAP 자동차 경로안내 (POST) */
   tmapRoutes: {
     url: "https://apis.openapi.sk.com/tmap/routes?version=1",
-    verified: false,
+    verified: true, // 2026-11-25 scripts/check-tmap.sh
   },
   /** TMAP POI 통합 검색 */
   tmapPois: {
     url: "https://apis.openapi.sk.com/tmap/pois?version=1",
-    verified: false,
+    verified: true, // 2026-11-25 scripts/check-tmap.sh
   },
-  /** 오피넷 반경 내 주유소 */
+  /** 오피넷 반경 내 주유소 — 2026-11-25 실제 호출로 확인 (scripts/check-opinet.sh) */
   opinetAround: {
     url: "https://www.opinet.co.kr/api/aroundAll.do",
-    verified: false,
+    verified: true,
   },
   /** 오피넷 주유소 상세 */
   opinetDetail: {
@@ -71,6 +71,8 @@ export const STATION_SEARCH = {
   searchRadiusM: 2_000,
   maxDistFromRouteM: 500,
   concurrency: 5,
+  /** 오피넷 일일 호출 한도 (사용자 확인, 2026-11-25). 비교 1회 최대 호출 수를 이 안에서 설계해야 함 → M7 */
+  opinetDailyLimit: 300,
   /** 캐시 키용 좌표 반올림 자릿수 */
   cacheCoordDecimals: 3,
   verified: false,
@@ -85,7 +87,9 @@ export const PROVIDER_COLORS = {
 /**
  * 오피넷 좌표계(KATEC) proj4 정의.
  * 국내에서 널리 쓰이는 KATEC(TM128, Bessel + towgs84 7파라미터) 정의를 가정했다.
- * M1에서 오피넷 응답 좌표를 실제 위치와 대조해 확인한다.
+ * 2026-11-25: 이 정의로 변환한 좌표로 오피넷을 호출했을 때, 응답 DISTANCE와
+ * 우리가 계산한 KATEC 평면거리가 1m 이내로 일치 (fixtures/opinet). 절대 위치(towgs84)는
+ * M7/M8에서 지도 위 실제 주유소 위치와 대조해 최종 확인한다.
  */
 export const KATEC_PROJ = {
   def:

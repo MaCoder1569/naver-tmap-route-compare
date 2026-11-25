@@ -37,13 +37,20 @@ npm test           # 테스트 (Vitest)
 npm run lint && npm run typecheck && npm run build
 ```
 
+API 키 동작 확인과 테스트 픽스처 갱신(서울역→강남역):
+```bash
+bash scripts/check-naver.sh   # 네이버 Directions 5
+bash scripts/check-tmap.sh    # TMAP 경로(searchOption별)·POI
+bash scripts/check-opinet.sh  # 오피넷 반경 주유소
+```
+
 ## 문서
 - [설계서 초안](./DESIGN.md)
 - [구현 마일스톤 TODO](./TODO.md)
 
 ## 진행 상황
 - [x] 설계서 초안
-- [ ] API 키 발급 및 동작 확인
+- [x] API 키 발급 및 동작 확인 (무료량·한도 확인과 "큰길" 매핑 결정은 남음)
 - [x] 프로젝트 초기 세팅 (M0, M2 — [TODO.md](./TODO.md))
 - [ ] 경로 비교 · 지도 표시
 - [ ] 옵션 전환

@@ -1,0 +1,42 @@
+{
+  "RESULT": {
+    "OIL": [
+      {
+        "UNI_ID": "A0000120",
+        "POLL_DIV_CD": "SOL",
+        "OS_NM": "마포주유소",
+        "PRICE": 1899,
+        "DISTANCE": 1386.6,
+        "GIS_X_COOR": 307926.40920,
+        "GIS_Y_COOR": 550358.41590
+      },
+      {
+        "UNI_ID": "A0000925",
+        "POLL_DIV_CD": "GSC",
+        "OS_NM": "GS칼텍스㈜ 서계주유소",
+        "PRICE": 1914,
+        "DISTANCE": 302.2,
+        "GIS_X_COOR": 309091.87470,
+        "GIS_Y_COOR": 550512.98912
+      },
+      {
+        "UNI_ID": "A0000240",
+        "POLL_DIV_CD": "HDO",
+        "OS_NM": "HD현대오일뱅크(주)직영 소월길주유소",
+        "PRICE": 1924,
+        "DISTANCE": 619.6,
+        "GIS_X_COOR": 309869.48290,
+        "GIS_Y_COOR": 550725.54160
+      },
+      {
+        "UNI_ID": "A0000223",
+        "POLL_DIV_CD": "SKE",
+        "OS_NM": "동자동주유소",
+        "PRICE": 2295,
+        "DISTANCE": 517.5,
+        "GIS_X_COOR": 309388.36980,
+        "GIS_Y_COOR": 550271.43170
+      }
+    ]
+  }
+}

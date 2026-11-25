@@ -18,6 +18,7 @@
 
 ### 주의할 점
 1. API 결과는 앱 추천경로와 **완전히 같지 않을 수 있음**(요청 시점·개인화 차이) → "API 기준 경로" 표기.
+   - 2026-11-25 서울역→강남역 실측: TMAP 앱 추천 34분·10km vs API(`searchOption=0`) 35분·11.7km, 네이버 앱 실시간 추천 35분·12km vs API(`traoptimal`) 37분·11.3km — 1~2분 차이
 2. **약관 확인 필요:** 네이버 지도 위에 TMAP 경로를 겹쳐 그리는 것의 허용 여부 미확인.
    요구사항상 겹쳐보기가 핵심이므로 아래 3.2처럼 설계하되, 문제가 되면 지도 엔진만 교체할 수 있게 추상화.
 3. 오피넷 좌표는 KATEC → WGS84 변환 필요(proj4).
@@ -38,7 +39,7 @@
   - 카드 탭 시 해당 경로 강조(굵게/불투명), 다른 경로 흐리게
   - 각 경로 중간 지점에 시간 말풍선 라벨("네이버 32분", "TMAP 29분")
   - 두 경로가 겹치는 구간은 오프셋으로 둘 다 보이게
-- **F5 경로별 주유소:**
+- **F5 경로별 주유소:** (버튼을 눌렀을 때만 조회)
   - 각 경로 주변(기본 경로에서 500m 이내) 주유소를 경로 색상의 마커로 표시
   - 마커 클릭 → 팝업: 상호, 브랜드, 휘발유/경유/LPG 가격, 기준시각, "여기 들르기"(경유지로 앱 길안내)
   - 유종 선택 토글(휘발유/경유/LPG), 경로별 **최저가 주유소 하이라이트**
@@ -78,7 +79,7 @@ interface GasStation {
 }
 interface RouteStations { provider: Provider; stations: GasStation[] }
 ```
-- 네이버: `route.traoptimal[0].summary` + `path` (duration ms→s)
+- 네이버: `route.<option>[0].summary` + `path` (duration ms→s) — **2026-11-25 확인**: `summary`에 `distance`(m), `duration`(ms), `tollFare`, `taxiFare`, `fuelPrice`, `departureTime`, `bbox`, `path`는 `[lng, lat]` 배열, 그 밖에 `section`(도로별 혼잡도)·`guide`(회전 안내). 픽스처 `fixtures/naver/`
 - TMAP: `reqCoordType=resCoordType=WGS84GEO`, `features[0].properties` + LineString 좌표 연결
 
 ### 3.2 지도 표시
@@ -95,7 +96,7 @@ interface RouteStations { provider: Provider; stations: GasStation[] }
 4. turf `pointToLineDistance`로 경로까지 거리 계산, **500m 초과 제외**, `distAlongRouteM` 계산 후 정렬.
 5. 두 경로가 공유하는 주유소는 공통 표시(양쪽 색 테두리).
 6. 캐시: 샘플점(좌표 3자리 반올림)+유종 키로 10분 캐시 → 호출 수 절약(유가는 자주 바뀌지 않음).
-- 경로 결과가 먼저 화면에 뜨고, 주유소는 이어서 비동기로 로드(로딩 표시).
+- 주유소는 **사용자가 "주유소 보기"를 눌렀을 때만** 불러온다(오피넷 하루 300회 한도, 2026-11-25 사용자 결정). 경로를 바꾸면 기존 주유소 표시는 지우고, 다시 누르면 현재 경로 기준으로 불러온다(로딩 표시).
 
 ### 3.4 서버 API
 - `GET /api/places?q=` → `[{name,address,lat,lng}]` (300ms 디바운스, 2글자 이상)
@@ -172,10 +173,16 @@ components/map/{MapAdapter.ts,NaverMapAdapter.ts}
 5. 딥링크·모바일 실기기 테스트 → 배포(Vercel)
 
 ## 8. 착수 전 확인 체크리스트
-- [ ] NCP 신규 Maps 상품 신청, Directions 5 엔드포인트·무료량
-- [ ] TMAP 앱키, 자동차 경로 searchOption 전체 값(고속도로우선·최단거리·큰길 해당 값), 일일 무료량
-- [ ] 네이버 `tracomfort` ↔ TMAP `3 초보`가 "큰길"로 묶어도 될 만큼 비슷한지 실제 경로로 비교
-- [ ] 오피넷 API 키 발급, `aroundAll.do` 파라미터(반경 최대값)·일일 호출 한도·좌표계
+- [x] NCP 신규 Maps 상품 신청, Directions 5 엔드포인트 — `https://maps.apigw.ntruss.com/map-direction/v1/driving`, 헤더 `x-ncp-apigw-api-key-id`/`x-ncp-apigw-api-key`. 5개 옵션(`traoptimal`·`trafast`·`traavoidtoll`·`tracomfort`·`traavoidcaronly`) 모두 응답, 한 요청에 `:`로 묶기 확인 (2026-11-25, `scripts/check-naver.sh`)
+- [ ] NCP Maps 무료 이용량 (콘솔에서 확인 필요)
+- [x] TMAP 앱키 — SK open API에서 앱 생성 후 **TMAP 상품 사용 신청(Free)** 까지 해야 동작 (신청 전 `403 INVALID_API_KEY`, 신청 직후 몇 분간 경로 API만 403이 이어지다 풀림)
+- [x] TMAP 자동차 경로 `searchOption` 0·1·2·3·4·10 모두 200 응답 (2026-11-25, `scripts/check-tmap.sh`). 서울역→강남역에서 2가 최소시간, 10이 최단거리로 의미와 일치. 응답은 GeoJSON `FeatureCollection`: `features[0].properties`에 `totalTime`(s)·`totalDistance`(m)·`totalFare`·`taxiFare`, 경로 좌표는 `LineString` feature들을 이어 붙임(구간 끝점이 다음 구간 시작점과 중복 → 정규화 때 제거). POI는 `searchPoiInfo.pois.poi[]`의 `name`, `frontLat`/`frontLon`(문자열)
+- [ ] TMAP 일일 무료량 (콘솔에서 확인 필요)
+- [ ] 네이버 `tracomfort` ↔ TMAP `3 초보`가 "큰길"로 묶어도 될 만큼 비슷한지 실제 경로로 비교 — 서울역→강남역 1건: 네이버 15.8km·46분(다른 옵션보다 4km 우회), TMAP 11.7km·35분(추천과 같은 거리). 표본 1건이라 결론 보류, 경로를 더 비교해 M6 전에 결정. 같은 시각 앱 화면(사용자 캡처): 네이버 앱 "큰길우선" 39분·11km로 API `tracomfort`(46분·15.8km)와 다름 → `tracomfort`가 앱의 "큰길우선"과 같은 옵션인지도 확인 필요
+- [x] 오피넷 API 키 발급, `aroundAll.do` 호출 확인 (2026-11-25, `scripts/check-opinet.sh`) — 파라미터 `code`(키)·`out=json`·`x`·`y`(KATEC)·`radius`(m)·`prodcd`(B027 휘발유)·`sort`. 응답 `RESULT.OIL[]`: `UNI_ID`, `POLL_DIV_CD`(브랜드 코드), `OS_NM`, `PRICE`, `DISTANCE`(m), `GIS_X_COOR`/`GIS_Y_COOR`(KATEC)
+- [x] 오피넷 일일 호출 한도: **하루 300회** (사용자 확인, 2026-11-25). 지금 설계(경로 2개 × 최대 40점 = 비교 1회 최대 80회)로는 하루 3~4번 비교에 한도가 찬다 → M7에서 샘플 수 축소·반경 확대·캐시 재사용 등으로 재설계 필요
+- [x] 네이버·TMAP 무료량은 개발·테스트에 충분 (사용자 확인)
+- [ ] 오피넷 반경 최대값 (문서/실측 필요)
   (KATEC proj4 정의는 `lib/config.ts` `KATEC_PROJ`에 가정값으로 둠 — 오피넷 응답 좌표를 실제 위치와 대조해 확인)
 - [ ] 약관: 네이버 지도 위 TMAP 경로 표시, 유가 데이터 표시·캐싱 허용 범위
 - [ ] TMAP URL Scheme / 네이버 경유지 파라미터 실기기 검증
