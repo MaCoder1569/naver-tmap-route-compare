@@ -196,10 +196,10 @@ export const NAVER_MAP_SDK = {
  * offsetPx 만큼 옮겨 겹치는 구간도 나란히 보이게 한다(혼잡도 색이 어느 경로 것인지 구분되게).
  */
 export const ROUTE_LINE = {
-  naver: { width: 7, zIndex: 10, offsetPx: -4 },
-  tmap: { width: 7, zIndex: 20, offsetPx: 4 },
-  /** 강조된 경로는 굵기 +2, 나머지는 흐리게 */
-  highlightExtraWidth: 2,
+  naver: { width: 5, zIndex: 10, offsetPx: -3 },
+  tmap: { width: 5, zIndex: 20, offsetPx: 3 },
+  /** 강조된 경로는 굵기 +1, 나머지는 흐리게 */
+  highlightExtraWidth: 1,
   dimOpacity: 0.3,
   opacity: 0.9,
 } as const;
@@ -275,8 +275,8 @@ export const TRAFFIC = {
   /** 원활은 경로 원래 색 그대로 둔다(네이버 초록과 겹치지 않게). 서행·정체만 덧칠 */
   colors: { slow: "#f59e0b", jam: "#ef4444" },
   /** 덧칠 선은 경로 선보다 이만큼 가늘게 그려 테두리에 경로 색이 남게 한다 */
-  insetPx: 2,
-  minWidth: 3,
+  insetPx: 1.5,
+  minWidth: 2.5,
 } as const;
 
 /** 경로 색상 (네이버 = 초록, TMAP = 파랑) */
