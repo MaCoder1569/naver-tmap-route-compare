@@ -1,6 +1,7 @@
 /** /api/stations 요청 본문 검증 */
 import { OPINET_FUEL_CODES } from "@/lib/config";
 import { BOUNDS, BadRequestError } from "@/lib/routeRequest";
+import type { NearbyRequest } from "@/lib/nearbyService";
 import type { StationRequest } from "@/lib/stationService";
 import type { FuelType, LngLat, PathSpan, Provider } from "@/lib/types";
 
@@ -56,4 +57,22 @@ export function parseStationRequest(body: unknown): StationRequest {
     return { provider, path, ...(highways ? { highways } : {}) };
   });
   return { routes, fuel: b.fuel as FuelType };
+}
+
+/** /api/stations/nearby 요청 본문 검증: { center: [lng, lat], fuel } */
+export function parseNearbyRequest(body: unknown): NearbyRequest {
+  if (typeof body !== "object" || body === null) throw new BadRequestError("요청 본문이 JSON 객체가 아닙니다.");
+  const b = body as Record<string, unknown>;
+  if (typeof b.fuel !== "string" || !(b.fuel in OPINET_FUEL_CODES)) {
+    throw new BadRequestError(`fuel 은 ${Object.keys(OPINET_FUEL_CODES).join(", ")} 중 하나여야 합니다.`);
+  }
+  const c = b.center;
+  if (!Array.isArray(c) || c.length !== 2 || !c.every((n) => typeof n === "number" && Number.isFinite(n))) {
+    throw new BadRequestError("center 는 [lng, lat] 숫자여야 합니다.");
+  }
+  const [lng, lat] = c as [number, number];
+  if (lng < BOUNDS.minLng || lng > BOUNDS.maxLng || lat < BOUNDS.minLat || lat > BOUNDS.maxLat) {
+    throw new BadRequestError("center 가 국내 좌표 범위를 벗어났습니다.");
+  }
+  return { center: [lng, lat], fuel: b.fuel as FuelType };
 }

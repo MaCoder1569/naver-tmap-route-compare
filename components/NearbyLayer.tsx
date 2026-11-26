@@ -1,0 +1,101 @@
+"use client";
+/** 주변 주유소 마커·팝업 (MapAdapter 만 사용). 1등에는 "최저" 탭. 불러오면 조회 지점과 주유소가 보이게 지도를 맞춘다. */
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import type { MapAdapter } from "@/components/map/MapAdapter";
+import { NEARBY_SOURCE_LABEL, type NearbySource } from "@/components/NearbySheet";
+import StationPopup from "@/components/StationPopup";
+import { markerHtml } from "@/components/StationLayer";
+import type { NearbyResponse } from "@/lib/nearbyService";
+import { distLabel, type StationItem } from "@/lib/stationView";
+import type { LngLat } from "@/lib/types";
+
+const CENTER_ID = "nearby:center";
+
+export function nearbyItems(data: NearbyResponse): StationItem[] {
+  return data.stations.map((s) => ({
+    station: { id: s.id, name: s.name, brand: s.brand, lng: s.lng, lat: s.lat, prices: { [data.fuel]: s.price }, distFromRouteM: s.distM, distAlongRouteM: 0 },
+    providers: [],
+    along: {},
+  }));
+}
+
+export interface NearbyLayerProps {
+  adapter: MapAdapter | null;
+  data: NearbyResponse;
+  source: NearbySource;
+  selectedId: string | null;
+  onSelect: (id: string | null) => void;
+  renderActions?: (item: StationItem) => ReactNode;
+}
+
+export default function NearbyLayer({ adapter, data, source, selectedId, onSelect, renderActions }: NearbyLayerProps) {
+  const [popupEl] = useState(() => (typeof document === "undefined" ? null : document.createElement("div")));
+  const drawn = useRef(new Set<string>());
+  const items = useMemo(() => nearbyItems(data), [data]);
+  const bestId = items[0]?.station.id;
+
+  // 새로 불러온 결과면 지도를 그 주변으로
+  useEffect(() => {
+    if (!adapter) return;
+    adapter.fitBounds([data.center, ...items.map((i): LngLat => [i.station.lng, i.station.lat])], 40);
+  }, [adapter, data, items]);
+
+  useEffect(() => {
+    if (!adapter) return;
+    const next = new Set<string>();
+    adapter.addMarker(CENTER_ID, data.center, {
+      html: `<div style="width:14px;height:14px;border-radius:50%;background:#2563eb;border:3px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.2)"></div>`,
+      anchor: [10, 10],
+      zIndex: 400,
+      title: NEARBY_SOURCE_LABEL[source],
+    });
+    next.add(CENTER_ID);
+    for (const item of items) {
+      const id = `nearby:${item.station.id}`;
+      const best = item.station.id === bestId;
+      const selected = item.station.id === selectedId;
+      adapter.addMarker(id, [item.station.lng, item.station.lat], {
+        html: markerHtml(item, data.fuel, best, selected),
+        anchor: [0, 0],
+        zIndex: selected ? 900 : best ? 700 : 500,
+        title: item.station.name,
+        onClick: () => onSelect(item.station.id),
+      });
+      next.add(id);
+    }
+    for (const id of drawn.current) if (!next.has(id)) adapter.removeMarker(id);
+    drawn.current = next;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [adapter, items, selectedId, source]);
+
+  useEffect(
+    () => () => {
+      if (!adapter) return;
+      for (const id of drawn.current) adapter.removeMarker(id);
+      drawn.current.clear();
+      adapter.closePopup();
+    },
+    [adapter],
+  );
+
+  const selected = items.find((i) => i.station.id === selectedId) ?? null;
+  useEffect(() => {
+    if (!adapter || !popupEl) return;
+    if (selected) adapter.openPopup([selected.station.lng, selected.station.lat], popupEl);
+    else adapter.closePopup();
+  }, [adapter, popupEl, selected]);
+
+  if (!popupEl || !selected) return null;
+  return createPortal(
+    <StationPopup
+      item={selected}
+      fuel={data.fuel}
+      cheapestFor={selected.station.id === bestId ? ["nearby"] : []}
+      note={`${NEARBY_SOURCE_LABEL[source]}에서 ${distLabel(selected.station.distFromRouteM)}`}
+      onClose={() => onSelect(null)}
+      actions={renderActions?.(selected)}
+    />,
+    popupEl,
+  );
+}

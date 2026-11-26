@@ -9,8 +9,8 @@ export const FUEL_SHORT: Record<FuelType, string> = { gasoline: "휘", diesel: "
 export const FUEL_CHOICES: FuelType[] = ["diesel", "gasoline", "lpg"];
 export const DEFAULT_FUEL: FuelType = FUEL_CHOICES[0];
 
-/** 주유소 보기: top = 경로별 최저가 몇 곳, all = 가는 길에 있는 주유소 전체 */
-export type StationViewMode = "all" | "top";
+/** 주유소 보기: top = 경로별 최저가 몇 곳, all = 가는 길에 있는 주유소 전체, nearby = 현재 위치(또는 출발지) 주변 최저가 */
+export type StationViewMode = "all" | "top" | "nearby";
 
 /** 지도에 그릴 주유소 1곳: 여러 경로에 걸친 주유소는 한 번만 */
 export interface StationItem {
@@ -70,12 +70,19 @@ export function mapStations(
   selectedId: string | null = null,
 ): StationItem[] {
   if (mode === "all") return items;
+  // 주변 보기는 경로 주유소 대신 주변 주유소를 따로 올린다
+  if (mode === "nearby") return [];
   const keep = new Set(Object.values(topIds).flat());
   if (selectedId) keep.add(selectedId);
   return items.filter((i) => keep.has(i.station.id));
 }
 
 export const TOP_N = STATION_MAP.topPerRoute;
+
+/** 주변 보기 거리 문구 */
+export function distLabel(m: number): string {
+  return m < 1000 ? `${Math.round(m / 100) * 100}m` : `${(m / 1000).toFixed(1)}km`;
+}
 
 /** 출발 후 위치 문구 */
 export function alongLabel(m: number): string {

@@ -10,7 +10,9 @@ import NationalAvgBar from "@/components/NationalAvgBar";
 import type { MapAdapter } from "@/components/map/MapAdapter";
 import OptionButtons from "@/components/OptionButtons";
 import SectionBoundary from "@/components/SectionBoundary";
-import RouteForm, { CURRENT_LOCATION_ID, type Locate } from "@/components/RouteForm";
+import NearbyLayer from "@/components/NearbyLayer";
+import NearbySheet, { type NearbySource } from "@/components/NearbySheet";
+import RouteForm, { CURRENT_LOCATION_ID, browserLocate, type Locate } from "@/components/RouteForm";
 import StationLayer from "@/components/StationLayer";
 import StationSheet from "@/components/StationSheet";
 import StationViewToggle from "@/components/StationViewToggle";
@@ -24,12 +26,14 @@ import type { PlaceFetcher } from "@/lib/usePlaceSearch";
 import type { ReverseLookup } from "@/lib/reverseGeocodeClient";
 import { keysFor, useRouteCompare, type RoutesFetcher } from "@/lib/useRouteCompare";
 import { useNationalAvg, type AvgPriceFetcher } from "@/lib/useNationalAvg";
+import { useNearbyStations, type NearbyFetcher } from "@/lib/useNearbyStations";
 import { useStations, type StationsFetcher } from "@/lib/useStations";
 
 export interface RouteCompareAppProps {
   placeFetcher?: PlaceFetcher;
   routesFetcher?: RoutesFetcher;
   stationsFetcher?: StationsFetcher;
+  nearbyFetcher?: NearbyFetcher;
   avgFetcher?: AvgPriceFetcher;
   locate?: Locate;
   reverse?: ReverseLookup;
@@ -37,9 +41,13 @@ export interface RouteCompareAppProps {
   openApp?: OpenApp;
 }
 
-export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsFetcher, avgFetcher, locate, reverse, createAdapter, openApp }: RouteCompareAppProps) {
+export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsFetcher, nearbyFetcher, avgFetcher, locate, reverse, createAdapter, openApp }: RouteCompareAppProps) {
   const { state, compare, loadOption, reset } = useRouteCompare(routesFetcher);
   const stations = useStations(stationsFetcher);
+  const nearby = useNearbyStations(nearbyFetcher);
+  // 주변 보기 조회 지점: 현재 위치, 못 찾으면 출발지 (지금 검색 동안 한 번만 찾는다)
+  const [nearbyAt, setNearbyAt] = useState<{ center: LngLat; source: NearbySource } | null>(null);
+  const locateSeq = useRef(0);
   const { avg, failed: avgFailed } = useNationalAvg(avgFetcher);
   const [option, setOption] = useState<RouteOptionId>(DEFAULT_OPTION);
   const [highlight, setHighlight] = useState<Provider | null>(null);
@@ -98,13 +106,40 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
 
   const clearStations = useCallback(() => {
     stations.clear();
+    nearby.clear();
+    locateSeq.current++;
+    setStationView((v) => (v === "nearby" ? "top" : v));
     setSelectedStation(null);
-  }, [stations]);
+  }, [stations, nearby]);
   /** 출발·도착이 바뀌면 이전 검색에서 받은 주유소 결과도 버린다 */
   const forgetStations = useCallback(() => {
     stations.forget();
+    nearby.forget();
+    locateSeq.current++;
+    setNearbyAt(null);
+    setStationView((v) => (v === "nearby" ? "top" : v));
     setSelectedStation(null);
-  }, [stations]);
+  }, [stations, nearby]);
+
+  /** 주변 보기: 위치를 (처음이면) 찾고 그 주변 최저가를 부른다. 위치를 못 찾으면 출발지로 */
+  const loadNearby = async (f: FuelType) => {
+    setSelectedStation(null);
+    if (nearbyAt) return nearby.load({ center: nearbyAt.center, fuel: f });
+    if (!origin) return;
+    const seq = ++locateSeq.current;
+    nearby.start();
+    let at: { center: LngLat; source: NearbySource };
+    try {
+      const { lng, lat } = await (locate ?? browserLocate)();
+      if (!Number.isFinite(lng) || !Number.isFinite(lat)) throw new Error("위치 없음");
+      at = { center: [lng, lat], source: "here" };
+    } catch {
+      at = { center: origin, source: "origin" };
+    }
+    if (seq !== locateSeq.current) return;
+    setNearbyAt(at);
+    nearby.load({ center: at.center, fuel: f });
+  };
 
   const loadStations = (f: FuelType) => {
     setSelectedStation(null);
@@ -172,6 +207,7 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
             setFuel(f);
             // 보여 주는 중이거나 불러오는 중이면 새 유종으로 다시 (이전 요청은 취소, 받아 둔 유종은 재호출 없음)
             loadStations(f);
+            if (stationView === "nearby") void loadNearby(f);
           }}
         />
       )}
@@ -186,19 +222,54 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
           fallback={<p className="px-1 text-sm text-[#6b7280]">주유소 목록을 보여 주지 못했어요. 지도와 경로는 그대로 쓸 수 있어요.</p>}
         >
           {data.partial && <p className="px-1 text-xs text-[#92400e]">경로가 길어 일부 구간의 주유소만 보여드려요</p>}
-          <StationViewToggle value={stationView} onChange={setStationView} />
-          <StationSheet
-            routes={data.routes}
-            fuel={data.fuel}
-            mode={stationView}
-            cheapest={cheapest}
-            topIds={topIds}
-            selectedId={selectedStation}
-            onSelect={(id) => {
-              setSelectedStation(id);
-              mapBox.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+          <StationViewToggle
+            value={stationView}
+            onChange={(m) => {
+              setStationView(m);
+              setSelectedStation(null);
+              if (m === "nearby") void loadNearby(data.fuel);
             }}
           />
+          {stationView === "nearby" ? (
+            <SectionBoundary fallback={<p className="px-1 text-sm text-[#6b7280]">주변 주유소를 보여 주지 못했어요.</p>}>
+              {nearbyAt?.source === "origin" && (
+                <p className="px-1 text-xs text-[#92400e]">현재 위치를 알 수 없어 출발지({trip?.origin.name}) 주변으로 보여드려요</p>
+              )}
+              {nearby.state.error ? (
+                <p role="alert" className="px-1 text-sm text-red-600">
+                  {nearby.state.error}
+                </p>
+              ) : nearby.state.data && nearbyAt && !nearby.state.loading ? (
+                <NearbySheet
+                  data={nearby.state.data}
+                  source={nearbyAt.source}
+                  selectedId={selectedStation}
+                  onSelect={(id) => {
+                    setSelectedStation(id);
+                    mapBox.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+                  }}
+                />
+              ) : (
+                <p className="flex items-center justify-center gap-2 p-4 text-sm text-[#4b5563]">
+                  <span aria-hidden className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                  주변 주유소 찾는 중
+                </p>
+              )}
+            </SectionBoundary>
+          ) : (
+            <StationSheet
+              routes={data.routes}
+              fuel={data.fuel}
+              mode={stationView}
+              cheapest={cheapest}
+              topIds={topIds}
+              selectedId={selectedStation}
+              onSelect={(id) => {
+                setSelectedStation(id);
+                mapBox.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+              }}
+            />
+          )}
         </SectionBoundary>
       )}
       {/* 지도는 맨 아래: 스크롤하다 지도에 걸려 아래로 못 내려가는 일을 막는다 (2026-11-26 사용자) */}
@@ -217,7 +288,7 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
           />
         </MapErrorBoundary>
       </div>
-      {adapter && data && (
+      {adapter && data && stationView !== "nearby" && (
         <MapErrorBoundary resetKey={tripKey}>
           <StationLayer
             adapter={adapter}
@@ -226,6 +297,31 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
             cheapest={cheapest}
             mode={stationView}
             topIds={topIds}
+            selectedId={selectedStation}
+            onSelect={setSelectedStation}
+            renderActions={(item) =>
+              link && (
+                <AppLinks
+                  size="sm"
+                  open={openApp}
+                  providers={["naver", "tmap"]}
+                  link={{
+                    ...link,
+                    via: { name: item.station.name, lng: item.station.lng, lat: item.station.lat },
+                    viaIndex: viaIndexOf(item),
+                  }}
+                />
+              )
+            }
+          />
+        </MapErrorBoundary>
+      )}
+      {adapter && data && stationView === "nearby" && nearby.state.data && nearbyAt && (
+        <MapErrorBoundary resetKey={tripKey}>
+          <NearbyLayer
+            adapter={adapter}
+            data={nearby.state.data}
+            source={nearbyAt.source}
             selectedId={selectedStation}
             onSelect={setSelectedStation}
             renderActions={(item) =>

@@ -1,13 +1,13 @@
 "use client";
-/** 주유소 보기 전환: 최저가 TOP5 / 전체(가는 길의 모든 주유소). 같은 데이터라 다시 부르지 않는다. */
+/** 주유소 보기 전환: 최저가 TOP5 / 전체(가는 길의 모든 주유소) / 주변(현재 위치 반경 5km, 따로 조회). */
 import { TOP_N, type StationViewMode } from "@/lib/stationView";
 
-const LABEL: Record<StationViewMode, string> = { all: "전체", top: `최저가 TOP${TOP_N}` };
+const LABEL: Record<StationViewMode, string> = { all: "전체", top: `최저가 TOP${TOP_N}`, nearby: "주변" };
 
 export default function StationViewToggle({ value, onChange }: { value: StationViewMode; onChange: (m: StationViewMode) => void }) {
   return (
-    <div role="radiogroup" aria-label="주유소 보기" className="grid grid-cols-2 rounded-xl bg-[#f3f4f6] p-1">
-      {(["top", "all"] as const).map((m) => (
+    <div role="radiogroup" aria-label="주유소 보기" className="grid grid-cols-3 rounded-xl bg-[#f3f4f6] p-1">
+      {(["top", "all", "nearby"] as const).map((m) => (
         <button
           key={m}
           type="button"

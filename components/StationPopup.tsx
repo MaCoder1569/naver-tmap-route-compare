@@ -10,11 +10,13 @@ export interface StationPopupProps {
   fuel: FuelType;
   cheapestFor?: string[];
   onClose?: () => void;
+  /** 경로 대신 보여 줄 위치 문구 (주변 보기: "현재 위치에서 1.4km") */
+  note?: string;
   /** 앱 안내 버튼 등 (M9) */
   actions?: ReactNode;
 }
 
-export default function StationPopup({ item, fuel, cheapestFor = [], onClose, actions }: StationPopupProps) {
+export default function StationPopup({ item, fuel, cheapestFor = [], note, onClose, actions }: StationPopupProps) {
   const { station } = item;
   const price = priceOf(station, fuel);
   return (
@@ -45,6 +47,7 @@ export default function StationPopup({ item, fuel, cheapestFor = [], onClose, ac
           </li>
         ))}
       </ul>
+      {note && <p className="mt-1 text-xs text-[#4b5563]">{note}</p>}
       {actions && <div className="mt-2 flex flex-col gap-1.5">{actions}</div>}
     </div>
   );

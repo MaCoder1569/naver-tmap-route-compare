@@ -8,12 +8,15 @@ import { BRAND_BADGE, PROVIDER_COLORS } from "@/lib/config";
 import { FUEL_SHORT, mapStations, priceOf, type StationItem, type StationViewMode } from "@/lib/stationView";
 import type { FuelType, Provider } from "@/lib/types";
 
+/** 주변 보기 마커 테두리 (특정 경로 소속이 아니라 중립색) */
+export const NEARBY_COLOR = "#111827";
+
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /** TMAP 처럼 "[상표] 경 1,798" 말풍선. 경로별 1등에는 빨간 "최저" 탭 */
 export function markerHtml(item: StationItem, fuel: FuelType, cheapest: boolean, selected: boolean): string {
   const [first, second] = item.providers;
-  const color = PROVIDER_COLORS[first];
+  const color = first ? PROVIDER_COLORS[first] : NEARBY_COLOR;
   const price = priceOf(item.station, fuel);
   const badge = BRAND_BADGE[item.station.brand] ?? { text: esc(item.station.brand.slice(0, 1) || "⛽"), color: "#9ca3af" };
   const ring = second ? `box-shadow:0 0 0 2px ${PROVIDER_COLORS[second]},0 1px 4px rgba(0,0,0,.3);` : "box-shadow:0 1px 4px rgba(0,0,0,.3);";
