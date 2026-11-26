@@ -6,14 +6,14 @@ import { ProviderResponseError, buildPathWithTraffic, dedupeConsecutive, normali
 const read = (p: string) => JSON.parse(readFileSync(new URL(`../fixtures/${p}`, import.meta.url), "utf8"));
 
 describe("normalizeNaver", () => {
-  it("첫 묶음 호출(추천·무료·큰길) 응답을 옵션 3개로 만든다", () => {
-    expect(normalizeNaver(naverPrefetchFixture()).map((r) => r.option).sort()).toEqual(["bigRoad", "free", "recommend"]);
+  it("첫 묶음 호출(추천·무료·빠른길) 응답을 옵션 3개로 만든다", () => {
+    expect(normalizeNaver(naverPrefetchFixture()).map((r) => r.option).sort()).toEqual(["fast", "free", "recommend"]);
   });
 
   const results = normalizeNaver(read("naver/seoul-gangnam_default3.json"));
 
-  it("묶음 응답의 옵션을 각각 RouteResult 로 만들고, 앱에 없는 옵션(trafast)은 건너뛴다", () => {
-    expect(results.map((r) => r.option).sort()).toEqual(["free", "recommend"]);
+  it("묶음 응답의 옵션을 각각 RouteResult 로 만든다", () => {
+    expect(results.map((r) => r.option).sort()).toEqual(["fast", "free", "recommend"]);
     expect(new Set(results.map((r) => r.provider))).toEqual(new Set(["naver"]));
   });
 

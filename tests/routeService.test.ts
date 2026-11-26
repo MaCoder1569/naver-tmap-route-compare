@@ -24,7 +24,7 @@ describe("planTasks", () => {
   it("첫 요청: 네이버는 3옵션 묶음 1번, TMAP은 추천 1번", () => {
     const { tasks } = planTasks({ origin: ORIGIN, destination: DEST }, providers);
     expect(tasks).toHaveLength(2);
-    expect(tasks[0]).toMatchObject({ provider: "naver", options: ["recommend", "free", "bigRoad"] });
+    expect(tasks[0]).toMatchObject({ provider: "naver", options: ["recommend", "free", "fast"] });
     expect(tasks[1]).toMatchObject({ provider: "tmap", options: ["recommend"] });
   });
 
@@ -36,13 +36,13 @@ describe("planTasks", () => {
 
   it("한쪽에만 있는 옵션은 그 공급사만 부른다", () => {
     expect(planTasks({ origin: ORIGIN, destination: DEST, options: ["highway"] }, providers).tasks.map((t) => t.provider)).toEqual(["tmap"]);
-    expect(planTasks({ origin: ORIGIN, destination: DEST, options: ["bigRoad"] }, providers).tasks.map((t) => t.provider)).toEqual(["naver"]);
+    expect(planTasks({ origin: ORIGIN, destination: DEST, options: ["comfort"] }, providers).tasks.map((t) => t.provider)).toEqual(["naver"]);
   });
 
   it("한쪽 공급사에만 있는 옵션을 섞어 요청하면 공급사별로 해당 옵션만 부른다", () => {
-    const { tasks } = planTasks({ origin: ORIGIN, destination: DEST, options: ["free", "bigRoad", "fast"] }, providers);
-    expect(tasks.filter((t) => t.provider === "naver").map((t) => t.options)).toEqual([["free", "bigRoad"]]);
-    expect(tasks.filter((t) => t.provider === "tmap").map((t) => t.options)).toEqual([["free"], ["fast"]]);
+    const { tasks } = planTasks({ origin: ORIGIN, destination: DEST, options: ["free", "comfort", "highway"] }, providers);
+    expect(tasks.filter((t) => t.provider === "naver").map((t) => t.options)).toEqual([["free", "comfort"]]);
+    expect(tasks.filter((t) => t.provider === "tmap").map((t) => t.options)).toEqual([["free"], ["highway"]]);
   });
 
   it("캐시에 있는 옵션은 호출 계획에서 빠진다", () => {

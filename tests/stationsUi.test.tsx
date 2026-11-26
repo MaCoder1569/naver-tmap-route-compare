@@ -141,7 +141,7 @@ describe("주유소 화면", () => {
     const { adapter, stationsFetcher } = await setup();
     fireEvent.click(screen.getByRole("button", { name: "주유소 보기" }));
     await waitFor(() => expect(stationMarkerIds(adapter.addMarker.mock.calls)).toHaveLength(3));
-    fireEvent.click(screen.getByRole("button", { name: "시간" }));
+    fireEvent.click(screen.getByRole("button", { name: "빠른길" }));
     await waitFor(() => expect(adapter.removeMarker).toHaveBeenCalledWith("station:가"));
     expect(screen.getByRole("button", { name: "주유소 보기" })).toBeDefined();
     await waitFor(() => expect(screen.getByRole("button", { name: "주유소 보기" }).hasAttribute("disabled")).toBe(false));
@@ -166,7 +166,7 @@ describe("주유소 화면", () => {
     await waitFor(() => expect(screen.getAllByText(/1,700/).length).toBeGreaterThan(0));
     expect(stationsFetcher).toHaveBeenCalledTimes(2);
 
-    fireEvent.click(screen.getByRole("button", { name: "시간" }));
+    fireEvent.click(screen.getByRole("button", { name: "빠른길" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "주유소 보기" }).hasAttribute("disabled")).toBe(false));
     fireEvent.click(screen.getByRole("button", { name: "추천" }));
     show();
