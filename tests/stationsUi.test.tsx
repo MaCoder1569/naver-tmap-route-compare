@@ -268,3 +268,46 @@ describe("StationSheet", () => {
     expect(names()).toEqual(["다주유소", "나주유소"]);
   });
 });
+
+describe("전국 평균가", () => {
+  const avgRes = { date: "2026-11-26", fetchedAt: "2026-11-26T07:00:00Z", prices: { diesel: { price: 1841.02, diff: 0.03 }, gasoline: { price: 1853.76, diff: -0.15 }, lpg: { price: 1178.08, diff: 0 } } };
+
+  async function search(avgFetcher: (s: AbortSignal) => Promise<typeof avgRes>) {
+    const { create } = mockAdapter();
+    const stationsFetcher = vi.fn<StationsFetcher>(async (body) => response(body.fuel as "gasoline" | "diesel"));
+    render(
+      <RouteCompareApp
+        placeFetcher={async (q) => [seoul, gangnam].filter((p) => p.name === q)}
+        routesFetcher={async () => ({ results: [...naver, tmap0], errors: [] })}
+        stationsFetcher={stationsFetcher}
+        avgFetcher={avgFetcher}
+        createAdapter={create}
+      />,
+    );
+    for (const [label, p] of [["출발지", seoul], ["도착지", gangnam]] as const) {
+      fireEvent.change(screen.getByRole("textbox", { name: label }), { target: { value: p.name } });
+      fireEvent.click(await screen.findByRole("button", { name: new RegExp(p.name) }));
+    }
+    fireEvent.click(screen.getByRole("button", { name: "경로 비교하기" }));
+    await screen.findByRole("button", { name: /TMAP 경로/ });
+    return stationsFetcher;
+  }
+
+  it("주유소 보기를 누르지 않아도 지도 아래에 전국 평균가 (경유 먼저)", async () => {
+    const stationsFetcher = await search(async () => avgRes);
+    const bar = await screen.findByLabelText("전국 평균 유가");
+    expect(bar.textContent).toMatch(/전국 평균 11\/26.*경유 1,841원▲0\.03.*휘발유 1,854원▼0\.15.*LPG 1,178원/);
+    expect(stationsFetcher).not.toHaveBeenCalled();
+  });
+
+  it("평균가를 못 불러와도 나머지는 그대로 동작한다", async () => {
+    const stationsFetcher = await search(async () => {
+      throw new Error("오늘 주유소 조회 한도가 다 찼어요.");
+    });
+    expect(screen.queryByLabelText("전국 평균 유가")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "주유소 보기" }));
+    await screen.findByRole("button", { name: "주유소 숨기기" });
+    expect(stationsFetcher).toHaveBeenCalledTimes(1);
+  });
+});

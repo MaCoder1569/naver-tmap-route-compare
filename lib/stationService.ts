@@ -62,6 +62,9 @@ export class DailyCounter {
   }
 }
 
+/** 오피넷 호출(반경 검색·전국 평균가)이 함께 쓰는 하루 예산 */
+export const opinetCounter = new DailyCounter(STATION_SEARCH.opinetDailyBudget);
+
 async function mapPool<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<PromiseSettledResult<R>[]> {
   const out: PromiseSettledResult<R>[] = new Array(items.length);
   let next = 0;
@@ -108,7 +111,7 @@ export interface StationServiceOptions {
 export function createStationService(provider: OpinetProvider, opts: StationServiceOptions = {}) {
   const now = opts.now ?? Date.now;
   const cache = opts.cache ?? new TtlCache<OpinetStation[]>(CACHE_TTL_MS.stations, now);
-  const counter = opts.counter ?? new DailyCounter(STATION_SEARCH.opinetDailyBudget, now);
+  const counter = opts.counter ?? opinetCounter;
   const timeoutMs = opts.timeoutMs ?? PROVIDER_TIMEOUT_MS;
 
   return async function findStations(req: StationRequest): Promise<StationsResponse> {

@@ -6,6 +6,7 @@ import CompareBar, { type CompareEntry } from "@/components/CompareBar";
 import FuelToggle from "@/components/FuelToggle";
 import MapErrorBoundary from "@/components/map/MapErrorBoundary";
 import MapView, { type CreateAdapter } from "@/components/MapView";
+import NationalAvgBar from "@/components/NationalAvgBar";
 import type { MapAdapter } from "@/components/map/MapAdapter";
 import OptionButtons from "@/components/OptionButtons";
 import RouteForm, { CURRENT_LOCATION_ID, type Locate } from "@/components/RouteForm";
@@ -18,20 +19,23 @@ import { DEFAULT_FUEL, TOP_N, cheapestIds, mergeStations, type StationViewMode }
 import type { FuelType, LngLat, Provider, RouteResult } from "@/lib/types";
 import type { PlaceFetcher } from "@/lib/usePlaceSearch";
 import { keysFor, useRouteCompare, type RoutesFetcher } from "@/lib/useRouteCompare";
+import { useNationalAvg, type AvgPriceFetcher } from "@/lib/useNationalAvg";
 import { useStations, type StationsFetcher } from "@/lib/useStations";
 
 export interface RouteCompareAppProps {
   placeFetcher?: PlaceFetcher;
   routesFetcher?: RoutesFetcher;
   stationsFetcher?: StationsFetcher;
+  avgFetcher?: AvgPriceFetcher;
   locate?: Locate;
   createAdapter?: CreateAdapter;
   openApp?: OpenApp;
 }
 
-export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsFetcher, locate, createAdapter, openApp }: RouteCompareAppProps) {
+export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsFetcher, avgFetcher, locate, createAdapter, openApp }: RouteCompareAppProps) {
   const { state, compare, loadOption, reset } = useRouteCompare(routesFetcher);
   const stations = useStations(stationsFetcher);
+  const avg = useNationalAvg(avgFetcher);
   const [option, setOption] = useState<RouteOptionId>(DEFAULT_OPTION);
   const [highlight, setHighlight] = useState<Provider | null>(null);
   const [fuel, setFuel] = useState<FuelType>(DEFAULT_FUEL);
@@ -103,6 +107,7 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
           />
         </MapErrorBoundary>
       </div>
+      {avg && <NationalAvgBar avg={avg} fuel={fuel} />}
       {adapter && data && (
         <MapErrorBoundary resetKey={`${origin}|${destination}`}>
           <StationLayer
