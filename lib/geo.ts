@@ -89,6 +89,57 @@ export function positionOnRoute(target: LngLat, path: LngLat[]): RoutePosition {
   };
 }
 
+/**
+ * 경로의 모든 선분에 대한 위치 (평면 근사). 경유지에 들렀다 같은 길로 되돌아오면 한 지점 옆을 경로가
+ * 두 번(반대 방향으로) 지나는데, 가장 가까운 선분 하나만 보면 돌아오는 쪽에서 "왼쪽"으로 잘못 빠질 수 있어
+ * 다른 지나감도 함께 본다.
+ */
+export function segmentPositions(target: LngLat, path: LngLat[]): RoutePosition[] {
+  assertPath(path);
+  const R = 6_371_008.8;
+  const rad = Math.PI / 180;
+  const kx = Math.cos(target[1] * rad) * R * rad;
+  const ky = R * rad;
+  const out: RoutePosition[] = [];
+  let along = 0;
+  for (let i = 0; i < path.length - 1; i++) {
+    const a = path[i];
+    const b = path[i + 1];
+    const ax = (a[0] - target[0]) * kx;
+    const ay = (a[1] - target[1]) * ky;
+    const dx = (b[0] - a[0]) * kx;
+    const dy = (b[1] - a[1]) * ky;
+    const len2 = dx * dx + dy * dy;
+    const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len2));
+    const px = ax + t * dx;
+    const py = ay + t * dy;
+    const len = Math.sqrt(len2);
+    out.push({
+      distFromRouteM: Math.hypot(px, py),
+      distAlongRouteM: along + t * len,
+      segmentIndex: i,
+      side: sideOf(target, a, b),
+    });
+    along += len;
+  }
+  return out;
+}
+
+/**
+ * 경유지들의 경로상 위치 (m), 요청한 순서대로. 경로가 한 경유지 옆을 여러 번 지나면
+ * 앞 경유지보다 뒤에서 처음 가장 가깝게 지나는 곳을 그 경유지에 들르는 지점으로 본다.
+ */
+export function waypointAlongs(waypoints: LngLat[], path: LngLat[], toleranceM = 30): number[] {
+  let prev = 0;
+  return waypoints.map((w) => {
+    const after = segmentPositions(w, path).filter((p) => p.distAlongRouteM >= prev);
+    if (after.length === 0) return prev;
+    const best = Math.min(...after.map((p) => p.distFromRouteM));
+    prev = after.find((p) => p.distFromRouteM <= best + toleranceM)!.distAlongRouteM;
+    return prev;
+  });
+}
+
 /** a→b 진행 방향 기준으로 p 가 어느 쪽인지 (짧은 거리라 평면 근사) */
 export function sideOf(p: LngLat, a: LngLat, b: LngLat): "left" | "right" {
   const kx = Math.cos((a[1] * Math.PI) / 180);

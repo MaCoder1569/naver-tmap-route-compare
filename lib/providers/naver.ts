@@ -1,6 +1,6 @@
 /** 네이버 NCP Maps Directions 5 클라이언트 (서버 전용). */
 import "server-only";
-import { ENDPOINTS } from "@/lib/config";
+import { ENDPOINTS, WAYPOINTS } from "@/lib/config";
 import { getServerEnv } from "@/lib/env";
 import { readJson } from "@/lib/providers/http";
 import type { LngLat } from "@/lib/types";
@@ -11,10 +11,12 @@ export async function fetchNaverDirections(
   destination: LngLat,
   optionCodes: string[],
   signal?: AbortSignal,
+  waypoints: LngLat[] = [],
 ): Promise<unknown> {
   const url = new URL(ENDPOINTS.naverDirections.url);
   url.searchParams.set("start", origin.join(","));
   url.searchParams.set("goal", destination.join(","));
+  if (waypoints.length) url.searchParams.set("waypoints", waypoints.map((w) => w.join(",")).join(WAYPOINTS.naverSeparator));
   url.searchParams.set("option", optionCodes.join(":"));
   const res = await fetch(url, {
     headers: {

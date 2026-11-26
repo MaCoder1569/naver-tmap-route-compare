@@ -1,18 +1,15 @@
 "use client";
 /**
- * M4 장소 입력 화면: 출발·도착 입력(자동완성), 현재 위치, 스왑, 비교 버튼.
+ * M4 장소 입력 화면: 출발·경유지·도착 입력(자동완성), 현재 위치, 스왑, 비교 버튼.
+ * 경유지는 네이버지도 앱처럼 + 로 추가, − 로 빼기, 왼쪽 손잡이를 끌어 순서 바꾸기 (2026-11-26 사용자, 최대 WAYPOINTS.max).
  * 비교 결과(카드·지도)는 M5에서 이 자리에 붙인다.
  */
-import { useRef, useState, type ReactNode } from "react";
-import { PROVIDER_COLORS } from "@/lib/config";
+import { useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { PROVIDER_COLORS, WAYPOINTS } from "@/lib/config";
 import BrandTitle from "./BrandTitle";
 import { fetchReverse, type ReverseLookup } from "@/lib/reverseGeocodeClient";
 import { fetchPlaces, usePlaceSearch, type PlaceFetcher } from "@/lib/usePlaceSearch";
 import type { Place } from "@/lib/types";
-
-type Field = "origin" | "destination";
-
-const LABEL: Record<Field, string> = { origin: "출발", destination: "도착" };
 
 export const CURRENT_LOCATION_ID = "current";
 export const CURRENT_LOCATION_NAME = "현재 위치";
@@ -32,13 +29,45 @@ export const browserLocate: Locate = () =>
     );
   });
 
+/** 입력 칸 하나 (맨 앞 = 출발, 맨 뒤 = 도착, 사이 = 경유지) */
+interface Stop {
+  key: string;
+  place: Place | null;
+  text: string;
+}
+
+type Role = "origin" | "waypoint" | "destination";
+
+const roleAt = (i: number, count: number): Role => (i === 0 ? "origin" : i === count - 1 ? "destination" : "waypoint");
+
+/** 입력 칸 이름 (스크린리더·테스트용). 경유지는 1부터 */
+const labelAt = (i: number, count: number) => {
+  const role = roleAt(i, count);
+  return role === "origin" ? "출발지" : role === "destination" ? "도착지" : `경유지 ${i}`;
+};
+
+const PLACEHOLDER: Record<Role, string> = {
+  origin: "출발지를 입력하세요",
+  waypoint: "경유지를 입력하세요",
+  destination: "도착지를 입력하세요",
+};
+
+export function moveItem<T>(items: T[], from: number, to: number): T[] {
+  if (from === to || from < 0 || to < 0 || from >= items.length || to >= items.length) return items;
+  const next = [...items];
+  const [it] = next.splice(from, 1);
+  next.splice(to, 0, it);
+  return next;
+}
+
 export interface RouteFormProps {
   fetcher?: PlaceFetcher;
   locate?: Locate;
   /** 현재 위치 좌표 → 장소 이름 (예: "헬리오시티"). 못 찾으면 "현재 위치" 그대로 */
   reverse?: ReverseLookup;
-  onCompare?: (origin: Place, destination: Place) => void;
-  /** 출발·도착 선택이 바뀔 때 (비교 결과를 지우는 용도) */
+  /** 경유지는 순서대로, 비어 있는 경유지 칸은 빼고 넘긴다 */
+  onCompare?: (origin: Place, destination: Place, waypoints: Place[]) => void;
+  /** 출발·도착·경유지 선택이 바뀔 때 (비교 결과를 지우는 용도) */
   onPlacesChange?: () => void;
   /** 비교 결과 영역 (있으면 안내 문구 대신 보여준다) */
   result?: ReactNode;
@@ -52,65 +81,123 @@ export default function RouteForm({
   onPlacesChange,
   result,
 }: RouteFormProps) {
-  const [places, setPlaces] = useState<Record<Field, Place | null>>({ origin: null, destination: null });
-  const [texts, setTexts] = useState<Record<Field, string>>({ origin: "", destination: "" });
-  const [active, setActive] = useState<Field | null>(null);
+  const nextKey = useRef(2);
+  const [stops, setStops] = useState<Stop[]>([
+    { key: "s0", place: null, text: "" },
+    { key: "s1", place: null, text: "" },
+  ]);
+  const [active, setActive] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
   const [locateError, setLocateError] = useState<string | null>(null);
   // 현재 위치를 다시 누르면 앞서 보낸 이름 찾기 응답은 버린다
   const locateSeq = useRef(0);
+  // 새로 추가한 경유지 칸은 생기자마자 입력할 수 있게 포커스
+  const focusKey = useRef<string | null>(null);
+  const [drag, setDrag] = useState<{ key: string; dy: number } | null>(null);
+  const dragStart = useRef<{ key: string; y: number; index: number; rowH: number } | null>(null);
+
+  const count = stops.length;
+  const waypointCount = count - 2;
+  const activeStop = stops.find((s) => s.key === active) ?? null;
 
   // 선택된 장소 이름과 다른 글자를 입력 중일 때만 검색
-  const activeQuery = active && texts[active] !== places[active]?.name ? texts[active] : null;
+  const activeQuery = activeStop && activeStop.text !== activeStop.place?.name ? activeStop.text : null;
   const search = usePlaceSearch(activeQuery, fetcher);
 
-  const ready = places.origin !== null && places.destination !== null;
+  const origin = stops[0].place;
+  const destination = stops[count - 1].place;
+  // 경유지 칸은 비워 두면 빼고, 글자를 넣었으면 장소를 골라야 한다
+  const middle = stops.slice(1, -1);
+  const ready = origin !== null && destination !== null && middle.every((s) => s.place !== null || s.text === "");
 
-  function edit(field: Field, value: string) {
+  const update = (key: string, patch: Partial<Stop>) =>
+    setStops((list) => list.map((s) => (s.key === key ? { ...s, ...patch } : s)));
+
+  function edit(key: string, value: string) {
     // 장소를 직접 넣기 시작하면 현재 위치 오류 문구는 지운다 (2026-11-26 사용자 제보)
     setLocateError(null);
-    setTexts((t) => ({ ...t, [field]: value }));
-    if (places[field]) onPlacesChange?.();
-    setPlaces((p) => ({ ...p, [field]: null }));
-    setActive(field);
+    if (stops.find((s) => s.key === key)?.place) onPlacesChange?.();
+    update(key, { text: value, place: null });
+    setActive(key);
   }
 
-  function select(field: Field, place: Place) {
+  function select(key: string, place: Place) {
     setLocateError(null);
     onPlacesChange?.();
-    setPlaces((p) => ({ ...p, [field]: place }));
-    setTexts((t) => ({ ...t, [field]: place.name }));
+    update(key, { place, text: place.name });
     setActive(null);
-  }
-
-  function clear(field: Field) {
-    edit(field, "");
   }
 
   function swap() {
     setLocateError(null);
     onPlacesChange?.();
-    setPlaces((p) => ({ origin: p.destination, destination: p.origin }));
-    setTexts((t) => ({ origin: t.destination, destination: t.origin }));
+    setStops((list) => [...list].reverse());
     setActive(null);
+  }
+
+  function addWaypoint() {
+    if (waypointCount >= WAYPOINTS.max) return;
+    const key = `s${nextKey.current++}`;
+    // 도착지 바로 앞에 새 경유지 칸
+    setStops((list) => [...list.slice(0, -1), { key, place: null, text: "" }, list[list.length - 1]]);
+    setActive(key);
+    focusKey.current = key;
+  }
+
+  function removeWaypoint(key: string) {
+    if (stops.find((s) => s.key === key)?.place) onPlacesChange?.();
+    setStops((list) => list.filter((s) => s.key !== key));
+    if (active === key) setActive(null);
+  }
+
+  function move(from: number, to: number) {
+    const next = moveItem(stops, from, to);
+    if (next === stops) return;
+    setLocateError(null);
+    if (stops.some((s) => s.place)) onPlacesChange?.();
+    setStops(next);
+  }
+
+  function onHandleDown(e: PointerEvent<HTMLButtonElement>, key: string, index: number) {
+    const row = (e.currentTarget as HTMLElement).closest("[data-stop-row]") as HTMLElement | null;
+    dragStart.current = { key, y: e.clientY, index, rowH: (row?.offsetHeight ?? 44) + 4 };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    setDrag({ key, dy: 0 });
+  }
+
+  function onHandleMove(e: PointerEvent<HTMLButtonElement>) {
+    const d = dragStart.current;
+    if (!d) return;
+    setDrag({ key: d.key, dy: e.clientY - d.y });
+  }
+
+  function onHandleUp(e: PointerEvent<HTMLButtonElement>) {
+    const d = dragStart.current;
+    dragStart.current = null;
+    setDrag(null);
+    if (!d) return;
+    const to = Math.max(0, Math.min(count - 1, d.index + Math.round((e.clientY - d.y) / d.rowH)));
+    move(d.index, to);
   }
 
   async function useCurrentLocation() {
     const seq = ++locateSeq.current;
+    const key = stops[0].key;
     setLocating(true);
     setLocateError(null);
     try {
       const { lng, lat } = await locate();
       const here: Place = { id: CURRENT_LOCATION_ID, name: CURRENT_LOCATION_NAME, address: "", lng, lat };
-      select("origin", here);
+      select(key, here);
       setLocating(false);
-      // 바로 "현재 위치"로 채우고, 이름을 찾으면 바꿔 단다 (2026-11-26 사용자 요청). 그 사이 출발지를 바꿨으면 두고,
+      // 바로 "현재 위치"로 채우고, 이름을 찾으면 바꿔 단다 (2026-11-26 사용자 요청). 그 사이 그 칸을 바꿨으면 두고,
       // 못 찾으면 "현재 위치" 그대로 (장애 격리)
       const found = await reverse(lng, lat);
       if (!found || seq !== locateSeq.current) return;
       const named: Place = { ...here, name: found.name, address: found.address };
-      setPlaces((p) => (p.origin === here ? { ...p, origin: named } : p));
-      setTexts((t) => (t.origin === CURRENT_LOCATION_NAME ? { ...t, origin: found.name } : t));
+      setStops((list) =>
+        list.map((s) => (s.place === here && s.text === CURRENT_LOCATION_NAME ? { ...s, place: named, text: found.name } : s)),
+      );
     } catch (e) {
       setLocateError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -119,13 +206,13 @@ export default function RouteForm({
   }
 
   function compare() {
-    if (!places.origin || !places.destination) return;
+    if (!ready || !origin || !destination) return;
     setLocateError(null);
     setActive(null);
-    onCompare?.(places.origin, places.destination);
+    onCompare?.(origin, destination, middle.map((s) => s.place).filter((p): p is Place => p !== null));
   }
 
-  const showResults = active !== null && activeQuery !== null && search.searched;
+  const showResults = activeStop !== null && activeQuery !== null && search.searched;
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 md:max-w-2xl flex-col bg-white text-[#111827]">
@@ -134,53 +221,111 @@ export default function RouteForm({
       </header>
 
       <section className="px-4">
-        <div className="flex items-center gap-2 rounded-2xl bg-[#f3f4f6] p-2">
+        <div className="flex items-center gap-1 rounded-2xl bg-[#f3f4f6] p-2">
           <div className="flex min-w-0 flex-1 flex-col gap-1">
-            {(["origin", "destination"] as const).map((field) => (
-              <div
-                key={field}
-                className={`flex items-center gap-2 rounded-xl bg-white px-3 py-2 ${
-                  active === field ? "outline-2 outline-[#111827]" : ""
-                }`}
-              >
-                <span
-                  aria-hidden
-                  className={`h-2.5 w-2.5 shrink-0 rounded-full border-2 border-[#111827] ${
-                    field === "destination" ? "bg-[#111827]" : ""
-                  }`}
-                />
-                <input
-                  aria-label={`${LABEL[field]}지`}
-                  placeholder={`${LABEL[field]}지를 입력하세요`}
-                  className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-[#9ca3af]"
-                  value={texts[field]}
-                  onChange={(e) => edit(field, e.target.value)}
-                  onFocus={() => setActive(field)}
-                />
-                {texts[field] && (
+            {stops.map((stop, i) => {
+              const role = roleAt(i, count);
+              const label = labelAt(i, count);
+              const dragging = drag?.key === stop.key;
+              return (
+                <div
+                  key={stop.key}
+                  data-stop-row
+                  className={`flex items-center gap-1 ${dragging ? "relative z-10" : ""}`}
+                  style={dragging ? { transform: `translateY(${drag.dy}px)` } : undefined}
+                >
                   <button
                     type="button"
-                    aria-label={`${LABEL[field]}지 지우기`}
-                    className="flex h-6 w-6 items-center justify-center rounded-full text-[#4b5563] hover:bg-[#f3f4f6]"
-                    onClick={() => clear(field)}
+                    aria-label={`${label} 순서 바꾸기`}
+                    title="끌어서 순서 바꾸기"
+                    className="flex h-9 w-6 shrink-0 cursor-grab touch-none items-center justify-center text-[#9ca3af] active:cursor-grabbing"
+                    onPointerDown={(e) => onHandleDown(e, stop.key, i)}
+                    onPointerMove={onHandleMove}
+                    onPointerUp={onHandleUp}
+                    onPointerCancel={() => {
+                      dragStart.current = null;
+                      setDrag(null);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "ArrowUp") {
+                        e.preventDefault();
+                        move(i, i - 1);
+                      } else if (e.key === "ArrowDown") {
+                        e.preventDefault();
+                        move(i, i + 1);
+                      }
+                    }}
                   >
-                    <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2">
-                      <path d="M4 4l8 8M12 4l-8 8" />
+                    <svg aria-hidden viewBox="0 0 12 16" className="h-4 w-3" fill="currentColor">
+                      <path d="M6 1l4 5H2zM6 15l-4-5h8z" />
                     </svg>
                   </button>
-                )}
-                {field === "origin" && !texts.origin && (
-                  <button
-                    type="button"
-                    className="shrink-0 rounded-full border border-[#d1d5db] px-2.5 py-1 text-xs text-[#4b5563] disabled:opacity-50"
-                    onClick={useCurrentLocation}
-                    disabled={locating}
+                  <div
+                    className={`flex min-w-0 flex-1 items-center gap-2 rounded-xl bg-white px-3 py-2 ${
+                      active === stop.key ? "outline-2 outline-[#111827]" : ""
+                    } ${dragging ? "shadow-md" : ""}`}
                   >
-                    {locating ? "찾는 중…" : "현재 위치"}
-                  </button>
-                )}
-              </div>
-            ))}
+                    {role === "waypoint" ? (
+                      <span
+                        aria-hidden
+                        className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#6b7280] text-[10px] font-bold leading-none text-white"
+                      >
+                        {i}
+                      </span>
+                    ) : (
+                      <span
+                        aria-hidden
+                        className={`mx-[3px] h-2.5 w-2.5 shrink-0 rounded-full border-2 border-[#111827] ${
+                          role === "destination" ? "bg-[#111827]" : ""
+                        }`}
+                      />
+                    )}
+                    <input
+                      ref={(el) => {
+                        if (el && focusKey.current === stop.key) {
+                          focusKey.current = null;
+                          el.focus();
+                        }
+                      }}
+                      aria-label={label}
+                      placeholder={PLACEHOLDER[role]}
+                      className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-[#9ca3af]"
+                      value={stop.text}
+                      onChange={(e) => edit(stop.key, e.target.value)}
+                      onFocus={() => setActive(stop.key)}
+                    />
+                    {stop.text && (
+                      <button
+                        type="button"
+                        aria-label={`${label} 지우기`}
+                        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[#4b5563] hover:bg-[#f3f4f6]"
+                        onClick={() => edit(stop.key, "")}
+                      >
+                        <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2">
+                          <path d="M4 4l8 8M12 4l-8 8" />
+                        </svg>
+                      </button>
+                    )}
+                    {role === "origin" && !stop.text && (
+                      <button
+                        type="button"
+                        className="shrink-0 rounded-full border border-[#d1d5db] px-2.5 py-1 text-xs text-[#4b5563] disabled:opacity-50"
+                        onClick={useCurrentLocation}
+                        disabled={locating}
+                      >
+                        {locating ? "찾는 중…" : "현재 위치"}
+                      </button>
+                    )}
+                    {role === "waypoint" && (
+                      <CircleButton label={`${label} 빼기`} onClick={() => removeWaypoint(stop.key)} icon="minus" />
+                    )}
+                    {role === "destination" && waypointCount < WAYPOINTS.max && (
+                      <CircleButton label="경유지 추가" onClick={addWaypoint} icon="plus" />
+                    )}
+                  </div>
+                </div>
+              );
+            })}
           </div>
           <button
             type="button"
@@ -193,6 +338,9 @@ export default function RouteForm({
             </svg>
           </button>
         </div>
+        {waypointCount >= WAYPOINTS.max && (
+          <p className="mt-1.5 px-1 text-xs text-[#6b7280]">경유지는 {WAYPOINTS.max}개까지 넣을 수 있어요</p>
+        )}
         {locateError && (
           <p role="alert" className="mt-2 px-1 text-sm text-red-600">
             {locateError}
@@ -209,21 +357,36 @@ export default function RouteForm({
       </section>
 
       <section className="flex-1 px-4 py-4">
-        {showResults ? (
+        {showResults && activeStop ? (
           <SearchResults
             results={search.results}
             error={search.error}
-            onSelect={(p) => select(active, p)}
+            onSelect={(p) => select(activeStop.key, p)}
           />
         ) : result ? (
           result
-        ) : places.origin && places.destination ? (
-          <ReadyHint origin={places.origin} destination={places.destination} />
+        ) : ready && origin && destination ? (
+          <ReadyHint origin={origin} destination={destination} waypoints={middle.filter((s) => s.place).length} />
         ) : (
           <EmptyState loading={search.loading} />
         )}
       </section>
     </main>
+  );
+}
+
+function CircleButton({ label, onClick, icon }: { label: string; onClick: () => void; icon: "plus" | "minus" }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#d1d5db] text-[#4b5563] hover:bg-[#f3f4f6]"
+      onClick={onClick}
+    >
+      <svg aria-hidden viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.8">
+        <path d={icon === "plus" ? "M8 3v10M3 8h10" : "M3 8h10"} />
+      </svg>
+    </button>
   );
 }
 
@@ -291,11 +454,12 @@ function Legend() {
   );
 }
 
-function ReadyHint({ origin, destination }: { origin: Place; destination: Place }) {
+function ReadyHint({ origin, destination, waypoints }: { origin: Place; destination: Place; waypoints: number }) {
   return (
     <div className="flex flex-col items-center gap-3 pt-1 text-center">
       <p className="text-base font-semibold">
-        {origin.name} → {destination.name}
+        {origin.name} → {waypoints > 0 ? `경유 ${waypoints}곳 → ` : ""}
+        {destination.name}
       </p>
       <p className="text-sm text-[#4b5563]">검색을 누르면 두 앱의 경로를 지도에 겹쳐 보여드려요</p>
       <Legend />

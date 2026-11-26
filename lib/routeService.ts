@@ -18,6 +18,8 @@ import type { LngLat, Provider, RouteResult } from "@/lib/types";
 export interface RouteRequest {
   origin: LngLat;
   destination: LngLat;
+  /** 경유지 (순서대로, 최대 WAYPOINTS.max) */
+  waypoints?: LngLat[];
   /** 생략하면 첫 요청: 추천 (+ 네이버는 추천·시간·무료 묶음) */
   options?: RouteOptionId[];
 }
@@ -34,8 +36,8 @@ export interface RoutesResponse {
 }
 
 export interface RouteProviders {
-  naver: (origin: LngLat, destination: LngLat, optionCodes: string[], signal: AbortSignal) => Promise<unknown>;
-  tmap: (origin: LngLat, destination: LngLat, searchOption: string, signal: AbortSignal) => Promise<unknown>;
+  naver: (origin: LngLat, destination: LngLat, optionCodes: string[], signal: AbortSignal, waypoints: LngLat[]) => Promise<unknown>;
+  tmap: (origin: LngLat, destination: LngLat, searchOption: string, signal: AbortSignal, waypoints: LngLat[]) => Promise<unknown>;
 }
 
 export interface RouteServiceOptions {
@@ -81,7 +83,8 @@ function chunk<T>(items: T[], size: number): T[][] {
 }
 
 function coordKeyOf(req: RouteRequest): string {
-  return `${roundCoord(req.origin, 5).join(",")}>${roundCoord(req.destination, 5).join(",")}`;
+  const stops = [req.origin, ...(req.waypoints ?? []), req.destination];
+  return stops.map((p) => roundCoord(p, 5).join(",")).join(">");
 }
 
 /** 캐시는 공급사·옵션·좌표 단위로 둔다. 묶음 호출로 받은 옵션도 하나씩 재사용된다. */
@@ -120,7 +123,7 @@ export function planTasks(
     tasks.push({
       provider: "naver",
       options: group,
-      load: async (signal) => normalizeNaver(await providers.naver(req.origin, req.destination, codes, signal)),
+      load: async (signal) => normalizeNaver(await providers.naver(req.origin, req.destination, codes, signal, req.waypoints ?? [])),
     });
   }
   for (const id of tmapOptions.filter((o) => !isCached("tmap", o))) {
@@ -128,7 +131,9 @@ export function planTasks(
     tasks.push({
       provider: "tmap",
       options: [id],
-      load: async (signal) => [normalizeTmap(await providers.tmap(req.origin, req.destination, searchOption, signal), id)],
+      load: async (signal) => [
+        normalizeTmap(await providers.tmap(req.origin, req.destination, searchOption, signal, req.waypoints ?? []), id),
+      ],
     });
   }
   return { wanted, tasks };

@@ -14,10 +14,11 @@ import RouteForm, { CURRENT_LOCATION_ID, type Locate } from "@/components/RouteF
 import StationLayer from "@/components/StationLayer";
 import StationSheet from "@/components/StationSheet";
 import StationViewToggle from "@/components/StationViewToggle";
-import type { RouteLink } from "@/lib/deeplink";
+import { tmapDropsVias, type RouteLink } from "@/lib/deeplink";
+import { waypointAlongs } from "@/lib/geo";
 import { OPINET_DOWN_MESSAGE } from "@/lib/config";
 import { DEFAULT_OPTION, type RouteOptionId } from "@/lib/routeOptions";
-import { DEFAULT_FUEL, TOP_N, cheapestIds, mergeStations, type StationViewMode } from "@/lib/stationView";
+import { DEFAULT_FUEL, TOP_N, cheapestIds, mergeStations, type StationItem, type StationViewMode } from "@/lib/stationView";
 import type { FuelType, LngLat, Provider, RouteResult } from "@/lib/types";
 import type { PlaceFetcher } from "@/lib/usePlaceSearch";
 import type { ReverseLookup } from "@/lib/reverseGeocodeClient";
@@ -67,6 +68,9 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
   );
   const origin = useMemo<LngLat | null>(() => (trip ? [trip.origin.lng, trip.origin.lat] : null), [trip]);
   const destination = useMemo<LngLat | null>(() => (trip ? [trip.destination.lng, trip.destination.lat] : null), [trip]);
+  const waypoints = useMemo<LngLat[]>(() => (trip?.waypoints ?? []).map((w) => [w.lng, w.lat]), [trip]);
+  // 지도·주유소 레이어를 다시 그릴 기준 (경유지가 바뀌어도 새로)
+  const tripKey = `${origin}|${waypoints.join(";")}|${destination}`;
 
   const link = useMemo<RouteLink | null>(() => {
     if (!trip) return null;
@@ -75,8 +79,22 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
       // "현재 위치"는 앱이 직접 잡게 출발지를 비운다
       start: o.id === CURRENT_LOCATION_ID ? undefined : { name: o.name, lng: o.lng, lat: o.lat },
       destination: { name: d.name, lng: d.lng, lat: d.lat },
+      ...(trip.waypoints?.length ? { vias: trip.waypoints.map((w) => ({ name: w.name, lng: w.lng, lat: w.lat })) } : {}),
     };
   }, [trip]);
+
+  /** 주유소를 들를 때 몇 번째 경유지 뒤에 넣을지: 그 주유소가 있는 경로에서 경유지들의 위치(요청 순서대로 찾음)와 비교 */
+  const viaIndexOf = (item: StationItem): number => {
+    if (waypoints.length === 0) return 0;
+    const route = shown.find((r) => item.along[r.provider] !== undefined && r.path.length >= 2);
+    if (!route) return waypoints.length;
+    const at = item.along[route.provider]!;
+    try {
+      return waypointAlongs(waypoints, route.path).filter((along) => along < at).length;
+    } catch {
+      return waypoints.length;
+    }
+  };
 
   const clearStations = useCallback(() => {
     stations.clear();
@@ -105,6 +123,9 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
     <div className="flex flex-col gap-3">
       <CompareBar entries={entries} highlight={highlight} onHighlight={setHighlight} />
       {link && shown.length > 0 && <AppLinks providers={shown.map((r) => r.provider)} link={link} open={openApp} />}
+      {link && shown.some((r) => r.provider === "tmap") && tmapDropsVias(link) && (
+        <p className="-mt-1 px-1 text-xs text-[#6b7280]">TMAP 앱에는 경유지를 넘길 수 없어 도착지로만 안내돼요</p>
+      )}
       <OptionButtons
         selected={option}
         loading={(id) => keysFor(id).some((k) => state.pending[k])}
@@ -186,20 +207,21 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
       {/* 지도는 맨 아래: 스크롤하다 지도에 걸려 아래로 못 내려가는 일을 막는다 (2026-11-26 사용자) */}
       <div ref={mapBox} className="scroll-mt-2">
         {/* 지도 쪽 오류가 페이지 전체를 오류 화면으로 바꾸지 않게 */}
-        <MapErrorBoundary className="h-[45vh] min-h-64 max-h-[640px] md:h-[55vh]" resetKey={`${origin}|${destination}`}>
+        <MapErrorBoundary className="h-[45vh] min-h-64 max-h-[640px] md:h-[55vh]" resetKey={tripKey}>
           <MapView
             className="h-[45vh] min-h-64 max-h-[640px] md:h-[55vh]"
             routes={shown}
             highlight={highlight}
             origin={origin}
             destination={destination}
+            waypoints={waypoints}
             createAdapter={createAdapter}
             onAdapter={setAdapter}
           />
         </MapErrorBoundary>
       </div>
       {adapter && data && (
-        <MapErrorBoundary resetKey={`${origin}|${destination}`}>
+        <MapErrorBoundary resetKey={tripKey}>
           <StationLayer
             adapter={adapter}
             items={items}
@@ -215,7 +237,11 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
                   size="sm"
                   open={openApp}
                   providers={["naver", "tmap"]}
-                  link={{ ...link, via: { name: item.station.name, lng: item.station.lng, lat: item.station.lat } }}
+                  link={{
+                    ...link,
+                    via: { name: item.station.name, lng: item.station.lng, lat: item.station.lat },
+                    viaIndex: viaIndexOf(item),
+                  }}
                 />
               )
             }
@@ -236,11 +262,11 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
         setHighlight(null);
         forgetStations();
       }}
-      onCompare={(origin, destination) => {
+      onCompare={(origin, destination, waypoints) => {
         setOption(DEFAULT_OPTION);
         setHighlight(null);
         forgetStations();
-        compare({ origin, destination });
+        compare({ origin, destination, waypoints });
       }}
     />
   );

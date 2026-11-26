@@ -14,6 +14,7 @@ export const routeKey = (provider: Provider, option: RouteOptionId): RouteKey =>
 export interface RoutesBody {
   origin: { lng: number; lat: number };
   destination: { lng: number; lat: number };
+  waypoints?: { lng: number; lat: number }[];
   options?: RouteOptionId[];
 }
 
@@ -34,6 +35,8 @@ export const fetchRoutes: RoutesFetcher = async (body, signal) => {
 export interface Trip {
   origin: Place;
   destination: Place;
+  /** 경유지 (순서대로). 없으면 빈 배열 또는 생략 */
+  waypoints?: Place[];
 }
 
 export interface CompareState {
@@ -74,6 +77,7 @@ export function useRouteCompare(fetcher: RoutesFetcher = fetchRoutes) {
       const body: RoutesBody = {
         origin: { lng: trip.origin.lng, lat: trip.origin.lat },
         destination: { lng: trip.destination.lng, lat: trip.destination.lat },
+        ...(trip.waypoints?.length ? { waypoints: trip.waypoints.map((w) => ({ lng: w.lng, lat: w.lat })) } : {}),
         ...(options ? { options } : {}),
       };
       fetcher(body, controller.signal)
