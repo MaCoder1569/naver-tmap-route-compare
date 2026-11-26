@@ -3,7 +3,7 @@
  * 배경 지도 없이 경로·마커·팝업만 SVG/HTML 로 그린다. 이동·확대는 지원하지 않는다.
  */
 import type { LngLat } from "@/lib/types";
-import { boundsOf, type MapAdapter, type MarkerOptions, type RouteStyle } from "./MapAdapter";
+import { boundsOf, offsetPolyline, type MapAdapter, type MarkerOptions, type RouteStyle } from "./MapAdapter";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -55,7 +55,8 @@ export class SvgMapAdapter implements MapAdapter {
     const proj = this.project();
     if (!proj) return;
     for (const { path, style, el } of [...this.routes.values()].sort((a, b) => a.style.zIndex - b.style.zIndex)) {
-      el.setAttribute("points", path.map((p) => proj(p).join(",")).join(" "));
+      const pts = offsetPolyline(path.map(proj), style.offsetPx ?? 0);
+      el.setAttribute("points", pts.map((p) => p.join(",")).join(" "));
       el.setAttribute("stroke", style.color);
       el.setAttribute("stroke-width", String(style.width));
       el.setAttribute("stroke-opacity", String(style.opacity));

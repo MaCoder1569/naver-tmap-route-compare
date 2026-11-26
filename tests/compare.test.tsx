@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import CompareBar from "@/components/CompareBar";
-import MapView, { routeStyle } from "@/components/MapView";
+import MapView, { routeStyle, trafficStyles } from "@/components/MapView";
 import RouteCompareApp from "@/components/RouteCompareApp";
 import { ROUTE_LINE, TRAFFIC } from "@/lib/config";
 import { normalizeNaver, normalizeTmap } from "@/lib/normalize";
@@ -180,11 +180,20 @@ describe("MapView", () => {
     await waitFor(() => expect(screen.getByTestId("map").querySelectorAll("i").length).toBe(1));
   });
 
-  it("겹치는 구간이 보이게 네이버는 굵게 아래, TMAP 은 가늘게 위", () => {
-    const n = routeStyle("naver", null);
-    const t = routeStyle("tmap", null);
-    expect(n.width).toBeGreaterThan(t.width);
-    expect(t.zIndex).toBeGreaterThan(n.zIndex);
+  it("두 경로를 함께 보이면 네이버는 왼쪽, TMAP 은 오른쪽으로 옮겨 나란히 그린다", () => {
+    const n = routeStyle("naver", null, true);
+    const t = routeStyle("tmap", null, true);
+    expect(n.offsetPx).toBeLessThan(0);
+    expect(t.offsetPx).toBeGreaterThan(0);
+    // 두 선이 거의 맞닿게 (겹침 1px 이하)
+    expect(t.offsetPx! - n.offsetPx!).toBeGreaterThanOrEqual((n.width + t.width) / 2 - 1);
+    expect(routeStyle("naver", null).offsetPx).toBeUndefined();
+  });
+
+  it("혼잡도 덧칠도 경로와 같은 쪽으로 옮긴다", () => {
+    const base = routeStyle("naver", null, true);
+    const [first] = trafficStyles(naver, base);
+    expect(first.style.offsetPx).toBe(base.offsetPx);
   });
 });
 

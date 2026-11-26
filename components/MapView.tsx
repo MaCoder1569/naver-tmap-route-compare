@@ -40,7 +40,8 @@ export const createDefaultAdapter: CreateAdapter = async (el) => {
   }
 };
 
-export function routeStyle(provider: Provider, highlight: Provider | null): RouteStyle {
+/** side = 두 경로를 함께 보여서 나란히 놓으려고 옆으로 옮기는지 */
+export function routeStyle(provider: Provider, highlight: Provider | null, side = false): RouteStyle {
   const base = ROUTE_LINE[provider];
   const on = highlight === provider;
   const off = highlight !== null && !on;
@@ -50,6 +51,7 @@ export function routeStyle(provider: Provider, highlight: Provider | null): Rout
     opacity: off ? ROUTE_LINE.dimOpacity : ROUTE_LINE.opacity,
     // 강조한 경로는 맨 위로
     zIndex: on ? 50 : base.zIndex,
+    ...(side ? { offsetPx: base.offsetPx } : {}),
   };
 }
 
@@ -71,6 +73,7 @@ export function trafficStyles(r: RouteResult, base: RouteStyle): { path: LngLat[
         width: Math.max(TRAFFIC.minWidth, base.width - TRAFFIC.insetPx),
         opacity: 1,
         zIndex: base.zIndex + 1,
+        ...(base.offsetPx ? { offsetPx: base.offsetPx } : {}),
       },
     });
   }
@@ -167,7 +170,7 @@ export default function MapView({
     const next = new Set<string>();
     routes.forEach((r, i) => {
       const id = `route:${r.provider}`;
-      const style = routeStyle(r.provider, highlight);
+      const style = routeStyle(r.provider, highlight, routes.length === 2);
       adapter.drawRoute(id, r.path, style);
       next.add(id);
       if (showsTraffic(r, highlight)) {
