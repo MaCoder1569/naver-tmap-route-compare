@@ -74,7 +74,8 @@ describe("주변 주유소", () => {
     expect(rows[0].textContent).toContain("최저가");
     expect(rows[1].textContent).not.toContain("최저가");
     const html = (id: string) => adapter.addMarker.mock.calls.filter((c) => c[0] === id).at(-1)![2].html as string;
-    await waitFor(() => expect(html("nearby:싼")).toContain("최저"));
+    await waitFor(() => expect(html("nearby:싼")).toContain("최저가"));
+    expect(html("nearby:싼")).not.toContain("#ef4444");
     expect(html("nearby:보통")).not.toContain("최저");
   });
 

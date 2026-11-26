@@ -10,11 +10,14 @@ import type { FuelType, Provider } from "@/lib/types";
 
 /** 주변 보기 마커 테두리 (특정 경로 소속이 아니라 중립색) */
 export const NEARBY_COLOR = "#111827";
+/** 주변 보기 1등 강조색 (빨강 대신 노랑) */
+export const NEARBY_BEST = { accent: "#facc15", row: "#fefce8" } as const;
 
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /** TMAP 처럼 "[상표] 경 1,798" 말풍선. 경로별 1등에는 빨간 "최저" 탭 */
-export function markerHtml(item: StationItem, fuel: FuelType, cheapest: boolean, selected: boolean): string {
+export function markerHtml(item: StationItem, fuel: FuelType, cheapest: boolean, selected: boolean, style: "route" | "nearby" = "route"): string {
+  if (style === "nearby" && cheapest) return nearbyBestHtml(item, fuel, selected);
   const [first, second] = item.providers;
   const color = first ? PROVIDER_COLORS[first] : NEARBY_COLOR;
   const price = priceOf(item.station, fuel);
@@ -32,6 +35,25 @@ export function markerHtml(item: StationItem, fuel: FuelType, cheapest: boolean,
     `background:${badge.color};color:#fff;font:800 9px/1 system-ui,sans-serif">${badge.text}</span>` +
     `<span style="font:700 13px/1.2 system-ui,sans-serif;color:#111827">${FUEL_SHORT[fuel]}</span>` +
     `<span style="font:800 13px/1.2 system-ui,sans-serif;color:${cheapest ? "#e11d48" : "#111827"}">${price !== undefined ? price.toLocaleString("ko-KR") : "-"}</span>` +
+    `</div></div>`
+  );
+}
+
+/**
+ * 주변 보기 1등: 빨강 대신 검정 바탕 말풍선 + 노란 "최저가" 탭, 조금 크게 (2026-11-26 사용자: 빨강 말고 강조, 지도에서도 눈에 띄게)
+ */
+function nearbyBestHtml(item: StationItem, fuel: FuelType, selected: boolean): string {
+  const price = priceOf(item.station, fuel);
+  const badge = BRAND_BADGE[item.station.brand] ?? { text: esc(item.station.brand.slice(0, 1) || "⛽"), color: "#9ca3af" };
+  return (
+    `<div data-station="${esc(item.station.id)}" data-best="1" style="transform:translate(-50%,-100%) scale(${selected ? 1.3 : 1.2});transform-origin:50% 100%;` +
+    `margin-top:-4px;display:flex;flex-direction:column;align-items:center;white-space:nowrap">` +
+    `<span style="padding:1px 8px;border-radius:6px 6px 0 0;background:${NEARBY_BEST.accent};color:#111827;font:800 11px/1.4 system-ui,sans-serif">★ 최저가</span>` +
+    `<div style="display:flex;align-items:center;gap:4px;padding:3px 9px 3px 3px;border-radius:999px;background:#111827;border:2px solid ${NEARBY_BEST.accent};box-shadow:0 2px 8px rgba(0,0,0,.4)">` +
+    `<span style="display:flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 3px;box-sizing:border-box;border-radius:999px;` +
+    `background:${badge.color};color:#fff;font:800 9px/1 system-ui,sans-serif">${badge.text}</span>` +
+    `<span style="font:700 13px/1.2 system-ui,sans-serif;color:#fff">${FUEL_SHORT[fuel]}</span>` +
+    `<span style="font:800 14px/1.2 system-ui,sans-serif;color:#fff">${price !== undefined ? price.toLocaleString("ko-KR") : "-"}</span>` +
     `</div></div>`
   );
 }

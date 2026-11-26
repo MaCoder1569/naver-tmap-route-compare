@@ -1,5 +1,5 @@
 "use client";
-/** 주변 주유소 마커·팝업 (MapAdapter 만 사용). 1등에는 "최저" 탭. 불러오면 조회 지점과 주유소가 보이게 지도를 맞춘다. */
+/** 주변 주유소 마커·팝업 (MapAdapter 만 사용). 1등은 검정 말풍선 + 노란 "최저가" 탭으로 크게. 불러오면 조회 지점과 주유소가 보이게 지도를 맞춘다. */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { MapAdapter } from "@/components/map/MapAdapter";
@@ -56,7 +56,7 @@ export default function NearbyLayer({ adapter, data, source, selectedId, onSelec
       const best = item.station.id === bestId;
       const selected = item.station.id === selectedId;
       adapter.addMarker(id, [item.station.lng, item.station.lat], {
-        html: markerHtml(item, data.fuel, best, selected),
+        html: markerHtml(item, data.fuel, best, selected, "nearby"),
         anchor: [0, 0],
         zIndex: selected ? 900 : best ? 700 : 500,
         title: item.station.name,
