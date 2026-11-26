@@ -310,12 +310,12 @@ describe("TMAP 연결: 경유지가 있으면 확인 팝업", () => {
   it("확인을 누르면 열고, 취소하면 열지 않는다", () => {
     const open = vi.fn();
     render(<AppLinks providers={["naver", "tmap"]} link={{ destination: dest, vias }} open={open} />);
-    fireEvent.click(screen.getByRole("button", { name: "TMAP 연결" }));
+    fireEvent.click(screen.getByRole("button", { name: "TMAP 열기" }));
     expect(screen.getByRole("dialog").textContent).toContain(TMAP_NO_VIA_MESSAGE);
     fireEvent.click(screen.getByRole("button", { name: "취소" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(open).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "TMAP 연결" }));
+    fireEvent.click(screen.getByRole("button", { name: "TMAP 열기" }));
     fireEvent.click(screen.getByRole("button", { name: "확인" }));
     expect(open).toHaveBeenCalledWith("tmap", { destination: dest, vias });
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -324,11 +324,11 @@ describe("TMAP 연결: 경유지가 있으면 확인 팝업", () => {
   it("경유지가 없거나 네이버면 바로 연다", () => {
     const open = vi.fn();
     render(<AppLinks providers={["naver", "tmap"]} link={{ destination: dest }} open={open} />);
-    fireEvent.click(screen.getByRole("button", { name: "TMAP 연결" }));
+    fireEvent.click(screen.getByRole("button", { name: "TMAP 열기" }));
     expect(open).toHaveBeenCalledTimes(1);
     cleanup();
     render(<AppLinks providers={["naver", "tmap"]} link={{ destination: dest, vias }} open={open} />);
-    fireEvent.click(screen.getByRole("button", { name: "네이버지도 연결" }));
+    fireEvent.click(screen.getByRole("button", { name: "네이버지도 열기" }));
     expect(open).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole("dialog")).toBeNull();
   });

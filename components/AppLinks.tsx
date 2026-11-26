@@ -49,19 +49,13 @@ export default function AppLinks({ providers, link, open = browserOpenApp, size 
             <div
               role="dialog"
               aria-modal="true"
-              aria-label="TMAP 연결 확인"
+              aria-label="TMAP 열기 확인"
               className="w-full max-w-xs rounded-2xl bg-white p-5 text-[#111827] shadow-xl"
               onClick={(e) => e.stopPropagation()}
             >
               <p className="text-[15px] leading-relaxed break-keep">{TMAP_NO_VIA_MESSAGE}</p>
               <div className="mt-4 grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  className="h-11 rounded-xl bg-[#e5e7eb] text-sm font-semibold text-[#374151]"
-                  onClick={() => setConfirming(false)}
-                >
-                  취소
-                </button>
+                {/* 확인이 왼쪽, 취소가 오른쪽 (2026-11-26 사용자) */}
                 <button
                   type="button"
                   className="h-11 rounded-xl text-sm font-semibold text-white"
@@ -72,6 +66,13 @@ export default function AppLinks({ providers, link, open = browserOpenApp, size 
                   }}
                 >
                   확인
+                </button>
+                <button
+                  type="button"
+                  className="h-11 rounded-xl bg-[#e5e7eb] text-sm font-semibold text-[#374151]"
+                  onClick={() => setConfirming(false)}
+                >
+                  취소
                 </button>
               </div>
             </div>
@@ -87,7 +88,7 @@ export default function AppLinks({ providers, link, open = browserOpenApp, size 
             className={`${h} rounded-xl px-2 font-semibold whitespace-nowrap text-white`}
             style={{ backgroundColor: PROVIDER_COLORS[p] }}
           >
-            {APP_NAME[p]} 연결
+            {APP_NAME[p]} 열기
           </button>
         ))}
       </div>
