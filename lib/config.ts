@@ -111,13 +111,6 @@ export const OPINET_FUEL_CODES = {
 /** 주유소 보기 "최저가 TOP5": 경로별 가격이 낮은 순 몇 곳 (2026-11-26 사용자 요청) */
 export const STATION_MAP = {
   topPerRoute: 5,
-  /**
-   * 구간별 최저가 보기: 서로 이 거리 안에 모인 주유소는 지도에 가장 싼 1곳만 (2026-11-26 사용자: 겹치면 보기 힘들다).
-   * 경로가 길면 한 화면에 더 넓게 보이므로 경로 길이에 비례해 넓힌다.
-   */
-  clusterRouteRatio: 1 / 25,
-  clusterMinM: 1_500,
-  clusterMaxM: 12_000,
 } as const;
 
 /** 지도 말풍선의 상표 배지 (로고 대신 짧은 글자 + 색) */

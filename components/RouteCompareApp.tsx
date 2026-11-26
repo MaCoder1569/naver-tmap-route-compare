@@ -16,7 +16,7 @@ import StationSheet from "@/components/StationSheet";
 import StationViewToggle from "@/components/StationViewToggle";
 import type { RouteLink } from "@/lib/deeplink";
 import { DEFAULT_OPTION, type RouteOptionId } from "@/lib/routeOptions";
-import { DEFAULT_FUEL, TOP_N, cheapestIds, clusterRadiusM, mergeStations, type StationViewMode } from "@/lib/stationView";
+import { DEFAULT_FUEL, TOP_N, cheapestIds, mergeStations, type StationViewMode } from "@/lib/stationView";
 import type { FuelType, LngLat, Provider, RouteResult } from "@/lib/types";
 import type { PlaceFetcher } from "@/lib/usePlaceSearch";
 import { keysFor, useRouteCompare, type RoutesFetcher } from "@/lib/useRouteCompare";
@@ -123,7 +123,6 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
             cheapest={cheapest}
             mode={stationView}
             topIds={topIds}
-            clusterRadiusM={clusterRadiusM(Math.max(0, ...shown.map((r) => r.distanceM)))}
             selectedId={selectedStation}
             onSelect={setSelectedStation}
             renderActions={(item) =>
