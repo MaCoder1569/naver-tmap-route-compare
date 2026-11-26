@@ -90,3 +90,44 @@ describe("dedupeConsecutive", () => {
     ]);
   });
 });
+
+describe("혼잡도(traffic)", () => {
+  it("네이버 section 의 congestion 을 경로 인덱스 구간으로 옮긴다", () => {
+    const raw = read("naver/seoul-gangnam_default3.json");
+    const r = normalizeNaver(raw).find((x) => x.option === "recommend")!;
+    const sections = raw.route.traoptimal[0].section as { pointIndex: number; pointCount: number; congestion: number }[];
+    // 픽스처: 2(서행), 1(원활), 2(서행)
+    expect(r.traffic!.map((t) => t.level)).toEqual(sections.map((s) => (s.congestion === 1 ? "smooth" : "slow")));
+    for (const [i, t] of r.traffic!.entries()) {
+      const s = sections[i];
+      // 원본 경로 좌표가 정규화된 경로의 해당 구간 양 끝과 같다
+      expect(r.path[t.from]).toEqual(raw.route.traoptimal[0].path[s.pointIndex]);
+      expect(r.path[t.to]).toEqual(raw.route.traoptimal[0].path[s.pointIndex + s.pointCount - 1]);
+      expect(t.from).toBeLessThan(t.to);
+      expect(t.to).toBeLessThan(r.path.length);
+    }
+  });
+
+  it("TMAP 응답에 traffic 이 없으면(지금 픽스처) traffic 을 넣지 않는다", () => {
+    expect(normalizeTmap(read("tmap/route_seoul-gangnam_opt0.json"), "recommend").traffic).toBeUndefined();
+  });
+
+  // TMAP trafficInfo=Y 응답은 아직 실제로 받아 보지 못했다. 아래는 문서에 적힌 모양
+  // ([시작, 끝, 혼잡도, 속도], feature 안 좌표 기준)으로 변환 로직만 확인하는 최소 입력이다.
+  it("TMAP LineString 의 geometry.traffic 을 이어 붙인 경로 인덱스로 옮긴다", () => {
+    const raw = {
+      features: [
+        { geometry: { type: "Point", coordinates: [0, 0] }, properties: { totalTime: 60, totalDistance: 100, totalFare: 0 } },
+        { geometry: { type: "LineString", coordinates: [[0, 0], [1, 0], [2, 0]], traffic: [[0, 2, 4, 5]] } },
+        { geometry: { type: "LineString", coordinates: [[2, 0], [3, 0], [4, 0], [5, 0]], traffic: [[0, 1, 1, 40], [1, 3, 2, 15]] } },
+      ],
+    };
+    const r = normalizeTmap(raw, "recommend");
+    expect(r.path.map((p) => p[0])).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(r.traffic).toEqual([
+      { from: 0, to: 2, level: "jam" },
+      { from: 2, to: 3, level: "smooth" },
+      { from: 3, to: 5, level: "slow" },
+    ]);
+  });
+});

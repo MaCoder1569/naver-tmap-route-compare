@@ -4,7 +4,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { MapAdapter, RouteStyle } from "@/components/map/MapAdapter";
-import { PROVIDER_COLORS, ROUTE_LINE } from "@/lib/config";
+import { PROVIDER_COLORS, ROUTE_LINE, TRAFFIC } from "@/lib/config";
 import { pointAtFraction } from "@/lib/pathPoint";
 import { PROVIDER_LABEL, formatDuration } from "@/lib/routeFormat";
 import type { LngLat, Provider, RouteResult } from "@/lib/types";
@@ -41,6 +41,30 @@ export function routeStyle(provider: Provider, highlight: Provider | null): Rout
     // 강조한 경로는 맨 위로
     zIndex: on ? 50 : base.zIndex,
   };
+}
+
+/** 혼잡도는 강조한 경로(또는 하나만 보일 때 그 경로)에만 덧칠한다. 두 선이 겹쳐도 어느 경로 얘기인지 헷갈리지 않게 */
+export function showsTraffic(r: RouteResult, routes: RouteResult[], highlight: Provider | null): boolean {
+  if (!r.traffic?.length) return false;
+  return highlight === r.provider || (highlight === null && routes.length === 1);
+}
+
+/** 서행·정체 구간만 경로 선 안쪽에 덧칠한다 (원활·정보 없음은 경로 원래 색) */
+export function trafficStyles(r: RouteResult, base: RouteStyle): { path: LngLat[]; style: RouteStyle }[] {
+  const out: { path: LngLat[]; style: RouteStyle }[] = [];
+  for (const span of r.traffic ?? []) {
+    if (span.level === "smooth") continue;
+    out.push({
+      path: r.path.slice(span.from, span.to + 1),
+      style: {
+        color: TRAFFIC.colors[span.level],
+        width: Math.max(TRAFFIC.minWidth, base.width - TRAFFIC.insetPx),
+        opacity: 1,
+        zIndex: base.zIndex + 1,
+      },
+    });
+  }
+  return out;
 }
 
 const labelHtml = (provider: Provider, text: string, dim: boolean) =>
@@ -105,8 +129,16 @@ export default function MapView({
     const next = new Set<string>();
     routes.forEach((r, i) => {
       const id = `route:${r.provider}`;
-      adapter.drawRoute(id, r.path, routeStyle(r.provider, highlight));
+      const style = routeStyle(r.provider, highlight);
+      adapter.drawRoute(id, r.path, style);
       next.add(id);
+      if (showsTraffic(r, routes, highlight)) {
+        trafficStyles(r, style).forEach((t, k) => {
+          const tid = `traffic:${r.provider}:${k}`;
+          adapter.drawRoute(tid, t.path, t.style);
+          next.add(tid);
+        });
+      }
       // 두 말풍선이 겹치지 않게 조금 어긋난 지점에 둔다
       const at = routes.length === 2 ? (i === 0 ? 0.4 : 0.6) : 0.5;
       const labelId = `label:${r.provider}`;
@@ -122,7 +154,7 @@ export default function MapView({
     adapter.addMarker("pin:destination", destination, { html: pinHtml("destination"), anchor: [0, 0], zIndex: 400, title: "도착" });
     for (const id of drawn.current) {
       if (next.has(id)) continue;
-      if (id.startsWith("route:")) adapter.removeRoute(id);
+      if (id.startsWith("route:") || id.startsWith("traffic:")) adapter.removeRoute(id);
       else adapter.removeMarker(id);
     }
     drawn.current = next;
@@ -141,9 +173,33 @@ export default function MapView({
     adapter?.fitBounds(fitPoints.current, 48);
   }, [adapter, fitKey]);
 
+  const trafficShown = routes.some((r) => showsTraffic(r, routes, highlight));
+  const trafficHint = !trafficShown && highlight === null && routes.some((r) => r.traffic?.length);
+
   return (
     <div className={`relative overflow-hidden rounded-2xl bg-[#eef2f5] ${className}`}>
       <div ref={ref} className="absolute inset-0" data-testid="map" />
+      {(trafficShown || trafficHint) && (
+        <div
+          className="pointer-events-none absolute top-2 left-2 flex items-center gap-2 rounded-full bg-white/90 px-2.5 py-1 text-[11px] text-[#374151] shadow-sm"
+          data-testid="traffic-legend"
+        >
+          {trafficShown ? (
+            <>
+              <span className="flex items-center gap-1">
+                <i className="inline-block h-1.5 w-3 rounded-full" style={{ background: TRAFFIC.colors.slow }} />
+                서행
+              </span>
+              <span className="flex items-center gap-1">
+                <i className="inline-block h-1.5 w-3 rounded-full" style={{ background: TRAFFIC.colors.jam }} />
+                정체
+              </span>
+            </>
+          ) : (
+            <span>카드를 누르면 막히는 구간이 보여요</span>
+          )}
+        </div>
+      )}
       {notice && (
         <p className="pointer-events-none absolute right-2 bottom-2 left-2 rounded-lg bg-white/85 px-2 py-1 text-[11px] text-[#4b5563]">{notice}</p>
       )}
