@@ -8,27 +8,50 @@ import { BRAND_BADGE, PROVIDER_COLORS } from "@/lib/config";
 import { FUEL_SHORT, mapStations, priceOf, type StationItem, type StationViewMode } from "@/lib/stationView";
 import type { FuelType, Provider } from "@/lib/types";
 
+/** 주변 보기 마커 테두리 (특정 경로 소속이 아니라 중립색) */
+export const NEARBY_COLOR = "#111827";
+/** 최저가 강조색: 모든 주유소 보기 공통, 빨강 대신 노랑 (2026-11-26 사용자) */
+export const BEST_STYLE = { accent: "#facc15", row: "#fefce8", borderPx: 4 } as const;
+
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-/** TMAP 처럼 "[상표] 경 1,798" 말풍선. 경로별 1등에는 빨간 "최저" 탭 */
+/** TMAP 처럼 "[상표] 경 1,798" 말풍선. 최저가는 bestHtml 로 따로 크게 */
 export function markerHtml(item: StationItem, fuel: FuelType, cheapest: boolean, selected: boolean): string {
+  if (cheapest) return bestHtml(item, fuel, selected);
   const [first, second] = item.providers;
-  const color = PROVIDER_COLORS[first];
+  const color = first ? PROVIDER_COLORS[first] : NEARBY_COLOR;
   const price = priceOf(item.station, fuel);
   const badge = BRAND_BADGE[item.station.brand] ?? { text: esc(item.station.brand.slice(0, 1) || "⛽"), color: "#9ca3af" };
   const ring = second ? `box-shadow:0 0 0 2px ${PROVIDER_COLORS[second]},0 1px 4px rgba(0,0,0,.3);` : "box-shadow:0 1px 4px rgba(0,0,0,.3);";
-  const tab = cheapest
-    ? `<span style="margin-left:10px;padding:1px 7px;border-radius:6px 6px 0 0;background:#ef4444;color:#fff;font:700 11px/1.4 system-ui,sans-serif">최저</span>`
-    : "";
   return (
     `<div data-station="${esc(item.station.id)}" style="transform:translate(-50%,-100%) scale(${selected ? 1.12 : 1});transform-origin:50% 100%;` +
     `margin-top:-4px;display:flex;flex-direction:column;align-items:flex-start;white-space:nowrap">` +
-    tab +
     `<div style="display:flex;align-items:center;gap:4px;padding:3px 8px 3px 3px;border-radius:999px;background:#fff;border:2px solid ${color};${ring}">` +
     `<span style="display:flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 3px;box-sizing:border-box;border-radius:999px;` +
     `background:${badge.color};color:#fff;font:800 9px/1 system-ui,sans-serif">${badge.text}</span>` +
     `<span style="font:700 13px/1.2 system-ui,sans-serif;color:#111827">${FUEL_SHORT[fuel]}</span>` +
-    `<span style="font:800 13px/1.2 system-ui,sans-serif;color:${cheapest ? "#e11d48" : "#111827"}">${price !== undefined ? price.toLocaleString("ko-KR") : "-"}</span>` +
+    `<span style="font:800 13px/1.2 system-ui,sans-serif;color:#111827">${price !== undefined ? price.toLocaleString("ko-KR") : "-"}</span>` +
+    `</div></div>`
+  );
+}
+
+/**
+ * 최저가 마커 (모든 주유소 보기 공통): 다른 마커와 같은 흰 말풍선에 노란 테두리만 굵게 (2026-11-26 사용자: 별·"최저가" 글자 없이
+ * 테두리로 한눈에). 경로 주유소는 바깥 고리에 경로 색을 남긴다.
+ */
+function bestHtml(item: StationItem, fuel: FuelType, selected: boolean): string {
+  const price = priceOf(item.station, fuel);
+  const badge = BRAND_BADGE[item.station.brand] ?? { text: esc(item.station.brand.slice(0, 1) || "⛽"), color: "#9ca3af" };
+  const rings = item.providers.map((p, i) => `0 0 0 ${2 * (i + 1)}px ${PROVIDER_COLORS[p]}`);
+  const shadow = [...rings, "0 2px 6px rgba(0,0,0,.35)"].join(",");
+  return (
+    `<div data-station="${esc(item.station.id)}" data-best="1" style="transform:translate(-50%,-100%) scale(${selected ? 1.12 : 1});transform-origin:50% 100%;` +
+    `margin-top:-4px;display:flex;flex-direction:column;align-items:flex-start;white-space:nowrap">` +
+    `<div style="display:flex;align-items:center;gap:4px;padding:3px 9px 3px 3px;border-radius:999px;background:#fff;border:${BEST_STYLE.borderPx}px solid ${BEST_STYLE.accent};box-shadow:${shadow}">` +
+    `<span style="display:flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 3px;box-sizing:border-box;border-radius:999px;` +
+    `background:${badge.color};color:#fff;font:800 9px/1 system-ui,sans-serif">${badge.text}</span>` +
+    `<span style="font:700 13px/1.2 system-ui,sans-serif;color:#111827">${FUEL_SHORT[fuel]}</span>` +
+    `<span style="font:800 14px/1.2 system-ui,sans-serif;color:#111827">${price !== undefined ? price.toLocaleString("ko-KR") : "-"}</span>` +
     `</div></div>`
   );
 }
@@ -100,7 +123,6 @@ export default function StationLayer({ adapter, items, fuel, cheapest, mode, top
     <StationPopup
       item={selected}
       fuel={fuel}
-      cheapestFor={selected.providers.filter((p) => cheapest[p]?.includes(selected.station.id))}
       onClose={() => onSelect(null)}
       actions={renderActions?.(selected)}
     />,

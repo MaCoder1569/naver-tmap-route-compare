@@ -59,13 +59,14 @@ describe("markerHtml", async () => {
   const { markerHtml } = await import("@/components/StationLayer");
   const item = mergeStations(routes).find((i) => i.station.id === "d")!;
 
-  it("TMAP 처럼 [상표] 유종 한 글자 + 가격, 최저가는 빨간 '최저' 탭", () => {
+  it("TMAP 처럼 [상표] 유종 한 글자 + 가격, 최저가는 굵은 노란 테두리만", () => {
     const html = markerHtml(item, "gasoline", true, false);
     expect(html).toContain(">S<"); // S-OIL 배지
     expect(html).toContain(">휘<");
     expect(html).toContain("1,650");
-    expect(html).toContain("최저");
-    expect(markerHtml(item, "gasoline", false, false)).not.toContain("최저");
+    expect(html).toContain("4px solid #facc15");
+    expect(html).not.toContain("최저");
+    expect(markerHtml(item, "gasoline", false, false)).not.toContain("#facc15");
     expect(markerHtml({ ...item, station: { ...item.station, prices: { diesel: 1500 } } }, "diesel", false, false)).toContain(">경<");
   });
 

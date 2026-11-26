@@ -1,6 +1,7 @@
 "use client";
 /** 경로별 주유소 목록. 기본: 전체(가격순 / 가까운 순), TOP: 경로별 최저가 몇 곳 가격순. */
 import { useState } from "react";
+import { BEST_STYLE } from "@/components/StationLayer";
 import { PROVIDER_COLORS } from "@/lib/config";
 import { PROVIDER_LABEL, formatWon } from "@/lib/routeFormat";
 import { FUEL_LABEL, TOP_N, alongLabel, priceOf, sortStations, type StationSort, type StationViewMode } from "@/lib/stationView";
@@ -55,7 +56,7 @@ export default function StationSheet({ routes, fuel, mode = "all", cheapest, top
               <span className="min-w-0 flex-1 truncate text-sm">
                 {station.name} <span className="text-xs text-[#9ca3af]">{alongLabel(station.distAlongRouteM)}</span>
               </span>
-              <span className="shrink-0 text-sm font-bold text-[#e11d48] tabular-nums">{formatWon(priceOf(station, fuel) ?? 0)}</span>
+              <span className="shrink-0 text-sm font-extrabold text-[#111827] tabular-nums">{formatWon(priceOf(station, fuel) ?? 0)}</span>
             </button>
           ))}
         </div>
@@ -118,22 +119,22 @@ export default function StationSheet({ routes, fuel, mode = "all", cheapest, top
                   type="button"
                   onClick={() => onSelect(s.id)}
                   aria-current={selectedId === s.id || undefined}
-                  className={`flex w-full items-center gap-3 px-4 py-2.5 text-left ${selectedId === s.id ? "bg-[#f3f4f6]" : ""}`}
+                  className={`flex w-full items-center gap-3 border-l-4 px-4 py-2.5 text-left ${cheap ? "" : selectedId === s.id ? "border-transparent bg-[#f3f4f6]" : "border-transparent"}`}
+                  style={cheap ? { backgroundColor: BEST_STYLE.row, borderLeftColor: BEST_STYLE.accent } : undefined}
                 >
                   {top && (
-                    <span className="w-5 shrink-0 text-center text-sm font-bold text-[#e11d48] tabular-nums" aria-label={`${i + 1}위`}>
+                    <span className={`w-5 shrink-0 text-center text-sm font-bold tabular-nums ${cheap ? "text-[#111827]" : "text-[#6b7280]"}`} aria-label={`${i + 1}위`}>
                       {i + 1}
                     </span>
                   )}
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium">{s.name}</span>
+                    <span className={`block truncate text-sm ${cheap ? "font-bold" : "font-medium"}`}>{s.name}</span>
                     <span className="block text-xs text-[#4b5563]">
                       {s.brand} · {alongLabel(s.distAlongRouteM)}
                     </span>
                   </span>
                   <span className="flex shrink-0 flex-col items-end">
-                    {cheap && <span className="rounded bg-[#fef3c7] px-1.5 text-[11px] font-semibold text-[#92400e]">최저가</span>}
-                    <span className="text-sm font-semibold tabular-nums">{price !== undefined ? formatWon(price) : "-"}</span>
+                    <span className={`tabular-nums ${cheap ? "text-lg font-extrabold" : "text-sm font-semibold"}`}>{price !== undefined ? formatWon(price) : "-"}</span>
                   </span>
                 </button>
               </li>

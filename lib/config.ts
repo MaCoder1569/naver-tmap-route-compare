@@ -149,6 +149,15 @@ export const OPINET_FUEL_CODES = {
   premium: "B034",
 } as const;
 
+/**
+ * 주유소 보기 "주변": 현재 위치(못 찾으면 출발지) 반경 안에서 가격이 낮은 순 몇 곳 (2026-11-26 사용자 요청).
+ * 오피넷 aroundAll 1회로 끝난다 (반경은 오피넷 최대 5km).
+ */
+export const STATION_NEARBY = {
+  radiusM: STATION_SEARCH.searchRadiusM,
+  limit: 10,
+} as const;
+
 /** 주유소 보기 "최저가 TOP5": 경로별 가격이 낮은 순 몇 곳 (2026-11-26 사용자 요청) */
 export const STATION_MAP = {
   topPerRoute: 5,
