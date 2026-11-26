@@ -17,7 +17,7 @@ import StationLayer from "@/components/StationLayer";
 import StationSheet from "@/components/StationSheet";
 import StationViewToggle from "@/components/StationViewToggle";
 import type { RouteLink } from "@/lib/deeplink";
-import { waypointAlongs } from "@/lib/geo";
+import { positionOnRoute, waypointAlongs } from "@/lib/geo";
 import { OPINET_DOWN_MESSAGE } from "@/lib/config";
 import { DEFAULT_OPTION, type RouteOptionId } from "@/lib/routeOptions";
 import { DEFAULT_FUEL, TOP_N, cheapestIds, mergeStations, type StationItem, type StationViewMode } from "@/lib/stationView";
@@ -94,11 +94,14 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
   /** 주유소를 들를 때 몇 번째 경유지 뒤에 넣을지: 그 주유소가 있는 경로에서 경유지들의 위치(요청 순서대로 찾음)와 비교 */
   const viaIndexOf = (item: StationItem): number => {
     if (waypoints.length === 0) return 0;
-    const route = shown.find((r) => item.along[r.provider] !== undefined && r.path.length >= 2);
-    if (!route) return waypoints.length;
-    const at = item.along[route.provider]!;
     try {
-      return waypointAlongs(waypoints, route.path).filter((along) => along < at).length;
+      const route = shown.find((r) => item.along[r.provider] !== undefined && r.path.length >= 2);
+      // 주변 주유소는 경로 위치가 없으니 보이는 첫 경로에서 가장 가까운 지점으로 잰다
+      const fallback = route ? undefined : shown.find((r) => r.path.length >= 2);
+      if (!route && !fallback) return waypoints.length;
+      const r = (route ?? fallback)!;
+      const at = route ? item.along[route.provider]! : positionOnRoute([item.station.lng, item.station.lat], r.path).distAlongRouteM;
+      return waypointAlongs(waypoints, r.path).filter((along) => along < at).length;
     } catch {
       return waypoints.length;
     }
@@ -147,6 +150,11 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
   };
 
   const data = stations.state.data;
+  // 주변 보기를 떠나면 지도를 다시 경로에 맞춘다
+  const restorePoints = useMemo<LngLat[]>(
+    () => [...(origin ? [origin] : []), ...(destination ? [destination] : []), ...waypoints, ...shown.flatMap((r) => r.path)],
+    [origin, destination, waypoints, shown],
+  );
   const items = useMemo(() => (data ? mergeStations(data.routes) : []), [data]);
   const cheapest = useMemo(() => (data ? cheapestIds(data.routes, data.fuel, 1) : {}), [data]);
   const topIds = useMemo(() => (data ? cheapestIds(data.routes, data.fuel, TOP_N) : {}), [data]);
@@ -205,9 +213,10 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
           value={fuel}
           onChange={(f) => {
             setFuel(f);
-            // 보여 주는 중이거나 불러오는 중이면 새 유종으로 다시 (이전 요청은 취소, 받아 둔 유종은 재호출 없음)
-            loadStations(f);
+            // 보여 주는 중이거나 불러오는 중이면 새 유종으로 다시 (이전 요청은 취소, 받아 둔 유종은 재호출 없음).
+            // 주변 보기에서는 주변만 부르고, 경로 주유소는 TOP5·전체로 돌아갈 때 부른다 (오피넷 아끼기, 실패가 번지지 않게)
             if (stationView === "nearby") void loadNearby(f);
+            else loadStations(f);
           }}
         />
       )}
@@ -227,7 +236,8 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
             onChange={(m) => {
               setStationView(m);
               setSelectedStation(null);
-              if (m === "nearby") void loadNearby(data.fuel);
+              if (m === "nearby") void loadNearby(fuel);
+              else if (data.fuel !== fuel) loadStations(fuel);
             }}
           />
           {stationView === "nearby" ? (
@@ -320,6 +330,7 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
         <MapErrorBoundary resetKey={tripKey}>
           <NearbyLayer
             adapter={adapter}
+            restorePoints={restorePoints}
             data={nearby.state.data}
             source={nearbyAt.source}
             selectedId={selectedStation}

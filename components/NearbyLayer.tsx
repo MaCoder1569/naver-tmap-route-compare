@@ -23,13 +23,15 @@ export function nearbyItems(data: NearbyResponse): StationItem[] {
 export interface NearbyLayerProps {
   adapter: MapAdapter | null;
   data: NearbyResponse;
+  /** 레이어가 사라질 때(다른 보기·숨기기) 지도를 되돌릴 점들 (경로) */
+  restorePoints?: LngLat[];
   source: NearbySource;
   selectedId: string | null;
   onSelect: (id: string | null) => void;
   renderActions?: (item: StationItem) => ReactNode;
 }
 
-export default function NearbyLayer({ adapter, data, source, selectedId, onSelect, renderActions }: NearbyLayerProps) {
+export default function NearbyLayer({ adapter, data, restorePoints, source, selectedId, onSelect, renderActions }: NearbyLayerProps) {
   const [popupEl] = useState(() => (typeof document === "undefined" ? null : document.createElement("div")));
   const drawn = useRef(new Set<string>());
   const items = useMemo(() => nearbyItems(data), [data]);
@@ -69,12 +71,18 @@ export default function NearbyLayer({ adapter, data, source, selectedId, onSelec
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [adapter, items, selectedId, source]);
 
+  const restore = useRef(restorePoints);
+  useEffect(() => {
+    restore.current = restorePoints;
+  }, [restorePoints]);
   useEffect(
     () => () => {
       if (!adapter) return;
       for (const id of drawn.current) adapter.removeMarker(id);
       drawn.current.clear();
       adapter.closePopup();
+      // 주변에 맞춰 둔 지도를 경로로 되돌린다
+      if (restore.current?.length) adapter.fitBounds(restore.current, 48);
     },
     [adapter],
   );

@@ -112,3 +112,40 @@ describe("주변 주유소", () => {
     expect(screen.getByRole("region", { name: "경로별 주유소" })).toBeTruthy();
   });
 });
+
+describe("주변 보기와 경로 주유소", () => {
+  it("주변 보기에서 유종을 바꾸면 경로 주유소는 부르지 않고, 경로 보기로 돌아갈 때 부른다. 지도도 경로로 되돌린다", async () => {
+    const { adapter, create } = mockAdapter();
+    const stationsFetcher = vi.fn<StationsFetcher>(async (body) => ({ routes: [{ provider: "naver", stations: [] }], fuel: body.fuel, partial: false, fetchedAt: "x" }));
+    const nearbyFetcher = vi.fn<NearbyFetcher>(async (body) => nearbyResponse(body.center, body.fuel));
+    render(
+      <RouteCompareApp
+        avgFetcher={() => new Promise(() => {})}
+        placeFetcher={async (q) => [seoul, gangnam].filter((p) => p.name === q)}
+        routesFetcher={async () => ({ results: [...naver, tmap0], errors: [] })}
+        stationsFetcher={stationsFetcher}
+        nearbyFetcher={nearbyFetcher}
+        locate={async () => ({ lng: 127.0, lat: 37.5 })}
+        createAdapter={create}
+      />,
+    );
+    for (const [label, p] of [["출발지", seoul], ["도착지", gangnam]] as const) {
+      fireEvent.change(screen.getByRole("textbox", { name: label }), { target: { value: p.name } });
+      fireEvent.click(await screen.findByRole("button", { name: new RegExp(p.name) }));
+    }
+    fireEvent.click(screen.getByRole("button", { name: "검색" }));
+    await screen.findByRole("button", { name: /TMAP 경로/ });
+    fireEvent.click(screen.getByRole("button", { name: "주유소 보기" }));
+    await screen.findByRole("button", { name: "주유소 숨기기" });
+    fireEvent.click(screen.getByRole("radio", { name: "주변" }));
+    await screen.findByRole("region", { name: "주변 주유소" });
+    fireEvent.click(screen.getByRole("radio", { name: "휘발유" }));
+    await waitFor(() => expect(nearbyFetcher).toHaveBeenCalledTimes(2));
+    expect(stationsFetcher).toHaveBeenCalledTimes(1);
+    const fits = adapter.fitBounds.mock.calls.length;
+    fireEvent.click(screen.getByRole("radio", { name: /최저가 TOP/ }));
+    await waitFor(() => expect(stationsFetcher).toHaveBeenCalledTimes(2));
+    expect(stationsFetcher.mock.calls[1][0].fuel).toBe("gasoline");
+    expect(adapter.fitBounds.mock.calls.length).toBeGreaterThan(fits);
+  });
+});
