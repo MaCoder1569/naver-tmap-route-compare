@@ -94,49 +94,6 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
     <div className="flex flex-col gap-3">
       <CompareBar entries={entries} highlight={highlight} onHighlight={setHighlight} />
       {link && shown.length > 0 && <AppLinks providers={shown.map((r) => r.provider)} link={link} open={openApp} />}
-      <div ref={mapBox} className="scroll-mt-2">
-        {/* 지도 쪽 오류가 페이지 전체를 오류 화면으로 바꾸지 않게 */}
-        <MapErrorBoundary className="h-[45vh] min-h-64 max-h-[640px] md:h-[55vh]" resetKey={`${origin}|${destination}`}>
-          <MapView
-            className="h-[45vh] min-h-64 max-h-[640px] md:h-[55vh]"
-            routes={shown}
-            highlight={highlight}
-            origin={origin}
-            destination={destination}
-            createAdapter={createAdapter}
-            onAdapter={setAdapter}
-          />
-        </MapErrorBoundary>
-      </div>
-      {avg && (
-        <SectionBoundary>
-          <NationalAvgBar avg={avg} fuel={fuel} />
-        </SectionBoundary>
-      )}
-      {adapter && data && (
-        <MapErrorBoundary resetKey={`${origin}|${destination}`}>
-          <StationLayer
-            adapter={adapter}
-            items={items}
-            fuel={data.fuel}
-            cheapest={cheapest}
-            mode={stationView}
-            topIds={topIds}
-            selectedId={selectedStation}
-            onSelect={setSelectedStation}
-            renderActions={(item) =>
-              link && (
-                <AppLinks
-                  size="sm"
-                  open={openApp}
-                  providers={["naver", "tmap"]}
-                  link={{ ...link, via: { name: item.station.name, lng: item.station.lng, lat: item.station.lat } }}
-                />
-              )
-            }
-          />
-        </MapErrorBoundary>
-      )}
       <OptionButtons
         selected={option}
         loading={(id) => keysFor(id).some((k) => state.pending[k])}
@@ -169,6 +126,11 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
           {stations.state.loading ? "주유소 찾는 중" : data ? "주유소 숨기기" : "주유소 보기"}
         </button>
       </div>
+      {avg && (
+        <SectionBoundary>
+          <NationalAvgBar avg={avg} fuel={fuel} />
+        </SectionBoundary>
+      )}
       {stations.state.error && (
         <p role="alert" className="px-1 text-sm text-red-600">
           {stations.state.error}
@@ -194,6 +156,45 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
             }}
           />
         </SectionBoundary>
+      )}
+      {/* 지도는 맨 아래: 스크롤하다 지도에 걸려 아래로 못 내려가는 일을 막는다 (2026-11-26 사용자) */}
+      <div ref={mapBox} className="scroll-mt-2">
+        {/* 지도 쪽 오류가 페이지 전체를 오류 화면으로 바꾸지 않게 */}
+        <MapErrorBoundary className="h-[45vh] min-h-64 max-h-[640px] md:h-[55vh]" resetKey={`${origin}|${destination}`}>
+          <MapView
+            className="h-[45vh] min-h-64 max-h-[640px] md:h-[55vh]"
+            routes={shown}
+            highlight={highlight}
+            origin={origin}
+            destination={destination}
+            createAdapter={createAdapter}
+            onAdapter={setAdapter}
+          />
+        </MapErrorBoundary>
+      </div>
+      {adapter && data && (
+        <MapErrorBoundary resetKey={`${origin}|${destination}`}>
+          <StationLayer
+            adapter={adapter}
+            items={items}
+            fuel={data.fuel}
+            cheapest={cheapest}
+            mode={stationView}
+            topIds={topIds}
+            selectedId={selectedStation}
+            onSelect={setSelectedStation}
+            renderActions={(item) =>
+              link && (
+                <AppLinks
+                  size="sm"
+                  open={openApp}
+                  providers={["naver", "tmap"]}
+                  link={{ ...link, via: { name: item.station.name, lng: item.station.lng, lat: item.station.lat } }}
+                />
+              )
+            }
+          />
+        </MapErrorBoundary>
       )}
     </div>
   ) : undefined;
