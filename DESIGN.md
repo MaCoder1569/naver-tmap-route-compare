@@ -101,10 +101,19 @@ interface RouteStations { provider: Provider; stations: GasStation[] }
 7. 호출 수 제한: 주유소 보기 1회 최대 **12곳**(두 경로 합계, 약 100km 경로까지 빈틈 없음. 넘으면 고르게 골라 일부 구간만 조회하고 `partial` 표시). 서버가 한국 날짜 기준 하루 호출 수를 세어 **280회**를 넘으면 부르지 않는다(서버 인스턴스 메모리 기준).
 - 서울역→강남역 실측: 두 경로 합쳐 중심점 3~4곳 → 오피넷 3~4회 (기존 설계는 최대 80회).
 - 주유소는 **사용자가 "주유소 보기"를 눌렀을 때만** 불러온다(오피넷 하루 300회 한도, 2026-11-25 사용자 결정). 경로를 바꾸면 기존 주유소 표시는 지우고, 다시 누르면 현재 경로 기준으로 불러온다(로딩 표시).
+- 2026-11-26 재검토(사용자 요청: 오피넷 API 목록 조합으로 더 정확하고 낭비 없이): 반경 검색(`aroundAll.do`)을 그대로 쓴다.
+  - "기본" 보기는 경로 500m 안 주유소가 **전부** 필요한데, 위치로 전부를 주는 API는 반경 검색뿐이다.
+  - 지역별 최저가(`lowTop10.do`, Top20)는 시군구 전체에서 싼 20곳이라 경로 옆인데 그 구의 20위 밖인 주유소가 빠지고(TOP5도 틀릴 수 있음), 경로가 지나는 시군구를 알려면 역지오코딩 호출과 지역코드(`areaCode.do`)가 더 필요하다. 상세정보(`detailById.do`)는 주유소마다 1회라 더 비싸다.
+  - 사용자는 혼자 하루 몇 번 쓰므로 호출을 더 줄이기보다, 오피넷이 실패하거나 한도에 걸려도 경로 비교 등 나머지 기능은 그대로 동작하게 한다(2026-11-26 사용자).
+
+### 3.3.1 전국 평균가 (`/api/prices`)
+- 오피넷 `avgAllPrice.do`(전국 주유소 평균가격, 1회에 전 유종). 지도 바로 아래에 **주유소 보기를 누르지 않아도** 경유·휘발유·LPG 전국 평균과 전일 대비를 보여 준다(선택 유종 굵게, 2026-11-26 사용자 요청).
+- 모든 사용자에게 같은 값이라 서버 메모리 1시간 캐시 + CDN `s-maxage=3600`. 반경 검색과 같은 하루 예산(280)을 쓰고, 실패하면 5분 동안 다시 부르지 않는다. 화면은 실패 시 평균가 줄만 숨기고 알림은 띄우지 않는다.
 
 ### 3.4 서버 API
 - `GET /api/places?q=` → `{places: [{id,name,address,lng,lat}]}` (실패 시 `{places: [], error}`, 300ms 디바운스, 2글자 이상)
 - `POST /api/routes` `{origin, destination}` → `{results: RouteResult[], errors}` (`Promise.allSettled`, 타임아웃 5s, 60s 캐시)
+- `GET /api/prices` → `{date, prices: {diesel|gasoline|lpg|premium: {price, diff}}, fetchedAt}` (전국 평균가, 1시간 캐시)
 - `POST /api/stations` `{routes: [{provider, path}], fuel}` → `{routes: RouteStations[], fuel, partial, fetchedAt}` (두 경로가 조회 중심점을 함께 쓰도록 한 요청으로, IP당 분당 5회)
 - IP 기준 레이트리밋(분당 10회 비교)으로 유료 과금 폭주 방지
 
@@ -190,6 +199,7 @@ components/map/{MapAdapter.ts,NaverMapAdapter.ts}
 - [x] 네이버·TMAP 무료량은 개발·테스트에 충분 (사용자 확인)
 - [x] 오피넷 반경 최대값: **5km** (2026-11-25, `RADIUS=10000 scripts/check-opinet.sh` 1회 — 10km를 요청해도 최대 4,974m까지만, 서울역 기준 47곳)
 - [x] KATEC proj4 정의(`lib/config.ts` `KATEC_PROJ`): 변환한 GS칼텍스 서계주유소 좌표가 TMAP POI 좌표와 약 4m 차이 (2026-11-25)
+- [x] 오피넷 `avgAllPrice.do` 호출 확인 (2026-11-26, `fixtures/opinet/avgAllPrice.json`) — 파라미터 `code`·`out=json`. 응답 `RESULT.OIL[]`: `TRADE_DT`(YYYYMMDD), `PRODCD`(B034 고급휘발유·B027 휘발유·D047 경유·C004 실내등유·K015 부탄), `PRODNM`, `PRICE`(소수 2자리 문자열), `DIFF`(전일 대비, "+0.03"처럼 부호 포함)
 - `aroundAll.do` 응답에는 가격 기준시각이 없다 → 화면에는 조회 시각을 표시
 - [x] 네이버 구간 혼잡도: `route.<option>[0].section[]` 의 `pointIndex`·`pointCount`·`congestion`(1 원활·2 서행 실응답 확인, 3 혼잡은 문서 기준). section 은 주요 도로 몇 개뿐이라 나머지는 정보 없음 (2026-11-26)
 - [ ] TMAP 구간 혼잡도: 요청 `trafficInfo: "Y"` → LineString `geometry.traffic` `[시작, 끝, 혼잡도(0~4), 속도]` 는 문서 기준. 키가 있는 환경에서 `scripts/check-tmap.sh` 로 실응답 확인·픽스처 갱신 필요. 값이 없으면 혼잡도 없이 그린다

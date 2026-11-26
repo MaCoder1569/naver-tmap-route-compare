@@ -40,3 +40,8 @@ export async function fixtureTmapPois(): Promise<unknown> {
 export async function fixtureOpinetAround(): Promise<unknown> {
   return readFixture("opinet/around_seoul-station_B027_r10000.json");
 }
+
+/** 오피넷: 2026-11-26 전국 평균가 응답 */
+export async function fixtureOpinetAvgAll(): Promise<unknown> {
+  return readFixture("opinet/avgAllPrice.json");
+}

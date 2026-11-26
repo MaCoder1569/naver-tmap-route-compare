@@ -3,9 +3,9 @@
  * 필드는 M1에서 실제 응답(fixtures/)으로 확인한 것만 쓴다.
  */
 import { optionIdFromNaverCode, type RouteOptionId } from "@/lib/routeOptions";
-import { OPINET_BRANDS, TRAFFIC } from "@/lib/config";
+import { OPINET_BRANDS, OPINET_FUEL_CODES, TRAFFIC } from "@/lib/config";
 import { katecToWgs84 } from "@/lib/geo";
-import type { CongestionLevel, LngLat, Place, RouteResult, TrafficSpan } from "@/lib/types";
+import type { CongestionLevel, FuelType, LngLat, Place, RouteResult, TrafficSpan } from "@/lib/types";
 
 export class ProviderResponseError extends Error {
   constructor(message: string) {
@@ -244,4 +244,37 @@ export function normalizeOpinetAround(raw: unknown): OpinetStation[] {
     });
   }
   return out;
+}
+
+export interface AvgFuelPrice {
+  /** 원/L */
+  price: number;
+  /** 전일 대비 (원) */
+  diff: number;
+}
+
+export interface NationalAvgPrice {
+  /** 기준일 YYYY-MM-DD */
+  date: string;
+  prices: Partial<Record<FuelType, AvgFuelPrice>>;
+}
+
+/** 오피넷 avgAllPrice.do 응답 → 유종별 전국 평균가 (등유 등 앱에서 안 쓰는 유종은 버림) */
+export function normalizeOpinetAvg(raw: unknown): NationalAvgPrice {
+  const oil = (raw as { RESULT?: { OIL?: unknown } })?.RESULT?.OIL;
+  if (!Array.isArray(oil)) throw new ProviderResponseError("오피넷 응답 형식이 올바르지 않습니다.");
+  const byCode = new Map(Object.entries(OPINET_FUEL_CODES).map(([fuel, code]) => [code as string, fuel as FuelType]));
+  const prices: Partial<Record<FuelType, AvgFuelPrice>> = {};
+  let date = "";
+  for (const o of oil as Record<string, unknown>[]) {
+    const fuel = byCode.get(String(o.PRODCD ?? ""));
+    const price = Number(o.PRICE);
+    if (!fuel || !Number.isFinite(price) || price <= 0) continue;
+    const diff = Number(String(o.DIFF ?? "0").trim());
+    prices[fuel] = { price, diff: Number.isFinite(diff) ? diff : 0 };
+    const d = String(o.TRADE_DT ?? "");
+    if (/^\d{8}$/.test(d)) date = `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}`;
+  }
+  if (Object.keys(prices).length === 0) throw new ProviderResponseError("오피넷 평균가가 비어 있습니다.");
+  return { date, prices };
 }

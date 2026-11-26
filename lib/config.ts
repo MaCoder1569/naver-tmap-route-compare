@@ -33,6 +33,11 @@ export const ENDPOINTS = {
     url: "https://www.opinet.co.kr/api/aroundAll.do",
     verified: true,
   },
+  /** 오피넷 전국 주유소 평균가격(현재) — 2026-11-26 실제 호출로 확인 (fixtures/opinet/avgAllPrice.json) */
+  opinetAvgAll: {
+    url: "https://www.opinet.co.kr/api/avgAllPrice.do",
+    verified: true,
+  },
   /** 오피넷 주유소 상세 */
   opinetDetail: {
     url: "https://www.opinet.co.kr/api/detailById.do",
@@ -47,6 +52,8 @@ export const PROVIDER_TIMEOUT_MS = 5_000;
 export const CACHE_TTL_MS = {
   routes: 60 * 1_000,
   stations: 10 * 60 * 1_000,
+  /** 전국 평균가: 모든 사용자에게 같은 값이라 1시간 (2026-11-26) */
+  avgPrice: 60 * 60 * 1_000,
 } as const;
 
 /** IP 기준 레이트리밋: 분당 비교 횟수 (DESIGN 3.4) */
