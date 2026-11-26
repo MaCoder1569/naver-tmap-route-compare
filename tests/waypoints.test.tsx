@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import AppLinks, { TMAP_NO_VIA_MESSAGE } from "@/components/AppLinks";
 import RouteForm, { moveItem } from "@/components/RouteForm";
 import { WAYPOINTS } from "@/lib/config";
 import { naverRouteUrl, naverStops, tmapDropsVias, tmapRouteUrl } from "@/lib/deeplink";
@@ -299,5 +300,36 @@ describe("경유지 포함 실응답 (2026-11-26 헬리오시티→원주역→�
     const [r] = normalizeNaver(read("naver/helio-wonju-danyang-andong_traoptimal.json"));
     expect(near(r.path[r.path.length - 1], [128.6814, 36.5626])).toBe(true);
     expect(maxSegM(r.path)).toBeLessThan(5_000);
+  });
+});
+
+describe("TMAP 연결: 경유지가 있으면 확인 팝업", () => {
+  const dest = { name: "안동역", lng: 128.68, lat: 36.56 };
+  const vias = [{ name: "원주역", lng: 127.92, lat: 37.32 }];
+
+  it("확인을 누르면 열고, 취소하면 열지 않는다", () => {
+    const open = vi.fn();
+    render(<AppLinks providers={["naver", "tmap"]} link={{ destination: dest, vias }} open={open} />);
+    fireEvent.click(screen.getByRole("button", { name: "TMAP 열기" }));
+    expect(screen.getByRole("dialog").textContent).toContain(TMAP_NO_VIA_MESSAGE);
+    fireEvent.click(screen.getByRole("button", { name: "취소" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(open).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "TMAP 열기" }));
+    fireEvent.click(screen.getByRole("button", { name: "확인" }));
+    expect(open).toHaveBeenCalledWith("tmap", { destination: dest, vias });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("경유지가 없거나 네이버면 바로 연다", () => {
+    const open = vi.fn();
+    render(<AppLinks providers={["naver", "tmap"]} link={{ destination: dest }} open={open} />);
+    fireEvent.click(screen.getByRole("button", { name: "TMAP 열기" }));
+    expect(open).toHaveBeenCalledTimes(1);
+    cleanup();
+    render(<AppLinks providers={["naver", "tmap"]} link={{ destination: dest, vias }} open={open} />);
+    fireEvent.click(screen.getByRole("button", { name: "네이버지도 열기" }));
+    expect(open).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

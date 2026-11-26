@@ -85,13 +85,14 @@ describe("CompareBar", () => {
 });
 
 describe("MapView", () => {
-  it("경로 2개를 그리고 출발·도착·말풍선 마커를 단다", async () => {
+  it("경로 2개를 그리고 출발·도착 마커를 단다 (시간 말풍선은 없음)", async () => {
     const { adapter, create } = mockAdapter();
     render(<MapView routes={[naver, tmap]} highlight={null} origin={[126.97, 37.55]} destination={[127.02, 37.49]} createAdapter={create} />);
     await waitFor(() => expect(routeCalls(adapter)).toHaveLength(2));
     expect(routeCalls(adapter).map((c) => c[0])).toEqual(["route:naver", "route:tmap"]);
     const markerIds = adapter.addMarker.mock.calls.map((c) => c[0]);
-    expect(markerIds).toEqual(expect.arrayContaining(["label:naver", "label:tmap", "pin:origin", "pin:destination"]));
+    expect(markerIds).toEqual(expect.arrayContaining(["pin:origin", "pin:destination"]));
+    expect(markerIds.some((id) => String(id).startsWith("label:"))).toBe(false);
     expect(adapter.fitBounds).toHaveBeenCalledTimes(1);
   });
 
@@ -136,7 +137,6 @@ describe("MapView", () => {
     await waitFor(() => expect(routeCalls(adapter)).toHaveLength(2));
     rerender(<MapView {...props} routes={[tmap]} />);
     expect(adapter.removeRoute).toHaveBeenCalledWith("route:naver");
-    expect(adapter.removeMarker).toHaveBeenCalledWith("label:naver");
   });
 
   it("지도를 만든 뒤 인증이 실패하면 간이 지도로 바꿔 경로를 다시 그리고 안내한다", async () => {
@@ -244,7 +244,7 @@ describe("RouteCompareApp", () => {
     fireEvent.click(screen.getByRole("button", { name: "검색" }));
     expect((await screen.findByRole("status")).textContent).toContain("TMAP 403");
     expect(screen.getByRole("button", { name: /네이버 경로/ })).toBeDefined();
-    expect(screen.queryByRole("button", { name: /TMAP 연결/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /TMAP 열기/ })).toBeNull();
   });
 
   it("장소를 바꾸면 비교 결과가 사라진다", async () => {

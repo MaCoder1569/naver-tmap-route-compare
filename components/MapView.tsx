@@ -5,8 +5,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { MapAdapter, RouteStyle } from "@/components/map/MapAdapter";
 import { PROVIDER_COLORS, ROUTE_LINE, TRAFFIC } from "@/lib/config";
-import { pointAtFraction } from "@/lib/pathPoint";
-import { PROVIDER_LABEL, formatDuration } from "@/lib/routeFormat";
 import type { LngLat, Provider, RouteResult } from "@/lib/types";
 
 export interface AdapterResult {
@@ -92,11 +90,6 @@ export function trafficStyles(r: RouteResult, base: RouteStyle): { path: LngLat[
   }
   return out;
 }
-
-const labelHtml = (provider: Provider, text: string, dim: boolean) =>
-  `<div style="transform:translate(-50%,-100%);margin-top:-6px;white-space:nowrap;padding:3px 8px;border-radius:999px;` +
-  `background:${PROVIDER_COLORS[provider]};color:#fff;font:600 12px/1.4 system-ui,sans-serif;` +
-  `box-shadow:0 1px 3px rgba(0,0,0,.25);opacity:${dim ? 0.5 : 1}">${text}</div>`;
 
 const pinHtml = (kind: "origin" | "destination") =>
   `<div style="transform:translate(-50%,-50%);width:16px;height:16px;border-radius:50%;box-sizing:border-box;` +
@@ -186,11 +179,11 @@ export default function MapView({
     onAdapter?.(adapter);
   }, [adapter, onAdapter]);
 
-  // 경로·말풍선·출발/도착 마커
+  // 경로·출발/도착 마커
   useEffect(() => {
     if (!adapter) return;
     const next = new Set<string>();
-    routes.forEach((r, i) => {
+    routes.forEach((r) => {
       const id = `route:${r.provider}`;
       const style = routeStyle(r.provider, highlight, routes.length === 2);
       adapter.drawRoute(id, r.path, style);
@@ -202,16 +195,7 @@ export default function MapView({
           next.add(tid);
         });
       }
-      // 두 말풍선이 겹치지 않게 조금 어긋난 지점에 둔다
-      const at = routes.length === 2 ? (i === 0 ? 0.4 : 0.6) : 0.5;
-      const labelId = `label:${r.provider}`;
-      const dim = highlight !== null && highlight !== r.provider;
-      adapter.addMarker(labelId, pointAtFraction(r.path, at), {
-        html: labelHtml(r.provider, `${PROVIDER_LABEL[r.provider]} ${formatDuration(r.durationSec)}`, dim),
-        anchor: [0, 0],
-        zIndex: highlight === r.provider ? 300 : 200,
-      });
-      next.add(labelId);
+      // 경로 위 "네이버 58분" 같은 시간 말풍선은 뺐다 (2026-11-26 사용자: 지도에는 길만)
     });
     adapter.addMarker("pin:origin", origin, { html: pinHtml("origin"), anchor: [0, 0], zIndex: 400, title: "출발" });
     adapter.addMarker("pin:destination", destination, { html: pinHtml("destination"), anchor: [0, 0], zIndex: 400, title: "도착" });
