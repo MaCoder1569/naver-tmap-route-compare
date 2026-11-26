@@ -102,11 +102,20 @@ describe("RouteForm", () => {
     expect(screen.getByText("강남역 → 서울역")).toBeDefined();
   });
 
-  it("글자를 고치면 선택이 풀려 비교 버튼이 꺼진다", async () => {
-    render(<RouteForm fetcher={fakeFetcher()} />);
+  it("글자를 고치면 선택이 풀려, 검색을 누르면 장소를 고르라고 알려 준다", async () => {
+    const onCompare = vi.fn();
+    render(<RouteForm fetcher={fakeFetcher()} onCompare={onCompare} />);
     await pick("출발지", "서울역", "서울역");
     await pick("도착지", "강남역", "강남역");
     fireEvent.change(screen.getByLabelText("도착지"), { target: { value: "강남" } });
+    fireEvent.click(compareButton());
+    expect(onCompare).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert").textContent).toBe("도착지: 검색 결과에서 장소를 골라 주세요");
+  });
+
+  it("출발·도착 칸이 비어 있으면 검색 버튼이 꺼져 있다", async () => {
+    render(<RouteForm fetcher={fakeFetcher()} />);
+    await pick("출발지", "서울역", "서울역");
     expect(compareButton().disabled).toBe(true);
   });
 

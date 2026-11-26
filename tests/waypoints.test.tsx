@@ -218,13 +218,34 @@ describe("입력 화면: 경유지 칸", () => {
     expect(onCompare).toHaveBeenCalledWith(seoul, gangnam, [yongsan]);
   });
 
-  it("경유지에 글자만 넣고 장소를 고르지 않으면 검색할 수 없다", async () => {
-    render(<RouteForm fetcher={fetcher} />);
+  it("경유지에 글자만 넣고 장소를 고르지 않으면 검색 대신 어느 칸인지 알려 주고 목록을 다시 연다", async () => {
+    const onCompare = vi.fn();
+    render(<RouteForm fetcher={fetcher} onCompare={onCompare} />);
     await pick("출발지", "서울역");
     await pick("도착지", "강남역");
     fireEvent.click(screen.getByRole("button", { name: "경유지 추가" }));
     fireEvent.change(screen.getByLabelText("경유지 1"), { target: { value: "용산" } });
-    expect((screen.getByRole("button", { name: "검색" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByLabelText("출발지"));
+    fireEvent.focus(screen.getByLabelText("출발지"));
+    fireEvent.click(screen.getByRole("button", { name: "검색" }));
+    expect(onCompare).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert").textContent).toBe("경유지 1: 검색 결과에서 장소를 골라 주세요");
+    fireEvent.click(await screen.findByRole("button", { name: /용산역/ }));
+    fireEvent.click(screen.getByRole("button", { name: "검색" }));
+    expect(onCompare).toHaveBeenCalledWith(seoul, gangnam, [yongsan]);
+  });
+
+  it("장소를 고른 뒤 같은 이름이 입력으로 한 번 더 들어와도(모바일 한글 입력기) 선택이 유지된다", async () => {
+    const onCompare = vi.fn();
+    render(<RouteForm fetcher={fetcher} onCompare={onCompare} />);
+    await pick("출발지", "서울역");
+    fireEvent.click(screen.getByRole("button", { name: "경유지 추가" }));
+    await pick("경유지 1", "용산역");
+    fireEvent.change(screen.getByLabelText("경유지 1"), { target: { value: "용산역" } });
+    await pick("도착지", "강남역");
+    fireEvent.change(screen.getByLabelText("도착지"), { target: { value: "강남역" } });
+    fireEvent.click(screen.getByRole("button", { name: "검색" }));
+    expect(onCompare).toHaveBeenCalledWith(seoul, gangnam, [yongsan]);
   });
 
   it("손잡이에서 위/아래 키로 순서를 바꾼다 (끌기와 같은 이동)", async () => {
