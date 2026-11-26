@@ -164,14 +164,20 @@ export const DEEPLINK = {
     androidPackage: "com.nhn.android.nmap",
     iosStore: "https://apps.apple.com/kr/app/id311867728",
     verified: true,
+    viaSupported: true,
   },
   tmap: {
     url: "tmap://route",
     scheme: "tmap",
     androidPackage: "com.skt.tmap.ku",
     iosStore: "https://apps.apple.com/kr/app/id431589174",
-    /** rGoName/rGoX/rGoY(도착), rStName/rStX/rStY(출발), rV1Name/rV1X/rV1Y(경유) — 실기기 확인 필요 */
+    /**
+     * goalname/goalx/goaly(도착, x=경도·y=위도). 안드로이드는 예전 rGoName/rGoX/rGoY 를 무시하고 앱만 연다는 보고가 있어
+     * goal* 로 바꿨다(공식 문서 없음, 커뮤니티 보고 기준). 출발 startname/startx/starty 는 확인 안 됨: 무시되면 현재 위치에서 출발.
+     * 경유지 파라미터는 알려진 것이 없어, 주유소 들르기는 주유소를 목적지로 안내한다(viaSupported=false).
+     */
     verified: false,
+    viaSupported: false,
   },
   /** iOS 에서 앱이 안 열렸다고 보고 스토어로 보내기까지 */
   storeFallbackMs: 1_500,
