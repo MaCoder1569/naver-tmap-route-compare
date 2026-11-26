@@ -196,6 +196,9 @@ export function normalizeTmap(raw: unknown, option: RouteOptionId): RouteResult 
   const highway: boolean[] = [];
   for (const f of features) {
     if (!isRecord(f) || !isRecord(f.geometry) || f.geometry.type !== "LineString") continue;
+    // 경유지가 있으면 도착(E) 뒤에 "경유지와 연결된 가상의 라인"(index 없음, 경유지 좌표 → 도로 위 점)이 붙어 온다.
+    // 경로가 아니므로 뺀다 (2026-11-26 실응답 확인, 안 빼면 도착지에서 경유지로 직선이 그려졌다)
+    if (isRecord(f.properties) && typeof f.properties.index !== "number") continue;
     const line = f.geometry.coordinates;
     if (!Array.isArray(line)) continue;
     const valid = line.every(isLngLat);
