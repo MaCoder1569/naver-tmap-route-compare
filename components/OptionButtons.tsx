@@ -68,7 +68,7 @@ export default function OptionButtons({ selected, onSelect, loading = () => fals
                 aria-label={expanded ? "네이버·TMAP 옵션 접기" : "네이버·TMAP 옵션 펼치기"}
                 disabled={singleSelected}
                 onClick={() => setOpen(!expanded)}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#d1d5db] text-[#374151] disabled:opacity-40"
+                className="ml-auto flex h-9 w-9 shrink-0 items-center justify-center text-[#374151] disabled:opacity-40"
               >
                 <svg aria-hidden viewBox="0 0 20 20" className={`h-4 w-4 transition-transform ${expanded ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M5 8l5 5 5-5" />
