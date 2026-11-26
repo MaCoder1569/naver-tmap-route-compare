@@ -107,25 +107,26 @@ describe("MapView", () => {
     expect(adapter.fitBounds).toHaveBeenCalledTimes(1);
   });
 
-  it("처음부터 서행·정체 구간을 경로 선 안쪽에 덧칠하고, 다른 경로를 강조하면 지운다", async () => {
+  it("TMAP 은 처음부터 서행·정체를 덧칠하고, 네이버는 칠하지 않고 '혼잡도 표시 제한'만 띄운다", async () => {
     const { adapter, create } = mockAdapter();
-    const props = { routes: [naver, tmap], origin: [126.97, 37.55] as [number, number], destination: [127.02, 37.49] as [number, number], createAdapter: create };
+    // 공통 모델(RouteResult) 수준의 혼잡 구간 — TMAP 픽스처에는 아직 traffic 이 없다
+    const tmapJam: RouteResult = { ...tmap, traffic: [{ from: 0, to: 5, level: "jam" }, { from: 5, to: 9, level: "smooth" }] };
+    const props = { routes: [naver, tmapJam], origin: [126.97, 37.55] as [number, number], destination: [127.02, 37.49] as [number, number], createAdapter: create };
     const { rerender } = render(<MapView {...props} highlight={null} />);
-    const slow = naver.traffic!.filter((t) => t.level !== "smooth");
-    const trafficCalls = () => adapter.drawRoute.mock.calls.filter((c) => String(c[0]).startsWith("traffic:naver:"));
-    await waitFor(() => expect(trafficCalls()).toHaveLength(slow.length));
-    expect(trafficCalls()[0][1]).toEqual(naver.path.slice(slow[0].from, slow[0].to + 1));
-    expect(trafficCalls()[0][2]).toMatchObject({ color: TRAFFIC.colors.slow, zIndex: ROUTE_LINE.naver.zIndex + 1 });
-    expect(trafficCalls()[0][2].width).toBeLessThan(routeStyle("naver", null).width);
-    expect(screen.queryByTestId("traffic-legend")).toBeNull();
+    const callsOf = (p: string) => adapter.drawRoute.mock.calls.filter((c) => String(c[0]).startsWith(`traffic:${p}:`));
+    await waitFor(() => expect(callsOf("tmap")).toHaveLength(1));
+    expect(naver.traffic?.length).toBeGreaterThan(0);
+    expect(callsOf("naver")).toHaveLength(0);
+    const [, path, style] = callsOf("tmap")[0];
+    expect(path).toEqual(tmapJam.path.slice(0, 6));
+    expect(style).toMatchObject({ color: TRAFFIC.colors.jam, zIndex: ROUTE_LINE.tmap.zIndex + 1, offsetPx: ROUTE_LINE.tmap.offsetPx });
+    expect(screen.getByTestId("traffic-note").textContent).toBe("네이버는 혼잡도 표시 제한");
 
     rerender(<MapView {...props} highlight="naver" />);
-    expect(trafficCalls()).toHaveLength(slow.length * 2);
-    expect(trafficCalls().at(-1)![2]).toMatchObject({ zIndex: 51 });
+    expect(adapter.removeRoute).toHaveBeenCalledWith("traffic:tmap:0");
 
-    rerender(<MapView {...props} highlight="tmap" />);
-    expect(adapter.removeRoute).toHaveBeenCalledWith("traffic:naver:0");
-    expect(screen.queryByTestId("traffic-legend")).toBeNull();
+    rerender(<MapView {...props} routes={[tmapJam]} highlight={null} />);
+    expect(screen.queryByTestId("traffic-note")).toBeNull();
   });
 
   it("빠진 경로는 지운다", async () => {
@@ -154,9 +155,8 @@ describe("MapView", () => {
     await waitFor(() => expect(screen.getByText("인증 실패 간이 지도로 보여드려요.")).toBeDefined());
     expect(adapter.destroy).toHaveBeenCalled();
     const map = screen.getByTestId("map");
-    // 경로 2개 + 네이버 서행 구간 덧칠
-    const slowSpans = naver.traffic!.filter((t) => t.level !== "smooth").length;
-    await waitFor(() => expect(map.querySelectorAll("polyline").length).toBe(2 + slowSpans));
+    // 경로 2개 (네이버 혼잡도는 칠하지 않고, TMAP 픽스처에는 혼잡도가 없다)
+    await waitFor(() => expect(map.querySelectorAll("polyline").length).toBe(2));
   });
 
   it("두 번 마운트돼도(StrictMode) 먼저 만든 지도를 치울 때 새 지도를 지우지 않는다", async () => {
@@ -191,8 +191,8 @@ describe("MapView", () => {
   });
 
   it("혼잡도 덧칠도 경로와 같은 쪽으로 옮긴다", () => {
-    const base = routeStyle("naver", null, true);
-    const [first] = trafficStyles(naver, base);
+    const base = routeStyle("tmap", null, true);
+    const [first] = trafficStyles({ ...tmap, traffic: [{ from: 0, to: 3, level: "slow" }] }, base);
     expect(first.style.offsetPx).toBe(base.offsetPx);
   });
 });

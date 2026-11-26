@@ -70,7 +70,7 @@ export function routeStyle(provider: Provider, highlight: Provider | null, side 
 
 /** 혼잡도는 처음부터 모든 경로에 덧칠하고, 카드로 강조하면 그 경로에만 남긴다 (흐려진 경로는 원래 색만) */
 export function showsTraffic(r: RouteResult, highlight: Provider | null): boolean {
-  if (!r.traffic?.length) return false;
+  if (!TRAFFIC.display[r.provider] || !r.traffic?.length) return false;
   return highlight === null || highlight === r.provider;
 }
 
@@ -246,6 +246,14 @@ export default function MapView({
   return (
     <div className={`relative overflow-hidden rounded-2xl bg-[#eef2f5] ${className}`}>
       <div ref={ref} className="absolute inset-0" data-testid="map" />
+      {routes.some((r) => !TRAFFIC.display[r.provider]) && (
+        <p
+          className="pointer-events-none absolute top-2 left-2 rounded-full bg-white/90 px-2.5 py-1 text-[11px] text-[#4b5563] shadow-sm"
+          data-testid="traffic-note"
+        >
+          네이버는 혼잡도 표시 제한
+        </p>
+      )}
       {notice && (
         <p className="pointer-events-none absolute right-2 bottom-2 left-2 rounded-lg bg-white/85 px-2 py-1 text-[11px] text-[#4b5563]">{notice}</p>
       )}
