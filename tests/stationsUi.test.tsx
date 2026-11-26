@@ -174,6 +174,22 @@ describe("주유소 화면", () => {
     expect(stationsFetcher).toHaveBeenCalledTimes(2);
   });
 
+  it("주유소 보기를 누르면 유종은 경유로 시작한다", async () => {
+    const { stationsFetcher } = await setup();
+    expect(screen.queryByRole("radiogroup", { name: "유종" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "주유소 보기" }));
+    await screen.findByRole("button", { name: "주유소 숨기기" });
+    fireEvent.click(screen.getByRole("radio", { name: "휘발유" }));
+    await waitFor(() => expect(stationsFetcher).toHaveBeenCalledTimes(2));
+    await screen.findByRole("button", { name: "주유소 숨기기" });
+    fireEvent.click(screen.getByRole("button", { name: "주유소 숨기기" }));
+    expect(screen.queryByRole("radiogroup", { name: "유종" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "주유소 보기" }));
+    await screen.findByRole("button", { name: "주유소 숨기기" });
+    expect(screen.getByRole("radio", { name: "경유" }).getAttribute("aria-checked")).toBe("true");
+    expect(stationsFetcher).toHaveBeenCalledTimes(2);
+  });
+
   it("다시 검색하면 이전 검색에서 받은 주유소 결과는 버리고 새로 부른다", async () => {
     const { stationsFetcher } = await setup();
     fireEvent.click(screen.getByRole("button", { name: "주유소 보기" }));
@@ -308,12 +324,16 @@ describe("전국 평균가", () => {
     const avgFetcher = vi.fn(async () => avgRes);
     const stationsFetcher = await search(avgFetcher);
     await screen.findByLabelText("전국 평균 유가");
+    // 유종 버튼은 주유소 보기를 눌러야 나온다
+    expect(screen.queryByRole("radio", { name: "휘발유" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "주유소 보기" }));
+    await screen.findByRole("button", { name: "주유소 숨기기" });
     fireEvent.click(screen.getByRole("radio", { name: "휘발유" }));
     expect(screen.getByLabelText("전국 평균 유가").textContent).toMatch(/휘발유 1,854원▼0\.15/);
     fireEvent.click(screen.getByRole("radio", { name: "LPG" }));
     expect(screen.getByLabelText("전국 평균 유가").textContent).toMatch(/LPG 1,178원/);
     expect(avgFetcher).toHaveBeenCalledTimes(1);
-    expect(stationsFetcher).not.toHaveBeenCalled();
+    expect(stationsFetcher.mock.calls.map((c) => c[0].fuel)).toEqual(["diesel", "gasoline", "lpg"]);
   });
 
   it("평균가를 못 불러와도 나머지는 그대로 동작한다", async () => {

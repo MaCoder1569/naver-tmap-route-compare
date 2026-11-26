@@ -129,6 +129,22 @@ describe("RouteForm", () => {
     expect((await screen.findByRole("alert")).textContent).toBe("위치 권한이 필요해요.");
   });
 
+  it("위치 권한 안내는 출발지를 직접 고르면 사라진다", async () => {
+    render(
+      <RouteForm
+        fetcher={fakeFetcher()}
+        locate={async () => {
+          throw new Error("위치 권한이 필요해요.");
+        }}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "현재 위치" }));
+    await screen.findByRole("alert");
+    await pick("출발지", "서울역", "서울역");
+    await pick("도착지", "강남역", "강남역");
+    expect(screen.queryByText("위치 권한이 필요해요.")).toBeNull();
+  });
+
   it("비교 버튼은 고른 두 장소로 onCompare 를 부른다", async () => {
     const onCompare = vi.fn();
     render(<RouteForm fetcher={fakeFetcher()} onCompare={onCompare} />);

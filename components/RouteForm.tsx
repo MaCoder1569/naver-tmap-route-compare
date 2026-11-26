@@ -60,6 +60,8 @@ export default function RouteForm({
   const ready = places.origin !== null && places.destination !== null;
 
   function edit(field: Field, value: string) {
+    // 장소를 직접 넣기 시작하면 현재 위치 오류 문구는 지운다 (2026-11-26 사용자 제보)
+    setLocateError(null);
     setTexts((t) => ({ ...t, [field]: value }));
     if (places[field]) onPlacesChange?.();
     setPlaces((p) => ({ ...p, [field]: null }));
@@ -67,6 +69,7 @@ export default function RouteForm({
   }
 
   function select(field: Field, place: Place) {
+    setLocateError(null);
     onPlacesChange?.();
     setPlaces((p) => ({ ...p, [field]: place }));
     setTexts((t) => ({ ...t, [field]: place.name }));
@@ -78,6 +81,7 @@ export default function RouteForm({
   }
 
   function swap() {
+    setLocateError(null);
     onPlacesChange?.();
     setPlaces((p) => ({ origin: p.destination, destination: p.origin }));
     setTexts((t) => ({ origin: t.destination, destination: t.origin }));
@@ -99,6 +103,7 @@ export default function RouteForm({
 
   function compare() {
     if (!places.origin || !places.destination) return;
+    setLocateError(null);
     setActive(null);
     onCompare?.(places.origin, places.destination);
   }
