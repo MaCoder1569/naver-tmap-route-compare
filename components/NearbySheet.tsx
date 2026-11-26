@@ -1,6 +1,6 @@
 "use client";
 /** 주유소 보기 "주변": 반경 5km 최저가 목록. 1등은 배경·큰 글씨·"최저가"로 강조 (2026-11-26 사용자). */
-import { NEARBY_BEST } from "@/components/StationLayer";
+import { BEST_STYLE } from "@/components/StationLayer";
 import { formatWon } from "@/lib/routeFormat";
 import { FUEL_LABEL, distLabel } from "@/lib/stationView";
 import type { NearbyResponse } from "@/lib/nearbyService";
@@ -39,7 +39,7 @@ export default function NearbySheet({ data, source, selectedId, onSelect }: Near
                   onClick={() => onSelect(s.id)}
                   aria-current={selected || undefined}
                   className={`flex w-full items-center gap-3 border-l-4 px-4 py-2.5 text-left ${best ? "" : selected ? "border-transparent bg-[#f3f4f6]" : "border-transparent"}`}
-                  style={best ? { backgroundColor: NEARBY_BEST.row, borderLeftColor: NEARBY_BEST.accent } : undefined}
+                  style={best ? { backgroundColor: BEST_STYLE.row, borderLeftColor: BEST_STYLE.accent } : undefined}
                 >
                   <span className={`w-5 shrink-0 text-center text-sm font-bold tabular-nums ${best ? "text-[#111827]" : "text-[#6b7280]"}`} aria-label={`${i + 1}위`}>
                     {i + 1}

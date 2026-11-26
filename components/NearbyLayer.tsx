@@ -56,7 +56,7 @@ export default function NearbyLayer({ adapter, data, source, selectedId, onSelec
       const best = item.station.id === bestId;
       const selected = item.station.id === selectedId;
       adapter.addMarker(id, [item.station.lng, item.station.lat], {
-        html: markerHtml(item, data.fuel, best, selected, "nearby"),
+        html: markerHtml(item, data.fuel, best, selected),
         anchor: [0, 0],
         zIndex: selected ? 900 : best ? 700 : 500,
         title: item.station.name,

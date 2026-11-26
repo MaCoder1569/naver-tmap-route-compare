@@ -78,8 +78,10 @@ describe("주유소 화면", () => {
     fireEvent.click(screen.getByRole("button", { name: "주유소 보기" }));
     await waitFor(() => expect(stationMarkerIds(adapter.addMarker.mock.calls)).toHaveLength(3));
     const html = (id: string) => adapter.addMarker.mock.calls.filter((c) => c[0] === id).at(-1)![2].html as string;
-    expect(html("station:나")).toContain("box-shadow:0 0 0 2px #2563eb");
-    expect(html("station:나")).toContain("최저");
+    // 최저가 마커: 빨강 없이 노란 "★ 최저가", 두 경로 색은 바깥 고리로
+    expect(html("station:나")).toContain("0 0 0 2px #03c75a,0 0 0 4px #2563eb");
+    expect(html("station:나")).toContain("★ 최저가");
+    expect(html("station:나")).not.toContain("#ef4444");
     expect(html("station:가")).not.toContain("최저");
   });
 
