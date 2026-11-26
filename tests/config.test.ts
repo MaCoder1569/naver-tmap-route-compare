@@ -29,8 +29,9 @@ describe("lib/config", () => {
     expect(PLACE_SEARCH).toMatchObject({ minQueryLength: 2, debounceMs: 300 });
     expect(STATION_SEARCH.maxDistFromRouteM).toBe(500);
     expect(STATION_SEARCH.searchRadiusM).toBe(5_000);
-    // 하루 한도 안에서 주유소 보기를 20번 이상 할 수 있어야 한다
-    expect(STATION_SEARCH.opinetDailyBudget / STATION_SEARCH.maxCenters).toBeGreaterThanOrEqual(20);
+    // 혼자 하루 몇 번 쓰므로(2026-11-26 사용자) 긴 경로도 빈틈 없이: 300km 경로를 다 덮고, 그래도 하루 7번 이상
+    expect(STATION_SEARCH.maxCenters).toBeGreaterThanOrEqual(36);
+    expect(STATION_SEARCH.opinetDailyBudget / STATION_SEARCH.maxCenters).toBeGreaterThanOrEqual(7);
     expect(STATION_SEARCH.opinetDailyBudget).toBeLessThan(STATION_SEARCH.opinetDailyLimit);
   });
 });

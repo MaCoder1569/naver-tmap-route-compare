@@ -16,6 +16,12 @@ export interface TrafficSpan {
   level: CongestionLevel;
 }
 
+/** path[from]~path[to] 구간 (from < to, 둘 다 path 인덱스) */
+export interface PathSpan {
+  from: number;
+  to: number;
+}
+
 export interface RouteResult {
   provider: Provider;
   /** 경로 옵션 id (lib/routeOptions.ts) */
@@ -31,6 +37,8 @@ export interface RouteResult {
   path: LngLat[];
   /** 구간별 혼잡도 (응답에 있을 때만) */
   traffic?: TrafficSpan[];
+  /** 고속도로 구간 (주유소를 같은 방향 휴게소로만 거를 때 사용) */
+  highways?: PathSpan[];
 }
 
 /** 장소 검색 결과 (DESIGN 3.4 /api/places) */

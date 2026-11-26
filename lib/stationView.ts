@@ -9,7 +9,7 @@ export const FUEL_SHORT: Record<FuelType, string> = { gasoline: "휘", diesel: "
 export const FUEL_CHOICES: FuelType[] = ["diesel", "gasoline", "lpg"];
 export const DEFAULT_FUEL: FuelType = FUEL_CHOICES[0];
 
-/** 주유소 보기: 기본 = 경로의 모든 주유소, top = 경로별 최저가 몇 곳 */
+/** 주유소 보기: all = 구간별 최저가(지도는 뭉친 곳마다 1곳, 목록은 전체), top = 경로별 최저가 몇 곳 */
 export type StationViewMode = "all" | "top";
 
 /** 지도에 그릴 주유소 1곳: 여러 경로에 걸친 주유소는 한 번만 */
@@ -59,18 +59,47 @@ export function sortStations(stations: GasStation[], sort: StationSort, fuel: Fu
   return copy.sort((a, b) => (priceOf(a, fuel) ?? Infinity) - (priceOf(b, fuel) ?? Infinity) || a.distAlongRouteM - b.distAlongRouteM);
 }
 
+/** 경로 길이 → 뭉침 판단 거리 (m) */
+export function clusterRadiusM(routeLengthM: number): number {
+  const { clusterRouteRatio, clusterMinM, clusterMaxM } = STATION_MAP;
+  return Math.min(clusterMaxM, Math.max(clusterMinM, routeLengthM * clusterRouteRatio));
+}
+
+function distM(a: GasStation, b: GasStation): number {
+  // 짧은 거리라 평면 근사로 충분하다
+  const kx = 111_320 * Math.cos(((a.lat + b.lat) / 2) * (Math.PI / 180));
+  return Math.hypot((a.lng - b.lng) * kx, (a.lat - b.lat) * 110_540);
+}
+
 /**
- * 지도에 올릴 주유소. 기본 보기는 전부, TOP 보기는 경로별 가격이 낮은 순 몇 곳(topIds)만.
- * 목록에서 고른 주유소는 TOP 이 아니어도 함께 보여준다.
+ * 뭉친 주유소는 가장 싼 1곳만: 싼 순서로 보면서 이미 고른 곳과 radiusM 안이면 뺀다.
+ * 가격이 없는 주유소는 지도에 올리지 않는다.
+ */
+export function cheapestPerCluster(items: StationItem[], fuel: FuelType, radiusM: number): StationItem[] {
+  const priced = items
+    .filter((i) => priceOf(i.station, fuel) !== undefined)
+    .sort((a, b) => priceOf(a.station, fuel)! - priceOf(b.station, fuel)! || a.station.id.localeCompare(b.station.id));
+  const kept: StationItem[] = [];
+  for (const i of priced) if (!kept.some((k) => distM(k.station, i.station) < radiusM)) kept.push(i);
+  return kept;
+}
+
+/**
+ * 지도에 올릴 주유소. 구간별 보기는 뭉친 곳마다 최저가 1곳(clusterM), TOP 보기는 경로별 가격이 낮은 순 몇 곳(topIds).
+ * 두 경로에 같은 주유소는 mergeStations 에서 이미 하나다. 목록에서 고른 주유소는 함께 보여준다.
  */
 export function mapStations(
   items: StationItem[],
   mode: StationViewMode,
   topIds: Partial<Record<Provider, string[]>>,
   selectedId: string | null = null,
+  cluster: { fuel: FuelType; radiusM: number } | null = null,
 ): StationItem[] {
-  if (mode === "all") return items;
-  const keep = new Set(Object.values(topIds).flat());
+  const keep = new Set(
+    mode === "all"
+      ? (cluster ? cheapestPerCluster(items, cluster.fuel, cluster.radiusM) : items).map((i) => i.station.id)
+      : Object.values(topIds).flat(),
+  );
   if (selectedId) keep.add(selectedId);
   return items.filter((i) => keep.has(i.station.id));
 }

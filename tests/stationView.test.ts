@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_FUEL, FUEL_CHOICES, alongLabel, cheapestIds, mapStations, mergeStations, sortStations } from "@/lib/stationView";
+import { DEFAULT_FUEL, FUEL_CHOICES, alongLabel, cheapestIds, cheapestPerCluster, clusterRadiusM, mapStations, mergeStations, sortStations } from "@/lib/stationView";
 import type { GasStation, RouteStations } from "@/lib/types";
 
 const st = (id: string, price: number | undefined, along: number): GasStation => ({
@@ -38,9 +38,26 @@ describe("stationView", () => {
     expect(mapStations(items, "top", top2, "c").map((i) => i.station.id).sort()).toEqual(["b", "c", "d", "e"]);
   });
 
-  it("기본 보기는 경로의 모든 주유소", () => {
+  it("구간별 보기: 거리 기준이 없으면 모두, 있으면 뭉친 곳마다 최저가 1곳 (가격 없는 곳 제외)", () => {
     const items = mergeStations(routes);
-    expect(mapStations(items, "all", cheapestIds(routes, "gasoline", 2))).toHaveLength(items.length);
+    expect(mapStations(items, "all", {})).toHaveLength(items.length);
+    // 픽스처 주유소는 모두 같은 좌표라 한 덩어리 → 가장 싼 d 하나
+    expect(mapStations(items, "all", {}, null, { fuel: "gasoline", radiusM: 1_000 }).map((i) => i.station.id)).toEqual(["d"]);
+    expect(mapStations(items, "all", {}, "a", { fuel: "gasoline", radiusM: 1_000 }).map((i) => i.station.id).sort()).toEqual(["a", "d"]);
+  });
+
+  it("cheapestPerCluster: 떨어진 곳은 각각, 가까운 곳은 싼 1곳", () => {
+    const at = (id: string, price: number, lng: number) => ({ station: { ...st(id, price, 0), lng }, providers: ["naver" as const], along: {} });
+    // 경도 0.01도 ≈ 880m (위도 37.5)
+    const items = [at("a", 1800, 127.0), at("b", 1700, 127.01), at("c", 1900, 127.1), at("d", 1750, 127.105)];
+    expect(cheapestPerCluster(items, "gasoline", 1_500).map((i) => i.station.id)).toEqual(["b", "d"]);
+    expect(cheapestPerCluster(items, "gasoline", 500).map((i) => i.station.id)).toEqual(["b", "d", "a"]); // c 는 d 와 440m
+  });
+
+  it("뭉침 거리는 경로 길이에 비례 (1.5km ~ 12km)", () => {
+    expect(clusterRadiusM(11_000)).toBe(1_500);
+    expect(clusterRadiusM(218_000)).toBeCloseTo(8_720);
+    expect(clusterRadiusM(500_000)).toBe(12_000);
   });
 
   it("유종은 경유가 맨 앞이고 기본값", () => {

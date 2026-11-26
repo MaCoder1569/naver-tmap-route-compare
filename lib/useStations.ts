@@ -2,10 +2,10 @@
 /** "주유소 보기"를 눌렀을 때만 /api/stations 를 부른다 (오피넷 하루 300회). */
 import { useCallback, useRef, useState } from "react";
 import type { StationsResponse } from "@/lib/stationService";
-import type { FuelType, LngLat, Provider } from "@/lib/types";
+import type { FuelType, LngLat, PathSpan, Provider } from "@/lib/types";
 
 export interface StationsBody {
-  routes: { provider: Provider; path: LngLat[] }[];
+  routes: { provider: Provider; path: LngLat[]; highways?: PathSpan[] }[];
   fuel: FuelType;
 }
 export type StationsFetcher = (body: StationsBody, signal: AbortSignal) => Promise<StationsResponse>;

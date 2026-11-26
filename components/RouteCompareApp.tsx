@@ -16,7 +16,7 @@ import StationSheet from "@/components/StationSheet";
 import StationViewToggle from "@/components/StationViewToggle";
 import type { RouteLink } from "@/lib/deeplink";
 import { DEFAULT_OPTION, type RouteOptionId } from "@/lib/routeOptions";
-import { DEFAULT_FUEL, TOP_N, cheapestIds, mergeStations, type StationViewMode } from "@/lib/stationView";
+import { DEFAULT_FUEL, TOP_N, cheapestIds, clusterRadiusM, mergeStations, type StationViewMode } from "@/lib/stationView";
 import type { FuelType, LngLat, Provider, RouteResult } from "@/lib/types";
 import type { PlaceFetcher } from "@/lib/usePlaceSearch";
 import { keysFor, useRouteCompare, type RoutesFetcher } from "@/lib/useRouteCompare";
@@ -40,7 +40,7 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
   const [option, setOption] = useState<RouteOptionId>(DEFAULT_OPTION);
   const [highlight, setHighlight] = useState<Provider | null>(null);
   const [fuel, setFuel] = useState<FuelType>(DEFAULT_FUEL);
-  const [stationView, setStationView] = useState<StationViewMode>("all");
+  const [stationView, setStationView] = useState<StationViewMode>("top");
   const [selectedStation, setSelectedStation] = useState<string | null>(null);
   const [adapter, setAdapter] = useState<MapAdapter | null>(null);
   const mapBox = useRef<HTMLDivElement>(null);
@@ -82,7 +82,7 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
 
   const loadStations = (f: FuelType) => {
     setSelectedStation(null);
-    stations.load({ fuel: f, routes: shown.map((r) => ({ provider: r.provider, path: r.path })) });
+    stations.load({ fuel: f, routes: shown.map((r) => ({ provider: r.provider, path: r.path, ...(r.highways ? { highways: r.highways } : {}) })) });
   };
 
   const data = stations.state.data;
@@ -123,6 +123,7 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
             cheapest={cheapest}
             mode={stationView}
             topIds={topIds}
+            clusterRadiusM={clusterRadiusM(Math.max(0, ...shown.map((r) => r.distanceM)))}
             selectedId={selectedStation}
             onSelect={setSelectedStation}
             renderActions={(item) =>

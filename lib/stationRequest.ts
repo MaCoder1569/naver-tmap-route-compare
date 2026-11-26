@@ -2,7 +2,7 @@
 import { OPINET_FUEL_CODES } from "@/lib/config";
 import { BOUNDS, BadRequestError } from "@/lib/routeRequest";
 import type { StationRequest } from "@/lib/stationService";
-import type { FuelType, LngLat, Provider } from "@/lib/types";
+import type { FuelType, LngLat, PathSpan, Provider } from "@/lib/types";
 
 const MAX_ROUTES = 2;
 const MAX_POINTS = 20_000;
@@ -24,6 +24,18 @@ function parsePath(v: unknown): LngLat[] {
   });
 }
 
+function parseSpans(v: unknown, points: number): PathSpan[] | undefined {
+  if (v === undefined) return undefined;
+  if (!Array.isArray(v) || v.length > points) throw new BadRequestError("highways 는 구간 배열이어야 합니다.");
+  return v.map((h) => {
+    const { from, to } = (h ?? {}) as { from?: unknown; to?: unknown };
+    if (!Number.isInteger(from) || !Number.isInteger(to) || (from as number) < 0 || (to as number) <= (from as number) || (to as number) >= points) {
+      throw new BadRequestError("highways 구간은 path 인덱스 from < to 여야 합니다.");
+    }
+    return { from: from as number, to: to as number };
+  });
+}
+
 export function parseStationRequest(body: unknown): StationRequest {
   if (typeof body !== "object" || body === null) throw new BadRequestError("요청 본문이 JSON 객체가 아닙니다.");
   const b = body as Record<string, unknown>;
@@ -39,7 +51,9 @@ export function parseStationRequest(body: unknown): StationRequest {
     if (provider !== "naver" && provider !== "tmap") throw new BadRequestError("provider 는 naver 또는 tmap 이어야 합니다.");
     if (seen.has(provider)) throw new BadRequestError("같은 provider 가 두 번 들어 있습니다.");
     seen.add(provider);
-    return { provider, path: parsePath((r as { path?: unknown }).path) };
+    const path = parsePath((r as { path?: unknown }).path);
+    const highways = parseSpans((r as { highways?: unknown }).highways, path.length);
+    return { provider, path, ...(highways ? { highways } : {}) };
   });
   return { routes, fuel: b.fuel as FuelType };
 }

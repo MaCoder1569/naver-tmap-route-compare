@@ -59,7 +59,7 @@ components/map/{MapAdapter.ts,NaverMapAdapter.ts}
 - `lib/providers/{naver,tmap,opinet}.ts`: 외부 API 클라이언트. 각 공급사 응답은 바로 `lib/normalize.ts`에서 공통 모델(`RouteResult`, `GasStation`)로 변환한다. UI·API 응답에는 공급사 원본 형태를 노출하지 않는다.
 - `lib/routeOptions.ts`: 옵션 버튼 ↔ 네이버 `option` / TMAP `searchOption` 매핑의 **유일한 출처**. 지도 아래 버튼 줄("같이 비교", "네이버", "TMAP")은 이 설정에서 자동 생성한다.
 - `lib/geo.ts`: 좌표 변환·경로 샘플링·거리 계산.
-- `/api/stations` 알고리즘(3.3): 화면의 경로(1~2개)를 함께 덮는 조회 중심점(`coverCenters`, 500m 간격 샘플, 덮는 반경 4.25km, 1회 최대 12곳) → 중심점마다 오피넷 `aroundAll.do` 반경 5km(동시성 5) → 주유소 ID로 중복 제거 → 경로까지 500m 초과 제외 → `distAlongRouteM` 순 정렬. 하루 280회 예산(호출 전에 예약). 이 수치들은 `STATION_SEARCH` 상수 한 곳에 둔다.
+- `/api/stations` 알고리즘(3.3): 화면의 경로(1~2개)를 함께 덮는 조회 중심점(`coverCenters`, 500m 간격 샘플, 덮는 반경 4.25km, 1회 최대 40곳) → 중심점마다 오피넷 `aroundAll.do` 반경 5km(동시성 5) → 주유소 ID로 중복 제거 → 경로까지 500m 초과·진행 방향 왼쪽·고속도로 구간의 휴게소 아닌 곳 제외 → `distAlongRouteM` 순 정렬. 하루 280회 예산(호출 전에 예약). 이 수치들은 `STATION_SEARCH` 상수 한 곳에 둔다.
 - 경로 결과를 먼저 보여주고 주유소는 이어서 비동기로 불러온다.
 - `lib/deeplink.ts`: 네이버 `nmap://route/car`(공식), TMAP `tmap://route`(비공식, 실기기 검증 전).
 - `components/map/MapAdapter.ts`: 지도 SDK 추상화(`drawRoute`, `addMarker`, `fitBounds`, `openPopup`). 컴포넌트는 SDK를 직접 호출하지 않는다(약관 문제 시 지도 엔진 교체 대비).
