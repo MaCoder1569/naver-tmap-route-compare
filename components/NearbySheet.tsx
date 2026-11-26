@@ -51,7 +51,6 @@ export default function NearbySheet({ data, source, selectedId, onSelect }: Near
                     </span>
                   </span>
                   <span className="flex shrink-0 flex-col items-end">
-                    {best && <span className="rounded bg-[#111827] px-1.5 text-[11px] font-bold text-[#facc15]">★ 최저가</span>}
                     <span className={`tabular-nums ${best ? "text-lg font-extrabold text-[#111827]" : "text-sm font-semibold"}`}>{formatWon(s.price)}</span>
                   </span>
                 </button>

@@ -134,7 +134,6 @@ export default function StationSheet({ routes, fuel, mode = "all", cheapest, top
                     </span>
                   </span>
                   <span className="flex shrink-0 flex-col items-end">
-                    {cheap && <span className="rounded bg-[#111827] px-1.5 text-[11px] font-bold text-[#facc15]">★ 최저가</span>}
                     <span className={`tabular-nums ${cheap ? "text-lg font-extrabold" : "text-sm font-semibold"}`}>{price !== undefined ? formatWon(price) : "-"}</span>
                   </span>
                 </button>

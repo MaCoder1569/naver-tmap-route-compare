@@ -8,7 +8,6 @@ import type { FuelType } from "@/lib/types";
 export interface StationPopupProps {
   item: StationItem;
   fuel: FuelType;
-  cheapestFor?: string[];
   onClose?: () => void;
   /** 경로 대신 보여 줄 위치 문구 (주변 보기: "현재 위치에서 1.4km") */
   note?: string;
@@ -16,7 +15,7 @@ export interface StationPopupProps {
   actions?: ReactNode;
 }
 
-export default function StationPopup({ item, fuel, cheapestFor = [], note, onClose, actions }: StationPopupProps) {
+export default function StationPopup({ item, fuel, note, onClose, actions }: StationPopupProps) {
   const { station } = item;
   const price = priceOf(station, fuel);
   return (
@@ -37,7 +36,6 @@ export default function StationPopup({ item, fuel, cheapestFor = [], note, onClo
       <p className="mt-2 flex items-baseline gap-1.5">
         <span className="text-xs text-[#4b5563]">{FUEL_LABEL[fuel]}</span>
         <span className="text-lg font-bold tabular-nums">{price !== undefined ? formatWon(price) : "가격 정보 없음"}</span>
-        {cheapestFor.length > 0 && <span className="rounded bg-[#111827] px-1.5 py-0.5 text-[11px] font-bold text-[#facc15]">★ 최저가</span>}
       </p>
       <ul className="mt-1 space-y-0.5 text-xs text-[#4b5563]">
         {item.providers.map((p) => (

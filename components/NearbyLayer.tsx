@@ -91,7 +91,6 @@ export default function NearbyLayer({ adapter, data, source, selectedId, onSelec
     <StationPopup
       item={selected}
       fuel={data.fuel}
-      cheapestFor={selected.station.id === bestId ? ["nearby"] : []}
       note={`${NEARBY_SOURCE_LABEL[source]}에서 ${distLabel(selected.station.distFromRouteM)}`}
       onClose={() => onSelect(null)}
       actions={renderActions?.(selected)}
