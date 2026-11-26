@@ -12,6 +12,7 @@ import { isHighwayStation, stationsAlong } from "@/lib/stationService";
 const read = (p: string) => JSON.parse(readFileSync(resolve("fixtures", p), "utf8"));
 const tmap = normalizeTmap(read("tmap/route_helio-andong_opt0.json"), "recommend");
 const [naver] = normalizeNaver(read("naver/helio-andong_traoptimal.json"));
+const [naverRev] = normalizeNaver(read("naver/andong-helio_traoptimal.json"));
 const candidates = (read("opinet/helio-andong_stations_D047.json").stations as { id: string; name: string; brand: string; lng: number; lat: number; price: number }[]);
 
 describe("고속도로 구간", () => {
@@ -23,6 +24,22 @@ describe("고속도로 구간", () => {
     const share = (r: typeof tmap) => r.highways!.reduce((n, h) => n + h.to - h.from, 0) / (r.path.length - 1);
     expect(share(tmap)).toBeGreaterThan(0.7);
     expect(share(naver)).toBeGreaterThan(0.7);
+  });
+});
+
+describe("네이버 고속도로: section 에 없는 구간은 guide 진입~출구로", () => {
+  // 안동역→헬리오시티: section 은 중앙·광주원주·중부(159~2341)뿐이고 수도권제1순환은 빠져 있다.
+  // guide: 159 "서안동IC … 고속도로 진입", 2453 "송파IC … 고속도로 출구"
+  it("진입부터 출구까지 고속도로로 본다", () => {
+    expect(naverRev.highways).toEqual([{ from: 159, to: 2453 }]);
+  });
+
+  it("순환선 옆 일반도로 주유소는 빼고, 같은 방향 휴게소는 남긴다 (2026-11-26 사용자 캡처)", () => {
+    const kept = stationsAlong(naverRev.path, candidates, "diesel", naverRev.highways).map((s) => s.name);
+    expect(kept).not.toContain("동서울주유소 ㈜그린에너지");
+    expect(kept).not.toContain("㈜이아이디 서하남고속주유소 지점");
+    expect(kept).not.toContain("서하남배다리주유소");
+    expect(kept).toContain("서하남(판교방향)주유소");
   });
 });
 

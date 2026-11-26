@@ -114,7 +114,7 @@ export function normalizeNaver(raw: unknown): RouteResult[] {
   for (const [code, list] of Object.entries(raw.route)) {
     const option = optionIdFromNaverCode(code);
     if (!option || !Array.isArray(list) || !isRecord(list[0])) continue;
-    const { summary, path, section } = list[0] as Record<string, unknown>;
+    const { summary, path, section, guide } = list[0] as Record<string, unknown>;
     if (!isRecord(summary) || !Array.isArray(path)) {
       throw new ProviderResponseError(`네이버 ${code} 응답에 summary/path 가 없습니다.`);
     }
@@ -126,17 +126,17 @@ export function normalizeNaver(raw: unknown): RouteResult[] {
       tollFare: num(summary.tollFare, "summary.tollFare"),
       fuelPrice: optNum(summary.fuelPrice),
       taxiFare: optNum(summary.taxiFare),
-      ...naverPath(path, section),
+      ...naverPath(path, section, guide),
     });
   }
   return results;
 }
 
-function naverPath(path: unknown[], section: unknown): Pick<RouteResult, "path" | "traffic" | "highways"> {
+function naverPath(path: unknown[], section: unknown, guide: unknown): Pick<RouteResult, "path" | "traffic" | "highways"> {
   // section 인덱스는 원본 path 기준이라, 잘못된 좌표가 섞여 있으면 혼잡도·고속도로 구간은 버린다
   if (!path.every(isLngLat)) return { path: dedupeConsecutive(path.filter(isLngLat)) };
   const built = buildPathWithTraffic(path, naverSegmentLevels(section, path.length));
-  const highways = flagSpans(path, naverHighwaySegments(section, path.length));
+  const highways = flagSpans(path, naverHighwaySegments(section, guide, path.length));
   return {
     path: built.path,
     ...(built.traffic.length ? { traffic: built.traffic } : {}),
@@ -144,16 +144,37 @@ function naverPath(path: unknown[], section: unknown): Pick<RouteResult, "path" 
   };
 }
 
-/** 이름이 고속도로인 section 의 선분 */
-function naverHighwaySegments(section: unknown, pointCount: number): boolean[] {
+/**
+ * 고속도로 선분: 이름이 고속도로인 section + guide 의 "고속도로 진입"~다음 "고속도로 출구"(없으면 끝까지).
+ * section 은 주요 도로만 담아 수도권제1순환 같은 구간이 빠지므로 guide 로 보완한다.
+ */
+function naverHighwaySegments(section: unknown, guide: unknown, pointCount: number): boolean[] {
   const seg: boolean[] = new Array(pointCount).fill(false);
-  if (!Array.isArray(section)) return seg;
-  for (const s of section) {
-    if (!isRecord(s) || typeof s.name !== "string" || !HIGHWAY.naverSectionName.test(s.name)) continue;
-    const start = optNum(s.pointIndex);
-    const count = optNum(s.pointCount);
-    if (start === undefined || count === undefined) continue;
-    for (let i = start; i < Math.min(start + count - 1, pointCount - 1); i++) seg[i] = true;
+  const mark = (from: number, to: number) => {
+    for (let i = Math.max(0, from); i < Math.min(to, pointCount - 1); i++) seg[i] = true;
+  };
+  if (Array.isArray(section)) {
+    for (const s of section) {
+      if (!isRecord(s) || typeof s.name !== "string" || !HIGHWAY.naverSectionName.test(s.name)) continue;
+      const start = optNum(s.pointIndex);
+      const count = optNum(s.pointCount);
+      if (start === undefined || count === undefined) continue;
+      mark(start, start + count - 1);
+    }
+  }
+  if (Array.isArray(guide)) {
+    let enteredAt: number | undefined;
+    for (const g of guide) {
+      if (!isRecord(g) || typeof g.instructions !== "string") continue;
+      const at = optNum(g.pointIndex);
+      if (at === undefined) continue;
+      if (enteredAt === undefined && HIGHWAY.naverGuideEnter.test(g.instructions)) enteredAt = at;
+      else if (enteredAt !== undefined && HIGHWAY.naverGuideExit.test(g.instructions)) {
+        mark(enteredAt, at);
+        enteredAt = undefined;
+      }
+    }
+    if (enteredAt !== undefined) mark(enteredAt, pointCount - 1);
   }
   return seg;
 }

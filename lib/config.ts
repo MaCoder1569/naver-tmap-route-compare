@@ -214,6 +214,9 @@ export const DEEPLINK = {
 export const HIGHWAY = {
   tmapRoadTypes: [0, 1] as readonly number[],
   naverSectionName: /고속도로|고속화도로/,
+  /** 네이버 guide 안내 문구. section 에 빠진 고속도로(예: 수도권제1순환)도 진입~출구로 잡는다 */
+  naverGuideEnter: /고속도로 진입/,
+  naverGuideExit: /고속도로 출구/,
   stationName: /휴게소|방향\)/,
   stationBrands: ["고속도로알뜰"] as readonly string[],
 } as const;
