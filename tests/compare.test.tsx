@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import CompareBar from "@/components/CompareBar";
 import MapView, { routeStyle } from "@/components/MapView";
 import RouteCompareApp from "@/components/RouteCompareApp";
-import { ROUTE_LINE } from "@/lib/config";
+import { ROUTE_LINE, TRAFFIC } from "@/lib/config";
 import { normalizeNaver, normalizeTmap } from "@/lib/normalize";
 import type { RoutesResponse } from "@/lib/routeService";
 import type { RoutesFetcher } from "@/lib/useRouteCompare";
@@ -88,6 +88,27 @@ describe("MapView", () => {
     expect(adapter.drawRoute.mock.calls[3][2]).toMatchObject({ zIndex: 50, opacity: ROUTE_LINE.opacity });
     expect(adapter.drawRoute.mock.calls[2][2]).toMatchObject({ opacity: ROUTE_LINE.dimOpacity });
     expect(adapter.fitBounds).toHaveBeenCalledTimes(1);
+  });
+
+  it("강조한 경로에만 서행·정체 구간을 안쪽에 덧칠하고, 강조를 풀면 지운다", async () => {
+    const { adapter, create } = mockAdapter();
+    const props = { routes: [naver, tmap], origin: [126.97, 37.55] as [number, number], destination: [127.02, 37.49] as [number, number], createAdapter: create };
+    const { rerender } = render(<MapView {...props} highlight={null} />);
+    await waitFor(() => expect(adapter.drawRoute).toHaveBeenCalledTimes(2));
+    expect(screen.getByTestId("traffic-legend").textContent).toContain("카드를 누르면");
+
+    rerender(<MapView {...props} highlight="naver" />);
+    const slow = naver.traffic!.filter((t) => t.level !== "smooth");
+    const trafficCalls = adapter.drawRoute.mock.calls.filter((c) => String(c[0]).startsWith("traffic:naver:"));
+    expect(trafficCalls).toHaveLength(slow.length);
+    expect(trafficCalls[0][1]).toEqual(naver.path.slice(slow[0].from, slow[0].to + 1));
+    expect(trafficCalls[0][2]).toMatchObject({ color: TRAFFIC.colors.slow, zIndex: 51 });
+    expect(trafficCalls[0][2].width).toBeLessThan(routeStyle("naver", "naver").width);
+    expect(screen.getByTestId("traffic-legend").textContent).toContain("정체");
+
+    rerender(<MapView {...props} highlight="tmap" />);
+    expect(adapter.removeRoute).toHaveBeenCalledWith("traffic:naver:0");
+    expect(screen.queryByTestId("traffic-legend")).toBeNull();
   });
 
   it("빠진 경로는 지운다", async () => {

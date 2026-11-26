@@ -183,6 +183,27 @@ export const DEEPLINK = {
   storeFallbackMs: 1_500,
 } as const;
 
+/**
+ * 구간별 혼잡도 (추가 호출 없이 경로 응답에 들어 있는 값만 쓴다).
+ * - 네이버 Directions 5: `route.<option>[0].section[]` 의 `pointIndex`·`pointCount`·`congestion`.
+ *   서울역→강남역 픽스처에서 1·2 값 확인(2026-11-26). 0 = 정보 없음, 3 = 혼잡은 공식 문서 기준(실응답 미확인).
+ *   section 은 주요 도로 몇 개만 들어 있어 나머지 구간은 정보 없음이다.
+ * - TMAP: 요청에 `trafficInfo: "Y"` 를 넣으면 LineString feature 의 `geometry.traffic` 에
+ *   `[시작 index, 끝 index, 혼잡도, 속도]` 가 온다(공식 문서 기준, 실응답 미확인 — verified: false).
+ *   혼잡도 0 정보없음, 1 원활, 2 서행, 3 지체, 4 정체.
+ */
+export const TRAFFIC = {
+  naverCongestion: { 1: "smooth", 2: "slow", 3: "jam" },
+  tmapCongestion: { 1: "smooth", 2: "slow", 3: "jam", 4: "jam" },
+  tmapRequestParam: { trafficInfo: "Y" },
+  verified: { naver: true, tmap: false },
+  /** 원활은 경로 원래 색 그대로 둔다(네이버 초록과 겹치지 않게). 서행·정체만 덧칠 */
+  colors: { slow: "#f59e0b", jam: "#ef4444" },
+  /** 덧칠 선은 경로 선보다 이만큼 가늘게 그려 테두리에 경로 색이 남게 한다 */
+  insetPx: 3,
+  minWidth: 3,
+} as const;
+
 /** 경로 색상 (네이버 = 초록, TMAP = 파랑) */
 export const PROVIDER_COLORS = {
   naver: "#03c75a",

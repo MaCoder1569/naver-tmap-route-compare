@@ -6,6 +6,16 @@ export type Provider = "naver" | "tmap";
 /** WGS84 [lng, lat] */
 export type LngLat = [number, number];
 
+/** 구간 혼잡도. 정보 없는 구간은 traffic 에 넣지 않는다 */
+export type CongestionLevel = "smooth" | "slow" | "jam";
+
+/** path[from]~path[to] 구간의 혼잡도 (from < to, 둘 다 path 인덱스) */
+export interface TrafficSpan {
+  from: number;
+  to: number;
+  level: CongestionLevel;
+}
+
 export interface RouteResult {
   provider: Provider;
   /** 경로 옵션 id (lib/routeOptions.ts) */
@@ -19,6 +29,8 @@ export interface RouteResult {
   fuelPrice?: number;
   taxiFare?: number;
   path: LngLat[];
+  /** 구간별 혼잡도 (응답에 있을 때만) */
+  traffic?: TrafficSpan[];
 }
 
 /** 장소 검색 결과 (DESIGN 3.4 /api/places) */

@@ -3,9 +3,9 @@
  * 필드는 M1에서 실제 응답(fixtures/)으로 확인한 것만 쓴다.
  */
 import { optionIdFromNaverCode, type RouteOptionId } from "@/lib/routeOptions";
-import { OPINET_BRANDS } from "@/lib/config";
+import { OPINET_BRANDS, TRAFFIC } from "@/lib/config";
 import { katecToWgs84 } from "@/lib/geo";
-import type { LngLat, Place, RouteResult } from "@/lib/types";
+import type { CongestionLevel, LngLat, Place, RouteResult, TrafficSpan } from "@/lib/types";
 
 export class ProviderResponseError extends Error {
   constructor(message: string) {
@@ -44,6 +44,57 @@ export function dedupeConsecutive(path: LngLat[]): LngLat[] {
 }
 
 /**
+ * 원본 좌표와 "원본 i번째 점에서 시작하는 선분의 혼잡도"를 받아,
+ * 연속 중복 점을 뺀 경로와 그 경로 인덱스 기준의 혼잡 구간을 만든다.
+ */
+export function buildPathWithTraffic(
+  raw: LngLat[],
+  segLevel: (CongestionLevel | undefined)[],
+): { path: LngLat[]; traffic: TrafficSpan[] } {
+  const path: LngLat[] = [];
+  const level: (CongestionLevel | undefined)[] = [];
+  raw.forEach((p, i) => {
+    const last = path[path.length - 1];
+    if (last && last[0] === p[0] && last[1] === p[1]) {
+      // 길이 0인 선분은 버리고, 이 점에서 이어지는 선분의 혼잡도를 앞 점에 붙인다
+      level[path.length - 1] = segLevel[i];
+      return;
+    }
+    path.push([p[0], p[1]]);
+    level.push(segLevel[i]);
+  });
+  const traffic: TrafficSpan[] = [];
+  for (let i = 0; i < path.length - 1; i++) {
+    const lv = level[i];
+    if (!lv) continue;
+    const prev = traffic[traffic.length - 1];
+    if (prev && prev.to === i && prev.level === lv) prev.to = i + 1;
+    else traffic.push({ from: i, to: i + 1, level: lv });
+  }
+  return { path, traffic };
+}
+
+function levelFrom(map: Record<number, CongestionLevel>, v: unknown): CongestionLevel | undefined {
+  return typeof v === "number" ? map[v] : undefined;
+}
+
+/** 네이버 section[] (pointIndex, pointCount, congestion) → 선분별 혼잡도 */
+function naverSegmentLevels(section: unknown, pointCount: number): (CongestionLevel | undefined)[] {
+  const seg: (CongestionLevel | undefined)[] = new Array(pointCount).fill(undefined);
+  if (!Array.isArray(section)) return seg;
+  for (const s of section) {
+    if (!isRecord(s)) continue;
+    const lv = levelFrom(TRAFFIC.naverCongestion, s.congestion);
+    const start = optNum(s.pointIndex);
+    const count = optNum(s.pointCount);
+    if (!lv || start === undefined || count === undefined) continue;
+    // 점 start ~ start+count-1 을 잇는 선분들
+    for (let i = start; i < Math.min(start + count - 1, pointCount - 1); i++) seg[i] = lv;
+  }
+  return seg;
+}
+
+/**
  * 네이버 Directions 5 응답 → 옵션별 RouteResult.
  * `code` 가 0이 아니면 에러. duration 은 ms → s.
  */
@@ -58,7 +109,7 @@ export function normalizeNaver(raw: unknown): RouteResult[] {
   for (const [code, list] of Object.entries(raw.route)) {
     const option = optionIdFromNaverCode(code);
     if (!option || !Array.isArray(list) || !isRecord(list[0])) continue;
-    const { summary, path } = list[0] as Record<string, unknown>;
+    const { summary, path, section } = list[0] as Record<string, unknown>;
     if (!isRecord(summary) || !Array.isArray(path)) {
       throw new ProviderResponseError(`네이버 ${code} 응답에 summary/path 가 없습니다.`);
     }
@@ -70,10 +121,17 @@ export function normalizeNaver(raw: unknown): RouteResult[] {
       tollFare: num(summary.tollFare, "summary.tollFare"),
       fuelPrice: optNum(summary.fuelPrice),
       taxiFare: optNum(summary.taxiFare),
-      path: dedupeConsecutive(path.filter(isLngLat)),
+      ...naverPath(path, section),
     });
   }
   return results;
+}
+
+function naverPath(path: unknown[], section: unknown): Pick<RouteResult, "path" | "traffic"> {
+  // section 인덱스는 원본 path 기준이라, 잘못된 좌표가 섞여 있으면 혼잡도는 버린다
+  if (!path.every(isLngLat)) return { path: dedupeConsecutive(path.filter(isLngLat)) };
+  const built = buildPathWithTraffic(path, naverSegmentLevels(section, path.length));
+  return built.traffic.length ? built : { path: built.path };
 }
 
 /** TMAP 자동차 경로 응답(GeoJSON) → RouteResult. 시간은 이미 초. */
@@ -89,12 +147,30 @@ export function normalizeTmap(raw: unknown, option: RouteOptionId): RouteResult 
   const p = first.properties;
 
   const coords: LngLat[] = [];
+  const seg: (CongestionLevel | undefined)[] = [];
   for (const f of features) {
     if (!isRecord(f) || !isRecord(f.geometry) || f.geometry.type !== "LineString") continue;
     const line = f.geometry.coordinates;
-    if (Array.isArray(line)) coords.push(...line.filter(isLngLat));
+    if (!Array.isArray(line)) continue;
+    const valid = line.every(isLngLat);
+    const pts = line.filter(isLngLat);
+    coords.push(...pts);
+    const lv: (CongestionLevel | undefined)[] = new Array(pts.length).fill(undefined);
+    // traffic: [시작 index, 끝 index, 혼잡도, 속도] — feature 안 좌표 기준 (TRAFFIC 주석 참고)
+    const traffic = f.geometry.traffic;
+    if (valid && Array.isArray(traffic)) {
+      for (const t of traffic) {
+        if (!Array.isArray(t)) continue;
+        const [from, to, c] = t;
+        const level = levelFrom(TRAFFIC.tmapCongestion, c);
+        if (!level || typeof from !== "number" || typeof to !== "number") continue;
+        for (let i = Math.max(0, from); i < Math.min(to, pts.length - 1); i++) lv[i] = level;
+      }
+    }
+    seg.push(...lv);
   }
   if (coords.length < 2) throw new ProviderResponseError("TMAP 응답에 경로 좌표가 없습니다.");
+  const built = buildPathWithTraffic(coords, seg);
 
   return {
     provider: "tmap",
@@ -103,7 +179,8 @@ export function normalizeTmap(raw: unknown, option: RouteOptionId): RouteResult 
     distanceM: num(p.totalDistance, "totalDistance"),
     tollFare: num(p.totalFare, "totalFare"),
     taxiFare: optNum(p.taxiFare),
-    path: dedupeConsecutive(coords),
+    path: built.path,
+    ...(built.traffic.length ? { traffic: built.traffic } : {}),
   };
 }
 
