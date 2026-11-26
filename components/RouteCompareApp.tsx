@@ -119,7 +119,6 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
             adapter={adapter}
             items={items}
             fuel={data.fuel}
-            fetchedAt={data.fetchedAt}
             cheapest={cheapest}
             mode={stationView}
             topIds={topIds}
@@ -129,7 +128,6 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
               link && (
                 <AppLinks
                   size="sm"
-                  via
                   open={openApp}
                   providers={["naver", "tmap"]}
                   link={{ ...link, via: { name: item.station.name, lng: item.station.lng, lat: item.station.lat } }}
@@ -197,7 +195,6 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
           />
         </SectionBoundary>
       )}
-      <p className="px-1 text-xs text-[#9ca3af]">API 기준 경로라 앱의 추천 경로와 다를 수 있어요. 유가는 오피넷 기준이에요.</p>
     </div>
   ) : undefined;
 

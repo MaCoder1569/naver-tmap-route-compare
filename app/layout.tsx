@@ -1,9 +1,12 @@
 import type { Metadata, Viewport } from "next";
+import { BRAND } from "@/lib/brand";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "네이버 × TMAP 경로 비교",
-  description: "네이버지도와 TMAP 자동차 경로를 한 지도에서 비교합니다.",
+  title: BRAND.name,
+  description: BRAND.description,
+  applicationName: BRAND.name,
+  openGraph: { title: BRAND.name, description: BRAND.description, type: "website", locale: "ko_KR" },
 };
 
 export const viewport: Viewport = {

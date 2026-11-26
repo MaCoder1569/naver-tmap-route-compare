@@ -37,7 +37,6 @@ export interface StationLayerProps {
   adapter: MapAdapter | null;
   items: StationItem[];
   fuel: FuelType;
-  fetchedAt?: string;
   /** 경로별 최저가 1곳 */
   cheapest: Partial<Record<Provider, string[]>>;
   /** 기본(전체) / 최저가 TOP */
@@ -49,7 +48,7 @@ export interface StationLayerProps {
   renderActions?: (item: StationItem) => ReactNode;
 }
 
-export default function StationLayer({ adapter, items, fuel, fetchedAt, cheapest, mode, topIds, selectedId, onSelect, renderActions }: StationLayerProps) {
+export default function StationLayer({ adapter, items, fuel, cheapest, mode, topIds, selectedId, onSelect, renderActions }: StationLayerProps) {
   const [popupEl] = useState(() => (typeof document === "undefined" ? null : document.createElement("div")));
   const drawn = useRef(new Set<string>());
 
@@ -101,7 +100,6 @@ export default function StationLayer({ adapter, items, fuel, fetchedAt, cheapest
     <StationPopup
       item={selected}
       fuel={fuel}
-      fetchedAt={fetchedAt}
       cheapestFor={selected.providers.filter((p) => cheapest[p]?.includes(selected.station.id))}
       onClose={() => onSelect(null)}
       actions={renderActions?.(selected)}

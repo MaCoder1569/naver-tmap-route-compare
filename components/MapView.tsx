@@ -214,26 +214,9 @@ export default function MapView({
     adapter?.fitBounds(fitPoints.current, 48);
   }, [adapter, fitKey]);
 
-  const trafficShown = routes.some((r) => showsTraffic(r, highlight));
-
   return (
     <div className={`relative overflow-hidden rounded-2xl bg-[#eef2f5] ${className}`}>
       <div ref={ref} className="absolute inset-0" data-testid="map" />
-      {trafficShown && (
-        <div
-          className="pointer-events-none absolute top-2 left-2 flex items-center gap-2 rounded-full bg-white/90 px-2.5 py-1 text-[11px] text-[#374151] shadow-sm"
-          data-testid="traffic-legend"
-        >
-          <span className="flex items-center gap-1">
-            <i className="inline-block h-1.5 w-3 rounded-full" style={{ background: TRAFFIC.colors.slow }} />
-            서행
-          </span>
-          <span className="flex items-center gap-1">
-            <i className="inline-block h-1.5 w-3 rounded-full" style={{ background: TRAFFIC.colors.jam }} />
-            정체
-          </span>
-        </div>
-      )}
       {notice && (
         <p className="pointer-events-none absolute right-2 bottom-2 left-2 rounded-lg bg-white/85 px-2 py-1 text-[11px] text-[#4b5563]">{notice}</p>
       )}

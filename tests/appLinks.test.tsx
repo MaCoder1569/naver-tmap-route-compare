@@ -44,35 +44,35 @@ async function setup(useCurrent = false) {
   }
   fireEvent.change(screen.getByRole("textbox", { name: "도착지" }), { target: { value: "강남역" } });
   fireEvent.click(await screen.findByRole("button", { name: /강남역/ }));
-  fireEvent.click(screen.getByRole("button", { name: "경로 비교하기" }));
+  fireEvent.click(screen.getByRole("button", { name: "검색" }));
   await screen.findByRole("button", { name: /TMAP 경로/ });
   return { adapter, openApp };
 }
 
-describe("앱으로 안내", () => {
+describe("앱 연결", () => {
   it("카드 아래 두 앱 버튼이 출발·도착으로 연다", async () => {
     const { openApp } = await setup();
-    fireEvent.click(screen.getByRole("button", { name: "TMAP으로 안내" }));
+    fireEvent.click(screen.getByRole("button", { name: "TMAP 연결" }));
     expect(openApp).toHaveBeenCalledWith("tmap", {
       start: { name: "서울역", lng: 126.9707, lat: 37.5547 },
       destination: { name: "강남역", lng: 127.028, lat: 37.498 },
     });
-    fireEvent.click(screen.getByRole("button", { name: "네이버지도로 안내" }));
+    fireEvent.click(screen.getByRole("button", { name: "네이버지도 연결" }));
     expect(openApp.mock.calls[1][0]).toBe("naver");
   });
 
   it("출발이 현재 위치면 출발지를 비워 앱이 현재 위치를 쓰게 한다", async () => {
     const { openApp } = await setup(true);
-    fireEvent.click(screen.getByRole("button", { name: "네이버지도로 안내" }));
+    fireEvent.click(screen.getByRole("button", { name: "네이버지도 연결" }));
     expect(openApp.mock.calls[0][1].start).toBeUndefined();
   });
 
   it("두 경로가 보이면 두 앱 버튼", async () => {
     await setup();
-    expect(screen.getAllByRole("button", { name: /으?로 안내$/ })).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: / 연결$/ })).toHaveLength(2);
   });
 
-  it("주유소 팝업에서 들러서 안내 (경유지)", async () => {
+  it("주유소 팝업에서 앱 연결 (경유지), 오피넷 기준·조회 시각 문구 없음", async () => {
     const { adapter, openApp } = await setup();
     fireEvent.click(screen.getByRole("button", { name: "주유소 보기" }));
     await waitFor(() => expect(adapter.addMarker.mock.calls.some((c) => c[0] === "station:x")).toBe(true));
@@ -80,6 +80,8 @@ describe("앱으로 안내", () => {
     await waitFor(() => expect(adapter.openPopup).toHaveBeenCalled());
     const el = adapter.openPopup.mock.calls.at(-1)![1] as HTMLElement;
     expect(within(el).getByRole("button", { name: "네이버지도 연결" })).toBeTruthy();
+    expect(within(el).queryByText(/오피넷 기준/)).toBeNull();
+    expect(within(el).queryByText(/휴대폰에서 열려요/)).toBeNull();
     const btn = await waitFor(() => within(el).getByRole("button", { name: "TMAP 연결" }));
     fireEvent.click(btn);
     expect(openApp.mock.calls.at(-1)![1].via).toEqual({ name: "동자동주유소", lng: 126.972, lat: 37.55 });
