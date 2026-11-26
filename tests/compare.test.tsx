@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { readFileSync } from "node:fs";
+import { StrictMode } from "react";
 import { resolve } from "node:path";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -116,6 +117,27 @@ describe("MapView", () => {
     expect(adapter.destroy).toHaveBeenCalled();
     const map = screen.getByTestId("map");
     await waitFor(() => expect(map.querySelectorAll("polyline").length).toBe(2));
+  });
+
+  it("두 번 마운트돼도(StrictMode) 먼저 만든 지도를 치울 때 새 지도를 지우지 않는다", async () => {
+    let made = 0;
+    const create = async (el: HTMLElement) => {
+      await Promise.resolve();
+      const mine = document.createElement("i");
+      mine.dataset.n = String(++made);
+      el.appendChild(mine);
+      const { adapter } = mockAdapter();
+      // 네이버 지도처럼 치울 때 받은 칸을 비운다
+      adapter.destroy.mockImplementation(() => el.replaceChildren());
+      return { adapter };
+    };
+    render(
+      <StrictMode>
+        <MapView routes={[naver, tmap]} highlight={null} origin={[126.97, 37.55]} destination={[127.02, 37.49]} createAdapter={create} />
+      </StrictMode>,
+    );
+    await waitFor(() => expect(made).toBe(2));
+    await waitFor(() => expect(screen.getByTestId("map").querySelectorAll("i").length).toBe(1));
   });
 
   it("겹치는 구간이 보이게 네이버는 굵게 아래, TMAP 은 가늘게 위", () => {

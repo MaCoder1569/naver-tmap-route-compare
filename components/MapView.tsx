@@ -88,13 +88,22 @@ export default function MapView({
   const drawn = useRef(new Set<string>());
 
   useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
+    const root = ref.current;
+    if (!root) return;
+    // 효과가 다시 돌 때(다시 마운트 등) 이전 지도와 새 지도가 같은 요소를 나눠 쓰지 않게,
+    // 매번 새 칸을 만들어 넘긴다. 이전 지도를 치울 때 새 지도의 DOM 까지 지우는 일을 막는다.
+    const el = document.createElement("div");
+    el.style.cssText = "position:absolute;inset:0";
+    root.appendChild(el);
     let alive = true;
     let created: MapAdapter | null = null;
     let unsubscribe: (() => void) | undefined;
     createAdapter(el).then(({ adapter: a, notice: n, onFail }) => {
-      if (!alive) return a.destroy();
+      if (!alive) {
+        a.destroy();
+        el.remove();
+        return;
+      }
       created = a;
       setAdapter(a);
       setNotice(n ?? null);
@@ -115,6 +124,7 @@ export default function MapView({
       alive = false;
       unsubscribe?.();
       created?.destroy();
+      if (created) el.remove();
       drawn.current.clear();
     };
   }, [createAdapter]);
