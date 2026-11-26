@@ -18,28 +18,63 @@ declare global {
 
 let loading: Promise<NaverMaps> | null = null;
 
+export const NAVER_AUTH_FAILED_MESSAGE = "네이버 지도 인증에 실패했어요. (NCP 콘솔 Web 서비스 URL에 이 주소가 등록됐는지 확인)";
+
+/**
+ * 인증 실패는 스크립트 onload 가 끝난 뒤(지도를 만든 뒤)에도 올 수 있다.
+ * 그때도 알 수 있게 실패 여부와 구독자를 모듈에 둔다.
+ */
+let authFailed = false;
+const authFailureListeners = new Set<() => void>();
+
+/** 네이버 지도 인증 실패를 구독한다. 이미 실패했으면 바로 부른다. 구독 해제 함수를 돌려준다. */
+export function onNaverAuthFailure(cb: () => void): () => void {
+  if (authFailed) {
+    cb();
+    return () => {};
+  }
+  authFailureListeners.add(cb);
+  return () => authFailureListeners.delete(cb);
+}
+
+/** 테스트용: 모듈 상태 초기화 */
+export function resetNaverMapsLoader(): void {
+  loading = null;
+  authFailed = false;
+  authFailureListeners.clear();
+}
+
 /** SDK 스크립트를 한 번만 불러온다. 인증 실패·시간 초과면 reject */
 export function loadNaverMaps(clientId: string): Promise<NaverMaps> {
   if (typeof window === "undefined") return Promise.reject(new Error("브라우저에서만 지도를 불러올 수 있어요."));
+  if (authFailed) return Promise.reject(new Error(NAVER_AUTH_FAILED_MESSAGE));
   if (window.naver?.maps) return Promise.resolve(window.naver.maps);
   if (loading) return loading;
   loading = new Promise<NaverMaps>((resolve, reject) => {
+    let settled = false;
     const fail = (msg: string) => {
       loading = null;
+      if (settled) return;
+      settled = true;
       reject(new Error(msg));
     };
     const timer = setTimeout(() => fail("지도를 불러오는 데 시간이 너무 걸려요."), NAVER_MAP_SDK.loadTimeoutMs);
     window.navermap_authFailure = () => {
       clearTimeout(timer);
-      fail("네이버 지도 인증에 실패했어요. (콘솔에 이 도메인이 등록됐는지 확인)");
+      authFailed = true;
+      fail(NAVER_AUTH_FAILED_MESSAGE);
+      for (const cb of [...authFailureListeners]) cb();
+      authFailureListeners.clear();
     };
     const script = document.createElement("script");
     script.src = `${NAVER_MAP_SDK.url}?${NAVER_MAP_SDK.keyParam}=${encodeURIComponent(clientId)}`;
     script.async = true;
     script.onload = () => {
       clearTimeout(timer);
-      if (window.naver?.maps) resolve(window.naver.maps);
-      else fail("네이버 지도 SDK를 불러오지 못했어요.");
+      if (window.naver?.maps) {
+        settled = true;
+        resolve(window.naver.maps);
+      } else fail("네이버 지도 SDK를 불러오지 못했어요.");
     };
     script.onerror = () => {
       clearTimeout(timer);
@@ -152,6 +187,10 @@ export class NaverMapAdapter implements MapAdapter {
     this.closePopup();
     for (const id of [...this.markers.keys()]) this.removeMarker(id);
     for (const id of [...this.routes.keys()]) this.removeRoute(id);
-    this.map.destroy?.();
+    try {
+      this.map.destroy?.();
+    } catch {
+      // 인증 실패한 지도는 정리 중 오류가 날 수 있다
+    }
   }
 }

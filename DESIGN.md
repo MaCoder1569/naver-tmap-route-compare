@@ -87,7 +87,7 @@ interface RouteStations { provider: Provider; stations: GasStation[] }
   (국내 지도 품질·네이버 경로 표시 약관 측면에서 유리).
 - `MapAdapter` 인터페이스(`drawRoute`, `addMarker`, `fitBounds`, `openPopup`)로 감싸서,
   약관 문제 시 TMAP JS SDK 또는 다른 지도로 교체 가능하게.
-- 네이버 SDK를 못 불러오면(키 없음, 도메인 미등록, 네트워크 차단) 배경 없이 경로·마커만 그리는 간이 지도(`SvgMapAdapter`)로 대신하고 안내 문구를 띄운다. SDK 주소 파라미터 `ncpKeyId`는 실기기에서 확인 필요(`lib/config.ts` `NAVER_MAP_SDK`)
+- 네이버 SDK를 못 불러오면(키 없음, 도메인 미등록, 네트워크 차단) 배경 없이 경로·마커만 그리는 간이 지도(`SvgMapAdapter`)로 대신하고 안내 문구를 띄운다. 네이버 인증 실패(`navermap_authFailure`)는 스크립트 로딩이 끝나고 지도를 만든 뒤에 올 수 있어서, 그때도 네이버 지도를 치우고 간이 지도로 바꾼다. SDK 주소 파라미터 `ncpKeyId`는 실기기에서 확인 필요(`lib/config.ts` `NAVER_MAP_SDK`)
 - 주유소는 "가는 길 최저가"를 알려는 용도(2026-11-25 사용자): 지도에는 경로별 가격이 낮은 순 **3곳만** TMAP처럼 `[상표] 경 1,798` 말풍선으로, 경로별 1등에는 빨간 "최저" 탭. 전체 주유소는 아래 목록에서 보고, 목록에서 고른 곳은 지도에도 띄운다. 목록 맨 위에 경로별 최저가 요약. 상표는 로고 대신 짧은 글자 배지(`lib/config.ts` `BRAND_BADGE`).
 
 ### 3.3 경로 주변 주유소 찾기 알고리즘 (`/api/stations`, M7에서 하루 300회 한도에 맞춰 재설계)
