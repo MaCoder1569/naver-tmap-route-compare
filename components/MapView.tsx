@@ -40,7 +40,8 @@ export const createDefaultAdapter: CreateAdapter = async (el) => {
   }
 };
 
-export function routeStyle(provider: Provider, highlight: Provider | null): RouteStyle {
+/** side = 두 경로를 함께 보여서 나란히 놓으려고 옆으로 옮기는지 */
+export function routeStyle(provider: Provider, highlight: Provider | null, side = false): RouteStyle {
   const base = ROUTE_LINE[provider];
   const on = highlight === provider;
   const off = highlight !== null && !on;
@@ -50,13 +51,14 @@ export function routeStyle(provider: Provider, highlight: Provider | null): Rout
     opacity: off ? ROUTE_LINE.dimOpacity : ROUTE_LINE.opacity,
     // 강조한 경로는 맨 위로
     zIndex: on ? 50 : base.zIndex,
+    ...(side ? { offsetPx: base.offsetPx } : {}),
   };
 }
 
-/** 혼잡도는 강조한 경로(또는 하나만 보일 때 그 경로)에만 덧칠한다. 두 선이 겹쳐도 어느 경로 얘기인지 헷갈리지 않게 */
-export function showsTraffic(r: RouteResult, routes: RouteResult[], highlight: Provider | null): boolean {
+/** 혼잡도는 처음부터 모든 경로에 덧칠하고, 카드로 강조하면 그 경로에만 남긴다 (흐려진 경로는 원래 색만) */
+export function showsTraffic(r: RouteResult, highlight: Provider | null): boolean {
   if (!r.traffic?.length) return false;
-  return highlight === r.provider || (highlight === null && routes.length === 1);
+  return highlight === null || highlight === r.provider;
 }
 
 /** 서행·정체 구간만 경로 선 안쪽에 덧칠한다 (원활·정보 없음은 경로 원래 색) */
@@ -71,6 +73,7 @@ export function trafficStyles(r: RouteResult, base: RouteStyle): { path: LngLat[
         width: Math.max(TRAFFIC.minWidth, base.width - TRAFFIC.insetPx),
         opacity: 1,
         zIndex: base.zIndex + 1,
+        ...(base.offsetPx ? { offsetPx: base.offsetPx } : {}),
       },
     });
   }
@@ -167,10 +170,10 @@ export default function MapView({
     const next = new Set<string>();
     routes.forEach((r, i) => {
       const id = `route:${r.provider}`;
-      const style = routeStyle(r.provider, highlight);
+      const style = routeStyle(r.provider, highlight, routes.length === 2);
       adapter.drawRoute(id, r.path, style);
       next.add(id);
-      if (showsTraffic(r, routes, highlight)) {
+      if (showsTraffic(r, highlight)) {
         trafficStyles(r, style).forEach((t, k) => {
           const tid = `traffic:${r.provider}:${k}`;
           adapter.drawRoute(tid, t.path, t.style);
@@ -211,31 +214,24 @@ export default function MapView({
     adapter?.fitBounds(fitPoints.current, 48);
   }, [adapter, fitKey]);
 
-  const trafficShown = routes.some((r) => showsTraffic(r, routes, highlight));
-  const trafficHint = !trafficShown && highlight === null && routes.some((r) => r.traffic?.length);
+  const trafficShown = routes.some((r) => showsTraffic(r, highlight));
 
   return (
     <div className={`relative overflow-hidden rounded-2xl bg-[#eef2f5] ${className}`}>
       <div ref={ref} className="absolute inset-0" data-testid="map" />
-      {(trafficShown || trafficHint) && (
+      {trafficShown && (
         <div
           className="pointer-events-none absolute top-2 left-2 flex items-center gap-2 rounded-full bg-white/90 px-2.5 py-1 text-[11px] text-[#374151] shadow-sm"
           data-testid="traffic-legend"
         >
-          {trafficShown ? (
-            <>
-              <span className="flex items-center gap-1">
-                <i className="inline-block h-1.5 w-3 rounded-full" style={{ background: TRAFFIC.colors.slow }} />
-                서행
-              </span>
-              <span className="flex items-center gap-1">
-                <i className="inline-block h-1.5 w-3 rounded-full" style={{ background: TRAFFIC.colors.jam }} />
-                정체
-              </span>
-            </>
-          ) : (
-            <span>카드를 누르면 막히는 구간이 보여요</span>
-          )}
+          <span className="flex items-center gap-1">
+            <i className="inline-block h-1.5 w-3 rounded-full" style={{ background: TRAFFIC.colors.slow }} />
+            서행
+          </span>
+          <span className="flex items-center gap-1">
+            <i className="inline-block h-1.5 w-3 rounded-full" style={{ background: TRAFFIC.colors.jam }} />
+            정체
+          </span>
         </div>
       )}
       {notice && (

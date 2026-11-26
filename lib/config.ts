@@ -150,10 +150,13 @@ export const NAVER_MAP_SDK = {
   verified: false,
 } as const;
 
-/** 지도 경로 선 스타일. 겹치는 구간은 네이버를 굵게 아래에, TMAP 을 가늘게 위에 그려 둘 다 보이게 한다. */
+/**
+ * 지도 경로 선 스타일. 두 경로를 함께 보일 때는 진행 방향 기준 네이버를 왼쪽, TMAP 을 오른쪽으로
+ * offsetPx 만큼 옮겨 겹치는 구간도 나란히 보이게 한다(혼잡도 색이 어느 경로 것인지 구분되게).
+ */
 export const ROUTE_LINE = {
-  naver: { width: 9, zIndex: 10 },
-  tmap: { width: 4, zIndex: 20 },
+  naver: { width: 7, zIndex: 10, offsetPx: -4 },
+  tmap: { width: 7, zIndex: 20, offsetPx: 4 },
   /** 강조된 경로는 굵기 +2, 나머지는 흐리게 */
   highlightExtraWidth: 2,
   dimOpacity: 0.3,
@@ -203,11 +206,11 @@ export const TRAFFIC = {
   naverCongestion: { 1: "smooth", 2: "slow", 3: "jam" },
   tmapCongestion: { 1: "smooth", 2: "slow", 3: "jam", 4: "jam" },
   tmapRequestParam: { trafficInfo: "Y" },
-  verified: { naver: true, tmap: false },
+  verified: { naver: true, tmap: true }, // TMAP: 2026-11-26 배포본에서 앱과 일치(사용자 확인)
   /** 원활은 경로 원래 색 그대로 둔다(네이버 초록과 겹치지 않게). 서행·정체만 덧칠 */
   colors: { slow: "#f59e0b", jam: "#ef4444" },
   /** 덧칠 선은 경로 선보다 이만큼 가늘게 그려 테두리에 경로 색이 남게 한다 */
-  insetPx: 3,
+  insetPx: 2,
   minWidth: 3,
 } as const;
 

@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import CompareBar from "@/components/CompareBar";
-import MapView, { routeStyle } from "@/components/MapView";
+import MapView, { routeStyle, trafficStyles } from "@/components/MapView";
 import RouteCompareApp from "@/components/RouteCompareApp";
 import { ROUTE_LINE, TRAFFIC } from "@/lib/config";
 import { normalizeNaver, normalizeTmap } from "@/lib/normalize";
@@ -13,6 +13,10 @@ import type { RoutesResponse } from "@/lib/routeService";
 import type { RoutesFetcher } from "@/lib/useRouteCompare";
 import type { Place, RouteResult } from "@/lib/types";
 import { mockAdapter } from "./helpers/mockAdapter";
+
+/** 혼잡도 덧칠(traffic:*)을 뺀 경로 선 호출만 */
+const routeCalls = (adapter: ReturnType<typeof mockAdapter>["adapter"]) =>
+  adapter.drawRoute.mock.calls.filter((c) => String(c[0]).startsWith("route:"));
 
 afterEach(cleanup);
 
@@ -84,8 +88,8 @@ describe("MapView", () => {
   it("경로 2개를 그리고 출발·도착·말풍선 마커를 단다", async () => {
     const { adapter, create } = mockAdapter();
     render(<MapView routes={[naver, tmap]} highlight={null} origin={[126.97, 37.55]} destination={[127.02, 37.49]} createAdapter={create} />);
-    await waitFor(() => expect(adapter.drawRoute).toHaveBeenCalledTimes(2));
-    expect(adapter.drawRoute.mock.calls.map((c) => c[0])).toEqual(["route:naver", "route:tmap"]);
+    await waitFor(() => expect(routeCalls(adapter)).toHaveLength(2));
+    expect(routeCalls(adapter).map((c) => c[0])).toEqual(["route:naver", "route:tmap"]);
     const markerIds = adapter.addMarker.mock.calls.map((c) => c[0]);
     expect(markerIds).toEqual(expect.arrayContaining(["label:naver", "label:tmap", "pin:origin", "pin:destination"]));
     expect(adapter.fitBounds).toHaveBeenCalledTimes(1);
@@ -95,29 +99,29 @@ describe("MapView", () => {
     const { adapter, create } = mockAdapter();
     const props = { routes: [naver, tmap], origin: [126.97, 37.55] as [number, number], destination: [127.02, 37.49] as [number, number], createAdapter: create };
     const { rerender } = render(<MapView {...props} highlight={null} />);
-    await waitFor(() => expect(adapter.drawRoute).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(routeCalls(adapter)).toHaveLength(2));
     rerender(<MapView {...props} highlight="tmap" />);
-    expect(adapter.drawRoute).toHaveBeenCalledTimes(4);
-    expect(adapter.drawRoute.mock.calls[3][2]).toMatchObject({ zIndex: 50, opacity: ROUTE_LINE.opacity });
-    expect(adapter.drawRoute.mock.calls[2][2]).toMatchObject({ opacity: ROUTE_LINE.dimOpacity });
+    expect(routeCalls(adapter)).toHaveLength(4);
+    expect(routeCalls(adapter)[3][2]).toMatchObject({ zIndex: 50, opacity: ROUTE_LINE.opacity });
+    expect(routeCalls(adapter)[2][2]).toMatchObject({ opacity: ROUTE_LINE.dimOpacity });
     expect(adapter.fitBounds).toHaveBeenCalledTimes(1);
   });
 
-  it("강조한 경로에만 서행·정체 구간을 안쪽에 덧칠하고, 강조를 풀면 지운다", async () => {
+  it("처음부터 서행·정체 구간을 경로 선 안쪽에 덧칠하고, 다른 경로를 강조하면 지운다", async () => {
     const { adapter, create } = mockAdapter();
     const props = { routes: [naver, tmap], origin: [126.97, 37.55] as [number, number], destination: [127.02, 37.49] as [number, number], createAdapter: create };
     const { rerender } = render(<MapView {...props} highlight={null} />);
-    await waitFor(() => expect(adapter.drawRoute).toHaveBeenCalledTimes(2));
-    expect(screen.getByTestId("traffic-legend").textContent).toContain("카드를 누르면");
+    const slow = naver.traffic!.filter((t) => t.level !== "smooth");
+    const trafficCalls = () => adapter.drawRoute.mock.calls.filter((c) => String(c[0]).startsWith("traffic:naver:"));
+    await waitFor(() => expect(trafficCalls()).toHaveLength(slow.length));
+    expect(trafficCalls()[0][1]).toEqual(naver.path.slice(slow[0].from, slow[0].to + 1));
+    expect(trafficCalls()[0][2]).toMatchObject({ color: TRAFFIC.colors.slow, zIndex: ROUTE_LINE.naver.zIndex + 1 });
+    expect(trafficCalls()[0][2].width).toBeLessThan(routeStyle("naver", null).width);
+    expect(screen.getByTestId("traffic-legend").textContent).toContain("정체");
 
     rerender(<MapView {...props} highlight="naver" />);
-    const slow = naver.traffic!.filter((t) => t.level !== "smooth");
-    const trafficCalls = adapter.drawRoute.mock.calls.filter((c) => String(c[0]).startsWith("traffic:naver:"));
-    expect(trafficCalls).toHaveLength(slow.length);
-    expect(trafficCalls[0][1]).toEqual(naver.path.slice(slow[0].from, slow[0].to + 1));
-    expect(trafficCalls[0][2]).toMatchObject({ color: TRAFFIC.colors.slow, zIndex: 51 });
-    expect(trafficCalls[0][2].width).toBeLessThan(routeStyle("naver", "naver").width);
-    expect(screen.getByTestId("traffic-legend").textContent).toContain("정체");
+    expect(trafficCalls()).toHaveLength(slow.length * 2);
+    expect(trafficCalls().at(-1)![2]).toMatchObject({ zIndex: 51 });
 
     rerender(<MapView {...props} highlight="tmap" />);
     expect(adapter.removeRoute).toHaveBeenCalledWith("traffic:naver:0");
@@ -128,7 +132,7 @@ describe("MapView", () => {
     const { adapter, create } = mockAdapter();
     const props = { origin: [126.97, 37.55] as [number, number], destination: [127.02, 37.49] as [number, number], createAdapter: create, highlight: null };
     const { rerender } = render(<MapView {...props} routes={[naver, tmap]} />);
-    await waitFor(() => expect(adapter.drawRoute).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(routeCalls(adapter)).toHaveLength(2));
     rerender(<MapView {...props} routes={[tmap]} />);
     expect(adapter.removeRoute).toHaveBeenCalledWith("route:naver");
     expect(adapter.removeMarker).toHaveBeenCalledWith("label:naver");
@@ -145,12 +149,14 @@ describe("MapView", () => {
       },
     });
     render(<MapView routes={[naver, tmap]} highlight={null} origin={[126.97, 37.55]} destination={[127.02, 37.49]} createAdapter={createWithFail} />);
-    await waitFor(() => expect(adapter.drawRoute).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(routeCalls(adapter)).toHaveLength(2));
     await act(async () => fail!("인증 실패 간이 지도로 보여드려요."));
     await waitFor(() => expect(screen.getByText("인증 실패 간이 지도로 보여드려요.")).toBeDefined());
     expect(adapter.destroy).toHaveBeenCalled();
     const map = screen.getByTestId("map");
-    await waitFor(() => expect(map.querySelectorAll("polyline").length).toBe(2));
+    // 경로 2개 + 네이버 서행 구간 덧칠
+    const slowSpans = naver.traffic!.filter((t) => t.level !== "smooth").length;
+    await waitFor(() => expect(map.querySelectorAll("polyline").length).toBe(2 + slowSpans));
   });
 
   it("두 번 마운트돼도(StrictMode) 먼저 만든 지도를 치울 때 새 지도를 지우지 않는다", async () => {
@@ -174,11 +180,20 @@ describe("MapView", () => {
     await waitFor(() => expect(screen.getByTestId("map").querySelectorAll("i").length).toBe(1));
   });
 
-  it("겹치는 구간이 보이게 네이버는 굵게 아래, TMAP 은 가늘게 위", () => {
-    const n = routeStyle("naver", null);
-    const t = routeStyle("tmap", null);
-    expect(n.width).toBeGreaterThan(t.width);
-    expect(t.zIndex).toBeGreaterThan(n.zIndex);
+  it("두 경로를 함께 보이면 네이버는 왼쪽, TMAP 은 오른쪽으로 옮겨 나란히 그린다", () => {
+    const n = routeStyle("naver", null, true);
+    const t = routeStyle("tmap", null, true);
+    expect(n.offsetPx).toBeLessThan(0);
+    expect(t.offsetPx).toBeGreaterThan(0);
+    // 두 선이 거의 맞닿게 (겹침 1px 이하)
+    expect(t.offsetPx! - n.offsetPx!).toBeGreaterThanOrEqual((n.width + t.width) / 2 - 1);
+    expect(routeStyle("naver", null).offsetPx).toBeUndefined();
+  });
+
+  it("혼잡도 덧칠도 경로와 같은 쪽으로 옮긴다", () => {
+    const base = routeStyle("naver", null, true);
+    const [first] = trafficStyles(naver, base);
+    expect(first.style.offsetPx).toBe(base.offsetPx);
   });
 });
 
@@ -210,7 +225,7 @@ describe("RouteCompareApp", () => {
     await act(async () => resolve({ results: [...naverAll, tmap], errors: [] }));
     expect(screen.getByRole("button", { name: /네이버 경로/ })).toBeDefined();
     expect(screen.getByRole("button", { name: /TMAP 경로/ })).toBeDefined();
-    await waitFor(() => expect(adapter.drawRoute).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(routeCalls(adapter)).toHaveLength(2));
   });
 
   it("한쪽 공급사 실패 시 다른 쪽은 보이고 실패는 한 줄 안내", async () => {

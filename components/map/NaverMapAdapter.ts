@@ -4,7 +4,7 @@
  */
 import { NAVER_MAP_SDK } from "@/lib/config";
 import type { LngLat } from "@/lib/types";
-import { boundsOf, type MapAdapter, type MarkerOptions, type RouteStyle } from "./MapAdapter";
+import { boundsOf, offsetLngLatPath, type MapAdapter, type MarkerOptions, type RouteStyle } from "./MapAdapter";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type NaverMaps = any;
@@ -97,6 +97,9 @@ export class NaverMapAdapter implements MapAdapter {
   private readonly maps: NaverMaps;
   private readonly map: NaverMaps;
   private readonly routes = new Map<string, NaverMaps>();
+  /** 옆으로 옮긴 경로(offsetPx)를 줌이 바뀔 때 다시 계산하려고 원래 경로·스타일을 둔다 */
+  private readonly routeInput = new Map<string, { path: LngLat[]; style: RouteStyle }>();
+  private stopZoomRedraw: () => void = () => {};
   private readonly markers = new Map<string, { marker: NaverMaps; listener?: NaverMaps }>();
   private popup: NaverMaps | null = null;
 
@@ -109,6 +112,10 @@ export class NaverMapAdapter implements MapAdapter {
       mapDataControl: false,
       logoControlOptions: { position: maps.Position.BOTTOM_LEFT },
       zoomControl: false,
+    });
+    // px 간격이 줌과 상관없이 유지되게 다시 그린다
+    this.stopZoomRedraw = this.onZoomChange(() => {
+      for (const [id, r] of this.routeInput) if (r.style.offsetPx) this.drawRoute(id, r.path, r.style);
     });
   }
 
@@ -139,8 +146,10 @@ export class NaverMapAdapter implements MapAdapter {
 
   drawRoute(id: string, path: LngLat[], style: RouteStyle): void {
     if (this.broken) return;
+    this.routeInput.set(id, { path, style });
+    const shown = style.offsetPx ? offsetLngLatPath(path, style.offsetPx, this.getZoom()) : path;
     const opts = {
-      path: this.guard(() => path.map((p) => this.latLng(p)), []),
+      path: this.guard(() => shown.map((p) => this.latLng(p)), []),
       strokeColor: style.color,
       strokeWeight: style.width,
       strokeOpacity: style.opacity,
@@ -158,6 +167,7 @@ export class NaverMapAdapter implements MapAdapter {
   removeRoute(id: string): void {
     const r = this.routes.get(id);
     this.routes.delete(id);
+    this.routeInput.delete(id);
     this.guard(() => r?.setMap(null), undefined);
   }
 
@@ -231,6 +241,7 @@ export class NaverMapAdapter implements MapAdapter {
 
   destroy(): void {
     this.destroying = true;
+    this.stopZoomRedraw();
     this.closePopup();
     for (const id of [...this.markers.keys()]) this.removeMarker(id);
     for (const id of [...this.routes.keys()]) this.removeRoute(id);

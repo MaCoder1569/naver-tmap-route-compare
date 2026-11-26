@@ -193,3 +193,33 @@ describe("coverCenters", async () => {
     expect(partial).toBe(true);
   });
 });
+
+describe("offsetPolyline / offsetLngLatPath (지도에서 경로 나란히 그리기)", () => {
+  it("화면 좌표에서 진행 방향 오른쪽으로 옮기고 점 개수는 그대로", async () => {
+    const { offsetPolyline } = await import("@/components/map/MapAdapter");
+    // 오른쪽(+x)으로 가다 아래(+y)로 꺾임. 화면 좌표라 진행 방향 오른쪽 = 처음엔 +y 쪽
+    const out = offsetPolyline([[0, 0], [10, 0], [10, 10]], 2);
+    expect(out).toHaveLength(3);
+    expect(out[0]).toEqual([0, 2]);
+    expect(out[2][0]).toBeCloseTo(8);
+    // 모서리는 마이터: 두 변 모두에서 2 떨어진 점
+    expect(out[1][0]).toBeCloseTo(8);
+    expect(out[1][1]).toBeCloseTo(2);
+  });
+
+  it("되돌아가는 꺾임에서도 2배 이상 튀지 않는다", async () => {
+    const { offsetPolyline } = await import("@/components/map/MapAdapter");
+    const out = offsetPolyline([[0, 0], [10, 0], [0, 0.01]], 3);
+    expect(Math.hypot(out[1][0] - 10, out[1][1])).toBeLessThanOrEqual(6 + 1e-9);
+  });
+
+  it("경위도 경로는 줌에 맞는 m 로 환산해 옮긴다 (동쪽으로 가면 오른쪽 = 남쪽)", async () => {
+    const { offsetLngLatPath, metersPerPixel } = await import("@/components/map/MapAdapter");
+    const path: [number, number][] = [[127, 37.5], [127.01, 37.5]];
+    const out = offsetLngLatPath(path, 4, 14);
+    const expectedM = 4 * metersPerPixel(14, 37.5);
+    expect(out).toHaveLength(2);
+    expect(out[0][0]).toBeCloseTo(127, 6);
+    expect((37.5 - out[0][1]) * 111_320).toBeCloseTo(expectedM, 1);
+  });
+});
