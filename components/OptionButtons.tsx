@@ -1,12 +1,12 @@
 "use client";
 /** 경로 옵션 버튼 줄 (DESIGN F2-1). lib/routeOptions.ts 에서 자동으로 만든다.
- * 네이버·TMAP 한쪽 옵션 줄은 기본 접힘, "같이 비교" 줄 끝 펼침 버튼으로 연다 (2026-11-26 사용자).
+ * 첫 줄은 두 회사 공통 옵션(라벨 없음). 네이버·TMAP 한쪽 옵션 줄은 기본 접힘, 첫 줄 끝 펼침 버튼으로 연다 (2026-11-26 사용자).
  * 한쪽 옵션이 선택돼 있으면 접지 않는다. */
 import { useState } from "react";
 import { PROVIDER_COLORS } from "@/lib/config";
 import { ROUTE_OPTIONS, groupOptionsByScope, type OptionScope, type RouteOptionDef, type RouteOptionId } from "@/lib/routeOptions";
 
-const ROW_LABEL: Record<OptionScope, string> = { both: "같이 비교", naver: "네이버", tmap: "TMAP" };
+const ROW_LABEL: Record<Exclude<OptionScope, "both">, string> = { naver: "네이버", tmap: "TMAP" };
 const ROW_COLOR: Record<OptionScope, string> = { both: "#111827", naver: PROVIDER_COLORS.naver, tmap: PROVIDER_COLORS.tmap };
 
 export interface OptionButtonsProps {
@@ -29,9 +29,12 @@ export default function OptionButtons({ selected, onSelect, loading = () => fals
         .filter((scope) => groups[scope].length > 0 && (scope === "both" || expanded))
         .map((scope) => (
           <div key={scope} className="flex items-center gap-2">
-            <span className="w-16 shrink-0 text-xs font-semibold" style={{ color: ROW_COLOR[scope] }}>
-              {ROW_LABEL[scope]}
-            </span>
+            {/* 공통 옵션 줄은 라벨 없이 버튼만 (2026-11-26 사용자) */}
+            {scope !== "both" && (
+              <span className="w-14 shrink-0 text-xs font-semibold" style={{ color: ROW_COLOR[scope] }}>
+                {ROW_LABEL[scope]}
+              </span>
+            )}
             <div className="-mx-1 flex min-w-0 flex-1 gap-1.5 overflow-x-auto px-1 py-0.5 [scrollbar-width:none]">
               {groups[scope].map((o) => {
                 const on = o.id === selected;

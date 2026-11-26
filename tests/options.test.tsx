@@ -40,11 +40,11 @@ describe("OptionButtons", () => {
     expect(screen.getByRole("button", { name: "고속도로우선" }).getAttribute("aria-pressed")).toBe("true");
   });
 
-  it("routeOptions 에서 같이 비교 / 네이버 / TMAP 줄을 만든다", () => {
+  it("routeOptions 에서 공통(라벨 없음) / 네이버 / TMAP 줄을 만든다", () => {
     render(<OptionButtons selected="recommend" onSelect={() => {}} />);
     fireEvent.click(screen.getByRole("button", { name: "네이버·TMAP 옵션 펼치기" }));
     const group = screen.getByRole("group", { name: "경로 옵션" });
-    expect(within(group).getByText("같이 비교")).toBeDefined();
+    expect(within(group).queryByText("같이 비교")).toBeNull();
     expect(within(group).getByText("네이버")).toBeDefined();
     expect(within(group).getByText("TMAP")).toBeDefined();
     expect(within(group).queryByText(/만$/)).toBeNull();

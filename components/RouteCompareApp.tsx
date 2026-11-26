@@ -105,20 +105,24 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
           loadOption(id);
         }}
       />
-      <div className="flex flex-wrap items-center gap-2 border-t border-[#f3f4f6] pt-3">
-        <FuelToggle
-          value={fuel}
-          onChange={(f) => {
-            setFuel(f);
-            // 보여 주는 중이거나 불러오는 중이면 새 유종으로 다시 (이전 요청은 취소)
-            if (data || stations.state.loading) loadStations(f);
-          }}
-        />
+      {/* 전국 평균가 옆에 주유소 보기. 누르면 유종(기본 경유)·목록이 나온다 (2026-11-26 사용자) */}
+      <div className="flex items-center gap-2 border-t border-[#f3f4f6] pt-3">
+        <div className="min-w-0 flex-1">
+          {avg && (
+            <SectionBoundary>
+              <NationalAvgBar avg={avg} fuel={fuel} />
+            </SectionBoundary>
+          )}
+        </div>
         <button
           type="button"
           disabled={shown.length === 0 || stations.state.loading}
-          onClick={() => (data ? clearStations() : loadStations(fuel))}
-          className="ml-auto flex h-9 items-center gap-1.5 rounded-full bg-[#111827] px-4 text-sm font-semibold text-white disabled:bg-[#e5e7eb] disabled:text-[#9ca3af]"
+          onClick={() => {
+            if (data) return clearStations();
+            setFuel(DEFAULT_FUEL);
+            loadStations(DEFAULT_FUEL);
+          }}
+          className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#111827] px-4 text-sm font-semibold text-white disabled:bg-[#e5e7eb] disabled:text-[#9ca3af]"
         >
           {stations.state.loading && (
             <span aria-hidden className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" />
@@ -126,10 +130,15 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
           {stations.state.loading ? "주유소 찾는 중" : data ? "주유소 숨기기" : "주유소 보기"}
         </button>
       </div>
-      {avg && (
-        <SectionBoundary>
-          <NationalAvgBar avg={avg} fuel={fuel} />
-        </SectionBoundary>
+      {(data || stations.state.loading) && (
+        <FuelToggle
+          value={fuel}
+          onChange={(f) => {
+            setFuel(f);
+            // 보여 주는 중이거나 불러오는 중이면 새 유종으로 다시 (이전 요청은 취소, 받아 둔 유종은 재호출 없음)
+            loadStations(f);
+          }}
+        />
       )}
       {stations.state.error && (
         <p role="alert" className="px-1 text-sm text-red-600">
