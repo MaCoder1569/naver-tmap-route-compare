@@ -11,9 +11,10 @@ import OptionButtons from "@/components/OptionButtons";
 import RouteForm, { CURRENT_LOCATION_ID, type Locate } from "@/components/RouteForm";
 import StationLayer from "@/components/StationLayer";
 import StationSheet from "@/components/StationSheet";
+import StationViewToggle from "@/components/StationViewToggle";
 import type { RouteLink } from "@/lib/deeplink";
 import { DEFAULT_OPTION, type RouteOptionId } from "@/lib/routeOptions";
-import { MAP_CHEAPEST_N, cheapestIds, mergeStations } from "@/lib/stationView";
+import { DEFAULT_FUEL, TOP_N, cheapestIds, mergeStations, type StationViewMode } from "@/lib/stationView";
 import type { FuelType, LngLat, Provider, RouteResult } from "@/lib/types";
 import type { PlaceFetcher } from "@/lib/usePlaceSearch";
 import { keysFor, useRouteCompare, type RoutesFetcher } from "@/lib/useRouteCompare";
@@ -33,7 +34,8 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
   const stations = useStations(stationsFetcher);
   const [option, setOption] = useState<RouteOptionId>(DEFAULT_OPTION);
   const [highlight, setHighlight] = useState<Provider | null>(null);
-  const [fuel, setFuel] = useState<FuelType>("gasoline");
+  const [fuel, setFuel] = useState<FuelType>(DEFAULT_FUEL);
+  const [stationView, setStationView] = useState<StationViewMode>("all");
   const [selectedStation, setSelectedStation] = useState<string | null>(null);
   const [adapter, setAdapter] = useState<MapAdapter | null>(null);
   const mapBox = useRef<HTMLDivElement>(null);
@@ -81,7 +83,7 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
   const data = stations.state.data;
   const items = useMemo(() => (data ? mergeStations(data.routes) : []), [data]);
   const cheapest = useMemo(() => (data ? cheapestIds(data.routes, data.fuel, 1) : {}), [data]);
-  const cheapestN = useMemo(() => (data ? cheapestIds(data.routes, data.fuel, MAP_CHEAPEST_N) : {}), [data]);
+  const topIds = useMemo(() => (data ? cheapestIds(data.routes, data.fuel, TOP_N) : {}), [data]);
 
   const result = origin && destination ? (
     <div className="flex flex-col gap-3">
@@ -109,7 +111,8 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
             fuel={data.fuel}
             fetchedAt={data.fetchedAt}
             cheapest={cheapest}
-            cheapestN={cheapestN}
+            mode={stationView}
+            topIds={topIds}
             selectedId={selectedStation}
             onSelect={setSelectedStation}
             renderActions={(item) =>
@@ -166,10 +169,13 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
       {data && (
         <>
           {data.partial && <p className="px-1 text-xs text-[#92400e]">경로가 길어 일부 구간의 주유소만 보여드려요</p>}
+          <StationViewToggle value={stationView} onChange={setStationView} />
           <StationSheet
             routes={data.routes}
             fuel={data.fuel}
+            mode={stationView}
             cheapest={cheapest}
+            topIds={topIds}
             selectedId={selectedStation}
             onSelect={(id) => {
               setSelectedStation(id);

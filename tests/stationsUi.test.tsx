@@ -67,7 +67,7 @@ describe("주유소 화면", () => {
     await screen.findByRole("button", { name: "주유소 숨기기" });
     expect(stationsFetcher).toHaveBeenCalledTimes(1);
     const body = stationsFetcher.mock.calls[0][0];
-    expect(body.fuel).toBe("gasoline");
+    expect(body.fuel).toBe("diesel");
     expect(body.routes.map((r) => r.provider)).toEqual(["naver", "tmap"]);
     await waitFor(() => expect(stationMarkerIds(adapter.addMarker.mock.calls).sort()).toEqual(["station:가", "station:나", "station:다"]));
   });
@@ -100,9 +100,9 @@ describe("주유소 화면", () => {
     const { stationsFetcher } = await setup();
     fireEvent.click(screen.getByRole("button", { name: "주유소 보기" }));
     await screen.findByRole("button", { name: "주유소 숨기기" });
-    fireEvent.click(screen.getByRole("radio", { name: "경유" }));
+    fireEvent.click(screen.getByRole("radio", { name: "휘발유" }));
     await waitFor(() => expect(stationsFetcher).toHaveBeenCalledTimes(2));
-    expect(stationsFetcher.mock.calls[1][0].fuel).toBe("diesel");
+    expect(stationsFetcher.mock.calls[1][0].fuel).toBe("gasoline");
   });
 
   it("불러오는 중에 유종을 바꾸면 새 유종으로 다시 부르고 이전 응답은 버린다", async () => {
@@ -125,16 +125,16 @@ describe("주유소 화면", () => {
     }
     fireEvent.click(screen.getByRole("button", { name: "경로 비교하기" }));
     fireEvent.click(await screen.findByRole("button", { name: "주유소 보기" }));
-    fireEvent.click(screen.getByRole("radio", { name: "경유" }));
+    fireEvent.click(screen.getByRole("radio", { name: "휘발유" }));
     expect(stationsFetcher).toHaveBeenCalledTimes(2);
     expect(pending[0].signal.aborted).toBe(true);
-    await act(async () => pending[0].resolve(response("gasoline")));
-    await act(async () => pending[1].resolve(response("diesel")));
+    await act(async () => pending[0].resolve(response("diesel")));
+    await act(async () => pending[1].resolve(response("gasoline")));
     await waitFor(() => expect(stationMarkerIds(adapter.addMarker.mock.calls)).toHaveLength(3));
     const call = adapter.addMarker.mock.calls.find((c) => c[0] === "station:나")!;
     act(() => call[2].onClick!());
     const el = adapter.openPopup.mock.calls.at(-1)![1] as HTMLElement;
-    await waitFor(() => expect(el.textContent).toContain("경유"));
+    await waitFor(() => expect(el.textContent).toContain("휘발유"));
   });
 
   it("옵션을 바꾸면 주유소 표시를 지우고, 다시 누르면 현재 경로로 부른다", async () => {
@@ -160,9 +160,9 @@ describe("주유소 화면", () => {
     await screen.findByRole("button", { name: "주유소 숨기기" });
     expect(stationsFetcher).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(screen.getByRole("radio", { name: "경유" }));
-    await waitFor(() => expect(stationsFetcher).toHaveBeenCalledTimes(2));
     fireEvent.click(screen.getByRole("radio", { name: "휘발유" }));
+    await waitFor(() => expect(stationsFetcher).toHaveBeenCalledTimes(2));
+    fireEvent.click(screen.getByRole("radio", { name: "경유" }));
     await waitFor(() => expect(screen.getAllByText(/1,700/).length).toBeGreaterThan(0));
     expect(stationsFetcher).toHaveBeenCalledTimes(2);
 
@@ -183,6 +183,44 @@ describe("주유소 화면", () => {
     fireEvent.click(screen.getByRole("button", { name: "주유소 보기" }));
     await screen.findByRole("button", { name: "주유소 숨기기" });
     expect(stationsFetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it("기본은 경로의 모든 주유소, 최저가 TOP5 는 경로별 싼 5곳만 (다시 부르지 않음)", async () => {
+    const { adapter, create } = mockAdapter();
+    const many: StationsResponse = {
+      routes: [{ provider: "naver", stations: [1950, 1700, 1800, 1650, 1900, 1750, 1850].map((p, i) => st(`s${i}`, p, 500 + i * 1000, "diesel")) }],
+      fuel: "diesel",
+      partial: false,
+      fetchedAt: "2026-11-26T06:30:00Z",
+    };
+    const stationsFetcher = vi.fn<StationsFetcher>(async () => many);
+    render(
+      <RouteCompareApp
+        placeFetcher={async (q) => [seoul, gangnam].filter((p) => p.name === q)}
+        routesFetcher={async () => ({ results: [...naver, tmap0], errors: [] })}
+        stationsFetcher={stationsFetcher}
+        createAdapter={create}
+      />,
+    );
+    for (const [label, p] of [["출발지", seoul], ["도착지", gangnam]] as const) {
+      fireEvent.change(screen.getByRole("textbox", { name: label }), { target: { value: p.name } });
+      fireEvent.click(await screen.findByRole("button", { name: new RegExp(p.name) }));
+    }
+    fireEvent.click(screen.getByRole("button", { name: "경로 비교하기" }));
+    fireEvent.click(await screen.findByRole("button", { name: "주유소 보기" }));
+    await screen.findByRole("button", { name: "주유소 숨기기" });
+    expect(screen.getByRole("radio", { name: "기본" }).getAttribute("aria-checked")).toBe("true");
+    await waitFor(() => expect(stationMarkerIds(adapter.addMarker.mock.calls)).toHaveLength(7));
+
+    fireEvent.click(screen.getByRole("radio", { name: "최저가 TOP5" }));
+    await waitFor(() => expect(adapter.removeMarker).toHaveBeenCalledWith("station:s0"));
+    expect(adapter.removeMarker).toHaveBeenCalledWith("station:s4");
+    const names = within(screen.getByRole("list"))
+      .getAllByRole("button")
+      .map((b) => b.textContent!.match(/s\d주유소/)![0]);
+    expect(names).toEqual(["s3주유소", "s1주유소", "s5주유소", "s2주유소", "s6주유소"]);
+    expect(screen.queryByRole("button", { name: /더 보기/ })).toBeNull();
+    expect(stationsFetcher).toHaveBeenCalledTimes(1);
   });
 
   it("한도 초과 등 에러를 보여준다", async () => {
