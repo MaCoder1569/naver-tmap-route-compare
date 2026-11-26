@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { ProviderResponseError, dedupeConsecutive, normalizeNaver, normalizeTmap } from "@/lib/normalize";
+import { ProviderResponseError, buildPathWithTraffic, dedupeConsecutive, normalizeNaver, normalizeTmap } from "@/lib/normalize";
 
 const read = (p: string) => JSON.parse(readFileSync(new URL(`../fixtures/${p}`, import.meta.url), "utf8"));
 
@@ -106,6 +106,12 @@ describe("혼잡도(traffic)", () => {
       expect(t.from).toBeLessThan(t.to);
       expect(t.to).toBeLessThan(r.path.length);
     }
+  });
+
+  it("중복 점에서 이어지는 선분에 정보가 없으면 버린 길이 0 선분의 혼잡도를 남기지 않는다", () => {
+    const out = buildPathWithTraffic([[0, 0], [0, 0], [1, 0], [2, 0]], ["jam", undefined, "slow", undefined]);
+    expect(out.path).toHaveLength(3);
+    expect(out.traffic).toEqual([{ from: 1, to: 2, level: "slow" }]);
   });
 
   it("TMAP 응답에 traffic 이 없으면(지금 픽스처) traffic 을 넣지 않는다", () => {

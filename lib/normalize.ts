@@ -57,7 +57,7 @@ export function buildPathWithTraffic(
     const last = path[path.length - 1];
     if (last && last[0] === p[0] && last[1] === p[1]) {
       // 길이 0인 선분은 버리고, 이 점에서 이어지는 선분의 혼잡도를 앞 점에 붙인다
-      if (segLevel[i] !== undefined) level[path.length - 1] = segLevel[i];
+      level[path.length - 1] = segLevel[i];
       return;
     }
     path.push([p[0], p[1]]);
