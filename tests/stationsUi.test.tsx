@@ -185,7 +185,7 @@ describe("주유소 화면", () => {
     expect(stationsFetcher).toHaveBeenCalledTimes(2);
   });
 
-  it("최저가 TOP5 가 먼저(경로별 싼 5곳), 구간별 최저가는 떨어진 주유소를 모두 (다시 부르지 않음)", async () => {
+  it("최저가 TOP5 가 먼저(경로별 싼 5곳), 전체는 가는 길의 모든 주유소 (다시 부르지 않음)", async () => {
     const { adapter, create } = mockAdapter();
     const many: StationsResponse = {
       routes: [{ provider: "naver", stations: [1950, 1700, 1800, 1650, 1900, 1750, 1850].map((p, i) => st(`s${i}`, p, 500 + i * 1000, "diesel")) }],
@@ -210,8 +210,8 @@ describe("주유소 화면", () => {
     fireEvent.click(await screen.findByRole("button", { name: "주유소 보기" }));
     await screen.findByRole("button", { name: "주유소 숨기기" });
     // 최저가 TOP5 가 먼저, 기본 선택
-    const radios = screen.getAllByRole("radio").filter((r) => /TOP5|구간별/.test(r.textContent!));
-    expect(radios.map((r) => r.textContent)).toEqual(["최저가 TOP5", "구간별 최저가"]);
+    const radios = screen.getAllByRole("radio").filter((r) => /TOP5|^전체$/.test(r.textContent!));
+    expect(radios.map((r) => r.textContent)).toEqual(["최저가 TOP5", "전체"]);
     expect(radios[0].getAttribute("aria-checked")).toBe("true");
     await waitFor(() => expect(stationMarkerIds(adapter.addMarker.mock.calls)).toHaveLength(5));
     expect(stationMarkerIds(adapter.addMarker.mock.calls)).not.toContain("station:s0");
@@ -221,8 +221,7 @@ describe("주유소 화면", () => {
     expect(names).toEqual(["s3주유소", "s1주유소", "s5주유소", "s2주유소", "s6주유소"]);
     expect(screen.queryByRole("button", { name: /더 보기/ })).toBeNull();
 
-    // 구간별: 서로 떨어진 주유소라 모두
-    fireEvent.click(screen.getByRole("radio", { name: "구간별 최저가" }));
+    fireEvent.click(screen.getByRole("radio", { name: "전체" }));
     await waitFor(() => expect(stationMarkerIds(adapter.addMarker.mock.calls)).toHaveLength(7));
     expect(stationsFetcher).toHaveBeenCalledTimes(1);
   });

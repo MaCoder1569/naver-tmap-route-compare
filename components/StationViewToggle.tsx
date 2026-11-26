@@ -1,8 +1,8 @@
 "use client";
-/** 주유소 보기 전환: 구간별 최저가(지도는 뭉친 곳마다 1곳) / 최저가 TOP5. 같은 데이터라 다시 부르지 않는다. */
+/** 주유소 보기 전환: 최저가 TOP5 / 전체(가는 길의 모든 주유소). 같은 데이터라 다시 부르지 않는다. */
 import { TOP_N, type StationViewMode } from "@/lib/stationView";
 
-const LABEL: Record<StationViewMode, string> = { all: "구간별 최저가", top: `최저가 TOP${TOP_N}` };
+const LABEL: Record<StationViewMode, string> = { all: "전체", top: `최저가 TOP${TOP_N}` };
 
 export default function StationViewToggle({ value, onChange }: { value: StationViewMode; onChange: (m: StationViewMode) => void }) {
   return (
