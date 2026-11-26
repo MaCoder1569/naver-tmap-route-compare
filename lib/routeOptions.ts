@@ -1,22 +1,14 @@
 /**
  * 경로 옵션 버튼 ↔ 네이버 `option` / TMAP `searchOption` 매핑의 **유일한 출처** (DESIGN 3.5).
- * 한쪽에만 있는 옵션은 다른 쪽 값을 비워 둔다. 버튼 줄("같이 비교"/"네이버만"/"TMAP만")은 이 목록에서 만든다.
+ * 한쪽에만 있는 옵션은 다른 쪽 값을 비워 둔다. 버튼 줄("같이 비교"/"네이버"/"TMAP")은 이 목록에서 만든다.
  */
 import type { Provider } from "@/lib/types";
 
-export type RouteOptionId =
-  | "recommend"
-  | "fast"
-  | "free"
-  | "comfort"
-  | "beginner"
-  | "highway"
-  | "shortest"
-  | "avoidCarOnly";
+export type RouteOptionId = "recommend" | "free" | "bigRoad" | "fast" | "highway" | "shortest";
 
 export interface RouteOptionDef {
   id: RouteOptionId;
-  /** 버튼 문구 */
+  /** 버튼 문구 — 각 앱 화면의 옵션 이름을 따른다 */
   label: string;
   /** 네이버 Directions 5 option 코드 */
   naver?: string;
@@ -27,21 +19,31 @@ export interface RouteOptionDef {
   note?: string;
 }
 
+/**
+ * 2026-11-26 앱 기준으로 정리 (사용자 요청):
+ * - 네이버지도 앱: 추천 · 큰길우선 · 거리우선 · 무료우선
+ * - TMAP 앱: 추천 · 시간 · 고속도로 · 거리 · 무료
+ * 두 앱에 다 있고 두 API에도 있는 것만 "같이 비교"(추천·무료).
+ * 네이버 API(Directions 5)에는 거리 옵션이 없어 "거리"는 TMAP 줄에만 있다.
+ * 네이버 API의 trafast(실시간 빠른 길)·traavoidcaronly(자동차 전용 도로 회피)는 앱에 없는 옵션이라 쓰지 않는다.
+ */
 export const ROUTE_OPTIONS: readonly RouteOptionDef[] = [
   { id: "recommend", label: "추천", naver: "traoptimal", tmap: "0", verified: true },
-  { id: "fast", label: "시간", naver: "trafast", tmap: "2", verified: true },
   { id: "free", label: "무료", naver: "traavoidtoll", tmap: "1", verified: true },
-  // "큰길": 네이버 tracomfort(서울역→강남역 15.8km·46분)와 TMAP 3(11.7km·35분)이 성격이 달라
-  // 공통 버튼으로 묶지 않고 앱별 줄에 따로 둔다 (2026-11-25, DESIGN 3.5)
-  { id: "comfort", label: "편한길", naver: "tracomfort", verified: true },
-  { id: "beginner", label: "큰길(초보)", tmap: "3", verified: true },
+  {
+    id: "bigRoad",
+    label: "큰길",
+    naver: "tracomfort",
+    verified: false,
+    note: "API 이름은 '실시간 편한 길'. 앱의 '큰길우선'과 결과가 다를 수 있음(2026-11-25 서울역→강남역: 앱 39분·11km, API 46분·15.8km)",
+  },
+  { id: "fast", label: "시간", tmap: "2", verified: true },
   { id: "highway", label: "고속도로", tmap: "4", verified: true },
   { id: "shortest", label: "거리", tmap: "10", verified: true },
-  { id: "avoidCarOnly", label: "자동차전용 회피", naver: "traavoidcaronly", verified: true },
 ];
 
-/** 첫 요청에서 네이버를 한 번에 묶어 받아 두는 옵션 (CLAUDE.md 비용 제어) */
-export const NAVER_PREFETCH_OPTIONS: readonly RouteOptionId[] = ["recommend", "fast", "free"];
+/** 첫 요청에서 네이버를 한 번에 묶어 받아 두는 옵션 (CLAUDE.md 비용 제어) — 네이버 옵션 전부라 추가 호출이 없다 */
+export const NAVER_PREFETCH_OPTIONS: readonly RouteOptionId[] = ["recommend", "free", "bigRoad"];
 
 /** 네이버 한 요청에 묶을 수 있는 옵션 수 (3개까지 실제 확인, 2026-11-25) */
 export const NAVER_MAX_OPTIONS_PER_REQUEST = 3;
@@ -71,7 +73,7 @@ export function scopeOf(def: RouteOptionDef): OptionScope {
   return ps.length === 2 ? "both" : ps[0];
 }
 
-/** 버튼 줄: 같이 비교 / 네이버만 / TMAP만 */
+/** 버튼 줄: 같이 비교 / 네이버 / TMAP */
 export function groupOptionsByScope(options: readonly RouteOptionDef[] = ROUTE_OPTIONS): Record<OptionScope, RouteOptionDef[]> {
   const groups: Record<OptionScope, RouteOptionDef[]> = { both: [], naver: [], tmap: [] };
   for (const def of options) groups[scopeOf(def)].push(def);
