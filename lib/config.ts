@@ -267,6 +267,11 @@ export const TRAFFIC = {
   tmapCongestion: { 1: "smooth", 2: "slow", 3: "jam", 4: "jam" },
   tmapRequestParam: { trafficInfo: "Y" },
   verified: { naver: true, tmap: true }, // TMAP: 2026-11-26 배포본에서 앱과 일치(사용자 확인)
+  /**
+   * 지도에 칠할지. 네이버는 큰 도로 몇 개에 도로 하나당 값 하나라 앱과 달라 보여서(2026-11-26 사용자 확인)
+   * 칠하지 않고 "혼잡도 표시 제한" 안내만 띄운다.
+   */
+  display: { naver: false, tmap: true },
   /** 원활은 경로 원래 색 그대로 둔다(네이버 초록과 겹치지 않게). 서행·정체만 덧칠 */
   colors: { slow: "#f59e0b", jam: "#ef4444" },
   /** 덧칠 선은 경로 선보다 이만큼 가늘게 그려 테두리에 경로 색이 남게 한다 */
