@@ -82,7 +82,7 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
 
   const loadStations = (f: FuelType) => {
     setSelectedStation(null);
-    stations.load({ fuel: f, routes: shown.map((r) => ({ provider: r.provider, path: r.path })) });
+    stations.load({ fuel: f, routes: shown.map((r) => ({ provider: r.provider, path: r.path, ...(r.highways ? { highways: r.highways } : {}) })) });
   };
 
   const data = stations.state.data;

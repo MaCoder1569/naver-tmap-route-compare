@@ -68,6 +68,10 @@ export interface RoutePosition {
   distFromRouteM: number;
   /** 출발지 기준 경로상 위치 (m) */
   distAlongRouteM: number;
+  /** 가장 가까운 선분 path[i]~path[i+1] 의 i */
+  segmentIndex: number;
+  /** 진행 방향 기준 어느 쪽인지 (우측통행: 오른쪽이면 차를 돌리지 않고 들를 수 있다) */
+  side: "left" | "right";
 }
 
 /** 한 점이 경로에서 얼마나 떨어져 있고, 경로상 어디쯤인지 */
@@ -76,10 +80,20 @@ export function positionOnRoute(target: LngLat, path: LngLat[]): RoutePosition {
   const line = lineString(path);
   const pt = point(target);
   const nearest = nearestPointOnLine(line, pt, { units: "meters" });
+  const segmentIndex = Math.min(nearest.properties.index as number, path.length - 2);
   return {
     distFromRouteM: pointToLineDistance(pt, line, { units: "meters" }),
     distAlongRouteM: nearest.properties.totalDistance,
+    segmentIndex,
+    side: sideOf(target, path[segmentIndex], path[segmentIndex + 1]),
   };
+}
+
+/** a→b 진행 방향 기준으로 p 가 어느 쪽인지 (짧은 거리라 평면 근사) */
+export function sideOf(p: LngLat, a: LngLat, b: LngLat): "left" | "right" {
+  const kx = Math.cos((a[1] * Math.PI) / 180);
+  const cross = (b[0] - a[0]) * kx * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) * kx;
+  return cross > 0 ? "left" : "right";
 }
 
 /**

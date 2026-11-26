@@ -81,10 +81,12 @@ export const STATION_SEARCH = {
   /** 오피넷 aroundAll 반경. 10km 를 요청해도 5km 안만 돌려줌 (2026-11-25 실측, 최대 4,974m) */
   searchRadiusM: 5_000,
   maxDistFromRouteM: 500,
+  /** 경로 바로 위로 보는 거리: 이 안이면 진행 방향 왼쪽이어도 남긴다 (좌표 오차) */
+  sideToleranceM: 15,
   /** 경로를 따라 덮였는지 검사하는 간격 */
   coverStepM: 500,
   /** 주유소 보기 1회에 부르는 최대 중심점 수 (두 경로 합계). 넘으면 고르게 골라 일부 구간만 조회 */
-  maxCenters: 12,
+  maxCenters: 40,
   concurrency: 5,
   /** 오피넷 일일 한도 (사용자 확인, 2026-11-25) */
   opinetDailyLimit: 300,
@@ -209,6 +211,20 @@ export const DEEPLINK = {
  *   `[시작 index, 끝 index, 혼잡도, 속도]` 가 온다(공식 문서 기준, 실응답 미확인 — verified: false).
  *   혼잡도 0 정보없음, 1 원활, 2 서행, 3 지체, 4 정체.
  */
+/**
+ * 고속도로 구간과 그 구간에서 들를 수 있는 주유소 (2026-11-26, 헬리오시티→안동역 실제 응답으로 확인).
+ * - TMAP 경로 LineString 의 roadType: 0 = 고속국도(중앙·광주원주·중부 고속도로 등), 1 = 도시고속화도로
+ * - 네이버는 구간 정보가 section(주요 도로 이름)뿐이라 이름으로 판단 (예: "중앙고속도로")
+ * - 고속도로 위에서는 같은 방향 휴게소 주유소만 들를 수 있다. 오피넷 이름에 "치악(부산방향)주유소"처럼 방향이 붙고,
+ *   한국도로공사 직영 알뜰은 상표 코드 RTX(고속도로알뜰)
+ */
+export const HIGHWAY = {
+  tmapRoadTypes: [0, 1] as readonly number[],
+  naverSectionName: /고속도로|고속화도로/,
+  stationName: /휴게소|방향\)/,
+  stationBrands: ["고속도로알뜰"] as readonly string[],
+} as const;
+
 export const TRAFFIC = {
   naverCongestion: { 1: "smooth", 2: "slow", 3: "jam" },
   tmapCongestion: { 1: "smooth", 2: "slow", 3: "jam", 4: "jam" },

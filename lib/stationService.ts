@@ -3,17 +3,17 @@
  * 두 경로를 함께 덮는 중심점마다 오피넷 반경 5km 조회 → ID 중복 제거 → 경로별로 500m 안만 남겨 경로상 위치 순 정렬.
  * 오피넷 하루 한도 때문에 중심점 수를 제한하고, 하루 호출 수를 세어 예산을 넘으면 부르지 않는다.
  */
-import { CACHE_TTL_MS, PROVIDER_TIMEOUT_MS, STATION_SEARCH } from "@/lib/config";
+import { CACHE_TTL_MS, HIGHWAY, PROVIDER_TIMEOUT_MS, STATION_SEARCH } from "@/lib/config";
 import { TtlCache, type Clock } from "@/lib/cache";
 import { coverCenters, positionOnRoute, roundCoord } from "@/lib/geo";
 import { normalizeOpinetAround, type OpinetStation } from "@/lib/normalize";
 import { withTimeout } from "@/lib/routeService";
-import type { FuelType, GasStation, LngLat, Provider, RouteStations } from "@/lib/types";
+import type { FuelType, GasStation, LngLat, PathSpan, Provider, RouteStations } from "@/lib/types";
 
 export type OpinetProvider = (center: LngLat, fuel: FuelType, signal: AbortSignal) => Promise<unknown>;
 
 export interface StationRequest {
-  routes: { provider: Provider; path: LngLat[] }[];
+  routes: { provider: Provider; path: LngLat[]; highways?: PathSpan[] }[];
   fuel: FuelType;
 }
 
@@ -82,11 +82,25 @@ async function mapPool<T, R>(items: T[], limit: number, fn: (item: T) => Promise
   return out;
 }
 
-export function stationsAlong(path: LngLat[], stations: OpinetStation[], fuel: FuelType): GasStation[] {
+/** 고속도로에서 들를 수 있는 주유소 (휴게소·방향 표기·도로공사 알뜰) */
+export function isHighwayStation(s: Pick<OpinetStation, "name" | "brand">): boolean {
+  return HIGHWAY.stationName.test(s.name) || HIGHWAY.stationBrands.includes(s.brand);
+}
+
+/**
+ * 경로에서 "가는 길에" 들를 수 있는 주유소만 (2026-11-26 사용자: TMAP 처럼 반대쪽·근처일 뿐인 곳은 빼기).
+ * - 경로 500m 안
+ * - 진행 방향 오른쪽 (우측통행이라 왼쪽은 차를 돌려야 한다). 경로 바로 위(sideToleranceM 안)는 방향을 따지지 않는다
+ * - 고속도로 구간이면 같은 방향 휴게소 주유소만 (고속도로 옆 일반도로 주유소는 나가야 들를 수 있다)
+ */
+export function stationsAlong(path: LngLat[], stations: OpinetStation[], fuel: FuelType, highways: PathSpan[] = []): GasStation[] {
   const out: GasStation[] = [];
   for (const s of stations) {
-    const { distFromRouteM, distAlongRouteM } = positionOnRoute([s.lng, s.lat], path);
+    const { distFromRouteM, distAlongRouteM, segmentIndex, side } = positionOnRoute([s.lng, s.lat], path);
     if (distFromRouteM > STATION_SEARCH.maxDistFromRouteM) continue;
+    if (side === "left" && distFromRouteM > STATION_SEARCH.sideToleranceM) continue;
+    const onHighway = highways.some((h) => segmentIndex >= h.from && segmentIndex < h.to);
+    if (onHighway && !isHighwayStation(s)) continue;
     out.push({
       id: s.id,
       name: s.name,
@@ -151,7 +165,7 @@ export function createStationService(provider: OpinetProvider, opts: StationServ
     for (const s of ok.flatMap((r) => r.value)) unique.set(s.id, s);
 
     return {
-      routes: req.routes.map((r) => ({ provider: r.provider, stations: stationsAlong(r.path, [...unique.values()], req.fuel) })),
+      routes: req.routes.map((r) => ({ provider: r.provider, stations: stationsAlong(r.path, [...unique.values()], req.fuel, r.highways) })),
       fuel: req.fuel,
       partial: partial || ok.length < settled.length,
       fetchedAt: new Date(now()).toISOString(),

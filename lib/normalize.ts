@@ -3,9 +3,9 @@
  * 필드는 M1에서 실제 응답(fixtures/)으로 확인한 것만 쓴다.
  */
 import { optionIdFromNaverCode, type RouteOptionId } from "@/lib/routeOptions";
-import { OPINET_BRANDS, OPINET_FUEL_CODES, TRAFFIC } from "@/lib/config";
+import { HIGHWAY, OPINET_BRANDS, OPINET_FUEL_CODES, TRAFFIC } from "@/lib/config";
 import { katecToWgs84 } from "@/lib/geo";
-import type { CongestionLevel, FuelType, LngLat, Place, RouteResult, TrafficSpan } from "@/lib/types";
+import type { CongestionLevel, FuelType, LngLat, PathSpan, Place, RouteResult, TrafficSpan } from "@/lib/types";
 
 export class ProviderResponseError extends Error {
   constructor(message: string) {
@@ -74,6 +74,11 @@ export function buildPathWithTraffic(
   return { path, traffic };
 }
 
+/** 원본 선분마다 표시(true)를 받아, 연속 중복 점을 뺀 경로 인덱스 기준 구간으로 (buildPathWithTraffic 과 같은 규칙) */
+export function flagSpans(raw: LngLat[], segFlag: boolean[]): PathSpan[] {
+  return buildPathWithTraffic(raw, segFlag.map((f) => (f ? "jam" : undefined))).traffic.map(({ from, to }) => ({ from, to }));
+}
+
 function levelFrom(map: Record<number, CongestionLevel>, v: unknown): CongestionLevel | undefined {
   return typeof v === "number" ? map[v] : undefined;
 }
@@ -127,11 +132,30 @@ export function normalizeNaver(raw: unknown): RouteResult[] {
   return results;
 }
 
-function naverPath(path: unknown[], section: unknown): Pick<RouteResult, "path" | "traffic"> {
-  // section 인덱스는 원본 path 기준이라, 잘못된 좌표가 섞여 있으면 혼잡도는 버린다
+function naverPath(path: unknown[], section: unknown): Pick<RouteResult, "path" | "traffic" | "highways"> {
+  // section 인덱스는 원본 path 기준이라, 잘못된 좌표가 섞여 있으면 혼잡도·고속도로 구간은 버린다
   if (!path.every(isLngLat)) return { path: dedupeConsecutive(path.filter(isLngLat)) };
   const built = buildPathWithTraffic(path, naverSegmentLevels(section, path.length));
-  return built.traffic.length ? built : { path: built.path };
+  const highways = flagSpans(path, naverHighwaySegments(section, path.length));
+  return {
+    path: built.path,
+    ...(built.traffic.length ? { traffic: built.traffic } : {}),
+    ...(highways.length ? { highways } : {}),
+  };
+}
+
+/** 이름이 고속도로인 section 의 선분 */
+function naverHighwaySegments(section: unknown, pointCount: number): boolean[] {
+  const seg: boolean[] = new Array(pointCount).fill(false);
+  if (!Array.isArray(section)) return seg;
+  for (const s of section) {
+    if (!isRecord(s) || typeof s.name !== "string" || !HIGHWAY.naverSectionName.test(s.name)) continue;
+    const start = optNum(s.pointIndex);
+    const count = optNum(s.pointCount);
+    if (start === undefined || count === undefined) continue;
+    for (let i = start; i < Math.min(start + count - 1, pointCount - 1); i++) seg[i] = true;
+  }
+  return seg;
 }
 
 /** TMAP 자동차 경로 응답(GeoJSON) → RouteResult. 시간은 이미 초. */
@@ -148,6 +172,7 @@ export function normalizeTmap(raw: unknown, option: RouteOptionId): RouteResult 
 
   const coords: LngLat[] = [];
   const seg: (CongestionLevel | undefined)[] = [];
+  const highway: boolean[] = [];
   for (const f of features) {
     if (!isRecord(f) || !isRecord(f.geometry) || f.geometry.type !== "LineString") continue;
     const line = f.geometry.coordinates;
@@ -168,9 +193,13 @@ export function normalizeTmap(raw: unknown, option: RouteOptionId): RouteResult 
       }
     }
     seg.push(...lv);
+    const roadType = isRecord(f.properties) ? f.properties.roadType : undefined;
+    highway.push(...new Array(pts.length).fill(typeof roadType === "number" && HIGHWAY.tmapRoadTypes.includes(roadType)));
   }
   if (coords.length < 2) throw new ProviderResponseError("TMAP 응답에 경로 좌표가 없습니다.");
   const built = buildPathWithTraffic(coords, seg);
+  // feature 의 마지막 점 → 다음 feature 첫 점 선분은 다음 feature 쪽 표시를 따른다 (같은 좌표면 길이 0이라 버려짐)
+  const highways = flagSpans(coords, highway);
 
   return {
     provider: "tmap",
@@ -181,6 +210,7 @@ export function normalizeTmap(raw: unknown, option: RouteOptionId): RouteResult 
     taxiFare: optNum(p.taxiFare),
     path: built.path,
     ...(built.traffic.length ? { traffic: built.traffic } : {}),
+    ...(highways.length ? { highways } : {}),
   };
 }
 
