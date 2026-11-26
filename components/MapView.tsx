@@ -27,12 +27,12 @@ export const createDefaultAdapter: CreateAdapter = async (el) => {
   const clientId = process.env.NEXT_PUBLIC_NAVER_MAP_CLIENT_ID;
   if (!clientId) return { adapter: new SvgMapAdapter(el), notice: "지도 키가 없어 간이 지도로 보여드려요." };
   try {
-    const { NaverMapAdapter, loadNaverMaps, onNaverAuthFailure, NAVER_AUTH_FAILED_MESSAGE } = await import(
+    const { NaverMapAdapter, loadNaverMaps, onNaverAuthFailure } = await import(
       "@/components/map/NaverMapAdapter"
     );
     return {
       adapter: new NaverMapAdapter(await loadNaverMaps(clientId), el),
-      onFail: (cb) => onNaverAuthFailure(() => cb(`${NAVER_AUTH_FAILED_MESSAGE} 간이 지도로 보여드려요.`)),
+      onFail: (cb) => onNaverAuthFailure((reason) => cb(`${reason} 간이 지도로 보여드려요.`)),
     };
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
@@ -109,7 +109,11 @@ export default function MapView({
       setNotice(n ?? null);
       unsubscribe = onFail?.(async (failNotice) => {
         if (!alive || created !== a) return;
-        a.destroy();
+        try {
+          a.destroy();
+        } catch {
+          // 망가진 지도는 정리 중 오류가 날 수 있다
+        }
         el.replaceChildren();
         const { SvgMapAdapter } = await import("@/components/map/SvgMapAdapter");
         if (!alive) return;

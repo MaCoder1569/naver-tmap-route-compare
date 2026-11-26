@@ -4,6 +4,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import AppLinks, { type OpenApp } from "@/components/AppLinks";
 import CompareBar, { type CompareEntry } from "@/components/CompareBar";
 import FuelToggle from "@/components/FuelToggle";
+import MapErrorBoundary from "@/components/map/MapErrorBoundary";
 import MapView, { type CreateAdapter } from "@/components/MapView";
 import type { MapAdapter } from "@/components/map/MapAdapter";
 import OptionButtons from "@/components/OptionButtons";
@@ -87,38 +88,43 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
       <CompareBar entries={entries} highlight={highlight} onHighlight={setHighlight} />
       {link && shown.length > 0 && <AppLinks providers={shown.map((r) => r.provider)} link={link} open={openApp} />}
       <div ref={mapBox} className="scroll-mt-2">
-        <MapView
-          className="h-[45vh] min-h-64 max-h-[640px] md:h-[55vh]"
-          routes={shown}
-          highlight={highlight}
-          origin={origin}
-          destination={destination}
-          createAdapter={createAdapter}
-          onAdapter={setAdapter}
-        />
+        {/* 지도 쪽 오류가 페이지 전체를 오류 화면으로 바꾸지 않게 */}
+        <MapErrorBoundary className="h-[45vh] min-h-64 max-h-[640px] md:h-[55vh]" resetKey={`${origin}|${destination}`}>
+          <MapView
+            className="h-[45vh] min-h-64 max-h-[640px] md:h-[55vh]"
+            routes={shown}
+            highlight={highlight}
+            origin={origin}
+            destination={destination}
+            createAdapter={createAdapter}
+            onAdapter={setAdapter}
+          />
+        </MapErrorBoundary>
       </div>
       {adapter && data && (
-        <StationLayer
-          adapter={adapter}
-          items={items}
-          fuel={data.fuel}
-          fetchedAt={data.fetchedAt}
-          cheapest={cheapest}
-          cheapestN={cheapestN}
-          selectedId={selectedStation}
-          onSelect={setSelectedStation}
-          renderActions={(item) =>
-            link && (
-              <AppLinks
-                size="sm"
-                via
-                open={openApp}
-                providers={["naver", "tmap"]}
-                link={{ ...link, via: { name: item.station.name, lng: item.station.lng, lat: item.station.lat } }}
-              />
-            )
-          }
-        />
+        <MapErrorBoundary resetKey={`${origin}|${destination}`}>
+          <StationLayer
+            adapter={adapter}
+            items={items}
+            fuel={data.fuel}
+            fetchedAt={data.fetchedAt}
+            cheapest={cheapest}
+            cheapestN={cheapestN}
+            selectedId={selectedStation}
+            onSelect={setSelectedStation}
+            renderActions={(item) =>
+              link && (
+                <AppLinks
+                  size="sm"
+                  via
+                  open={openApp}
+                  providers={["naver", "tmap"]}
+                  link={{ ...link, via: { name: item.station.name, lng: item.station.lng, lat: item.station.lat } }}
+                />
+              )
+            }
+          />
+        </MapErrorBoundary>
       )}
       <OptionButtons
         selected={option}
