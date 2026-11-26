@@ -27,9 +27,9 @@ export interface StationsResponse {
 }
 
 /**
- * 오피넷이 모든 조회 지점에서 빈 목록만 돌려준 경우. 오피넷은 키가 틀리거나 막혀도(하루 한도 초과 등)
- * 오류 대신 빈 목록 {"RESULT":{"OIL":[]}} 을 준다 (2026-11-26 잘못된 키로 직접 확인).
- * 경로 전체에 주유소가 하나도 없을 수는 없으므로 연결 실패로 알린다.
+ * 오피넷 연결 실패. 오피넷은 키가 틀리거나 막혀도(하루 한도 초과 등) 오류 대신 빈 목록 {"RESULT":{"OIL":[]}} 을
+ * 준다 (2026-11-26 잘못된 키로 직접 확인). 모든 조회 지점이 빈 목록이면 따로 평균가로 연결을 확인하고,
+ * 그것도 안 될 때만 이 오류로 알린다 (짧은 경로에 LPG 주유소가 정말 없을 수도 있어서).
  */
 export class OpinetEmptyError extends Error {
   constructor() {
@@ -132,6 +132,8 @@ export interface StationServiceOptions {
   counter?: DailyCounter;
   timeoutMs?: number;
   now?: Clock;
+  /** 모든 조회 지점이 빈 목록일 때 오피넷이 살아 있는지 따로 확인. 없으면 빈 결과를 그대로 돌려준다 */
+  isOpinetUp?: () => Promise<boolean>;
 }
 
 export function createStationService(provider: OpinetProvider, opts: StationServiceOptions = {}) {
@@ -173,7 +175,7 @@ export function createStationService(provider: OpinetProvider, opts: StationServ
       const first = settled[0] as PromiseRejectedResult;
       throw first.reason instanceof Error ? first.reason : new Error(String(first.reason));
     }
-    if (ok.every((r) => r.value.length === 0)) throw new OpinetEmptyError();
+    if (ok.every((r) => r.value.length === 0) && opts.isOpinetUp && !(await opts.isOpinetUp())) throw new OpinetEmptyError();
     const unique = new Map<string, OpinetStation>();
     for (const s of ok.flatMap((r) => r.value)) unique.set(s.id, s);
 

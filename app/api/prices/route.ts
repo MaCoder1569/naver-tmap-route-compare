@@ -1,11 +1,7 @@
 import { CACHE_TTL_MS } from "@/lib/config";
-import { createAvgPriceService } from "@/lib/avgPriceService";
-import { isFixtureMode } from "@/lib/env";
-import { fetchOpinetAvgAll } from "@/lib/providers/opinet";
-import { fixtureOpinetAvgAll } from "@/lib/providers/fixtures";
+import { nationalAvg } from "@/lib/nationalAvg";
 import { DailyBudgetError } from "@/lib/stationService";
 
-const nationalAvg = createAvgPriceService(isFixtureMode() ? () => fixtureOpinetAvgAll() : fetchOpinetAvgAll);
 const maxAge = Math.floor(CACHE_TTL_MS.avgPrice / 1000);
 
 /** 전국 평균가. 모든 사용자에게 같은 값이라 CDN 에도 캐시한다 (오피넷 호출 절약) */

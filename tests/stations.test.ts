@@ -137,12 +137,21 @@ describe("createStationService", () => {
     await expect(createStationService(broken)(req)).rejects.toThrow(/HTTP 500/);
   });
 
-  it("모든 중심점이 빈 목록이면 오피넷 연결 실패 (키가 막히면 오류 대신 빈 목록을 준다)", async () => {
+  it("모든 중심점이 빈 목록이고 오피넷 연결 확인도 안 되면 연결 실패 (키가 막히면 오류 대신 빈 목록을 준다)", async () => {
     // 2026-11-26 잘못된 키로 직접 호출한 응답 모양
     const empty = vi.fn(async () => ({ RESULT: { OIL: [] } }));
-    const err = await createStationService(empty, { cache: new TtlCache<OpinetStation[]>(600_000) })(req).catch((e) => e);
+    const down = createStationService(empty, { cache: new TtlCache<OpinetStation[]>(600_000), isOpinetUp: async () => false });
+    const err = await down(req).catch((e) => e);
     expect(err).toBeInstanceOf(OpinetEmptyError);
     expect(err.message).toMatch(/^오피넷 연결 실패/);
+  });
+
+  it("모든 중심점이 빈 목록이어도 오피넷이 살아 있으면 주유소 없음으로 (짧은 경로의 LPG 등)", async () => {
+    const empty = vi.fn(async () => ({ RESULT: { OIL: [] } }));
+    const up = vi.fn(async () => true);
+    const res = await createStationService(empty, { cache: new TtlCache<OpinetStation[]>(600_000), isOpinetUp: up })({ ...req, fuel: "lpg" as const });
+    expect(up).toHaveBeenCalledTimes(1);
+    expect(res.routes.every((r) => r.stations.length === 0)).toBe(true);
   });
 
   it("하루 예산은 한국 날짜가 바뀌면 초기화", () => {

@@ -1,12 +1,13 @@
 import { isFixtureMode } from "@/lib/env";
 import { fetchOpinetAround } from "@/lib/providers/opinet";
 import { fixtureOpinetAround } from "@/lib/providers/fixtures";
+import { isOpinetUp } from "@/lib/nationalAvg";
 import { RateLimiter, clientIp } from "@/lib/rateLimit";
 import { BadRequestError } from "@/lib/routeRequest";
 import { parseStationRequest } from "@/lib/stationRequest";
 import { DailyBudgetError, createStationService } from "@/lib/stationService";
 
-const findStations = createStationService(isFixtureMode() ? () => fixtureOpinetAround() : fetchOpinetAround);
+const findStations = createStationService(isFixtureMode() ? () => fixtureOpinetAround() : fetchOpinetAround, { isOpinetUp });
 // 주유소 보기는 버튼을 눌렀을 때만 부르므로 비교보다 적게
 const limiter = new RateLimiter(5, 60_000);
 
