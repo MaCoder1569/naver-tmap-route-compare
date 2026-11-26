@@ -27,12 +27,12 @@ export const createDefaultAdapter: CreateAdapter = async (el) => {
   const clientId = process.env.NEXT_PUBLIC_NAVER_MAP_CLIENT_ID;
   if (!clientId) return { adapter: new SvgMapAdapter(el), notice: "지도 키가 없어 간이 지도로 보여드려요." };
   try {
-    const { NaverMapAdapter, loadNaverMaps, onNaverAuthFailure, NAVER_AUTH_FAILED_MESSAGE } = await import(
+    const { NaverMapAdapter, loadNaverMaps, onNaverAuthFailure } = await import(
       "@/components/map/NaverMapAdapter"
     );
     return {
       adapter: new NaverMapAdapter(await loadNaverMaps(clientId), el),
-      onFail: (cb) => onNaverAuthFailure(() => cb(`${NAVER_AUTH_FAILED_MESSAGE} 간이 지도로 보여드려요.`)),
+      onFail: (cb) => onNaverAuthFailure((reason) => cb(`${reason} 간이 지도로 보여드려요.`)),
     };
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
@@ -88,19 +88,32 @@ export default function MapView({
   const drawn = useRef(new Set<string>());
 
   useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
+    const root = ref.current;
+    if (!root) return;
+    // 효과가 다시 돌 때(다시 마운트 등) 이전 지도와 새 지도가 같은 요소를 나눠 쓰지 않게,
+    // 매번 새 칸을 만들어 넘긴다. 이전 지도를 치울 때 새 지도의 DOM 까지 지우는 일을 막는다.
+    const el = document.createElement("div");
+    el.style.cssText = "position:absolute;inset:0";
+    root.appendChild(el);
     let alive = true;
     let created: MapAdapter | null = null;
     let unsubscribe: (() => void) | undefined;
     createAdapter(el).then(({ adapter: a, notice: n, onFail }) => {
-      if (!alive) return a.destroy();
+      if (!alive) {
+        a.destroy();
+        el.remove();
+        return;
+      }
       created = a;
       setAdapter(a);
       setNotice(n ?? null);
       unsubscribe = onFail?.(async (failNotice) => {
         if (!alive || created !== a) return;
-        a.destroy();
+        try {
+          a.destroy();
+        } catch {
+          // 망가진 지도는 정리 중 오류가 날 수 있다
+        }
         el.replaceChildren();
         const { SvgMapAdapter } = await import("@/components/map/SvgMapAdapter");
         if (!alive) return;
@@ -115,6 +128,7 @@ export default function MapView({
       alive = false;
       unsubscribe?.();
       created?.destroy();
+      if (created) el.remove();
       drawn.current.clear();
     };
   }, [createAdapter]);

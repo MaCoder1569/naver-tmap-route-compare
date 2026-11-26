@@ -25,16 +25,25 @@ export const NAVER_AUTH_FAILED_MESSAGE = "네이버 지도 인증에 실패했�
  * 그때도 알 수 있게 실패 여부와 구독자를 모듈에 둔다.
  */
 let authFailed = false;
-const authFailureListeners = new Set<() => void>();
+const authFailureListeners = new Set<(reason: string) => void>();
 
-/** 네이버 지도 인증 실패를 구독한다. 이미 실패했으면 바로 부른다. 구독 해제 함수를 돌려준다. */
-export function onNaverAuthFailure(cb: () => void): () => void {
+/**
+ * 네이버 지도를 못 쓰게 된 것(인증 실패, SDK 호출 오류)을 구독한다. 이유 문구를 넘긴다.
+ * 인증이 이미 실패했으면 바로 부른다. 구독 해제 함수를 돌려준다.
+ */
+export function onNaverAuthFailure(cb: (reason: string) => void): () => void {
   if (authFailed) {
-    cb();
+    cb(NAVER_AUTH_FAILED_MESSAGE);
     return () => {};
   }
   authFailureListeners.add(cb);
   return () => authFailureListeners.delete(cb);
+}
+
+/** 지도를 쓰다가 SDK 호출이 터졌을 때: 구독자에게 알려 간이 지도로 바꾸게 한다 (다음 로딩은 막지 않는다) */
+function reportNaverBroken(reason: string): void {
+  for (const cb of [...authFailureListeners]) cb(reason);
+  authFailureListeners.clear();
 }
 
 /** 테스트용: 모듈 상태 초기화 */
@@ -63,8 +72,7 @@ export function loadNaverMaps(clientId: string): Promise<NaverMaps> {
       clearTimeout(timer);
       authFailed = true;
       fail(NAVER_AUTH_FAILED_MESSAGE);
-      for (const cb of [...authFailureListeners]) cb();
-      authFailureListeners.clear();
+      reportNaverBroken(NAVER_AUTH_FAILED_MESSAGE);
     };
     const script = document.createElement("script");
     script.src = `${NAVER_MAP_SDK.url}?${NAVER_MAP_SDK.keyParam}=${encodeURIComponent(clientId)}`;
@@ -104,13 +112,35 @@ export class NaverMapAdapter implements MapAdapter {
     });
   }
 
+  /** 한 번이라도 SDK 호출이 터지면 이 지도는 더 쓰지 않는다 (인증 실패한 지도는 호출마다 오류가 날 수 있다) */
+  private broken = false;
+  /** 치우는 중에는 오류를 알리지 않는다 (이미 바꾸는 중이거나 화면에서 내려가는 중) */
+  private destroying = false;
+
+  /**
+   * SDK 호출을 감싼다. 오류가 화면 전체를 깨뜨리지 않게 삼키고, 간이 지도로 바꾸라고 알린다.
+   * React 효과 안에서 던진 오류는 페이지 전체를 오류 화면으로 바꾸기 때문이다.
+   */
+  private guard<T>(fn: () => T, fallback: T): T {
+    if (this.broken) return fallback;
+    try {
+      return fn();
+    } catch (e) {
+      this.broken = true;
+      console.error("[NaverMapAdapter]", e);
+      if (!this.destroying) reportNaverBroken(`네이버 지도 오류: ${e instanceof Error ? e.message : String(e)}.`);
+      return fallback;
+    }
+  }
+
   private latLng([lng, lat]: LngLat) {
     return new this.maps.LatLng(lat, lng);
   }
 
   drawRoute(id: string, path: LngLat[], style: RouteStyle): void {
+    if (this.broken) return;
     const opts = {
-      path: path.map((p) => this.latLng(p)),
+      path: this.guard(() => path.map((p) => this.latLng(p)), []),
       strokeColor: style.color,
       strokeWeight: style.width,
       strokeOpacity: style.opacity,
@@ -118,18 +148,25 @@ export class NaverMapAdapter implements MapAdapter {
       strokeLineJoin: "round",
       zIndex: style.zIndex,
     };
-    const existing = this.routes.get(id);
-    if (existing) existing.setOptions(opts);
-    else this.routes.set(id, new this.maps.Polyline({ map: this.map, ...opts }));
+    this.guard(() => {
+      const existing = this.routes.get(id);
+      if (existing) existing.setOptions(opts);
+      else this.routes.set(id, new this.maps.Polyline({ map: this.map, ...opts }));
+    }, undefined);
   }
 
   removeRoute(id: string): void {
-    this.routes.get(id)?.setMap(null);
+    const r = this.routes.get(id);
     this.routes.delete(id);
+    this.guard(() => r?.setMap(null), undefined);
   }
 
   addMarker(id: string, position: LngLat, opts: MarkerOptions): void {
     this.removeMarker(id);
+    this.guard(() => this.createMarker(id, position, opts), undefined);
+  }
+
+  private createMarker(id: string, position: LngLat, opts: MarkerOptions): void {
     const marker = new this.maps.Marker({
       map: this.map,
       position: this.latLng(position),
@@ -145,45 +182,55 @@ export class NaverMapAdapter implements MapAdapter {
   removeMarker(id: string): void {
     const m = this.markers.get(id);
     if (!m) return;
-    if (m.listener) this.maps.Event.removeListener(m.listener);
-    m.marker.setMap(null);
     this.markers.delete(id);
+    this.guard(() => {
+      if (m.listener) this.maps.Event.removeListener(m.listener);
+      m.marker.setMap(null);
+    }, undefined);
   }
 
   fitBounds(points: LngLat[], paddingPx = 40): void {
     const b = boundsOf(points);
     if (!b) return;
-    const bounds = new this.maps.LatLngBounds(this.latLng(b[0]), this.latLng(b[1]));
-    this.map.fitBounds(bounds, { top: paddingPx, right: paddingPx, bottom: paddingPx, left: paddingPx });
+    this.guard(() => {
+      const bounds = new this.maps.LatLngBounds(this.latLng(b[0]), this.latLng(b[1]));
+      this.map.fitBounds(bounds, { top: paddingPx, right: paddingPx, bottom: paddingPx, left: paddingPx });
+    }, undefined);
   }
 
   openPopup(position: LngLat, content: HTMLElement): void {
     this.closePopup();
-    this.popup = new this.maps.InfoWindow({
-      content,
-      borderWidth: 0,
-      backgroundColor: "transparent",
-      disableAnchor: true,
-      pixelOffset: new this.maps.Point(0, -12),
-    });
-    this.popup.open(this.map, this.latLng(position));
+    this.guard(() => {
+      this.popup = new this.maps.InfoWindow({
+        content,
+        borderWidth: 0,
+        backgroundColor: "transparent",
+        disableAnchor: true,
+        pixelOffset: new this.maps.Point(0, -12),
+      });
+      this.popup.open(this.map, this.latLng(position));
+    }, undefined);
   }
 
   closePopup(): void {
-    this.popup?.close();
+    const popup = this.popup;
     this.popup = null;
+    this.guard(() => popup?.close(), undefined);
   }
 
   getZoom(): number {
-    return this.map.getZoom();
+    return this.guard(() => this.map.getZoom() as number, 13);
   }
 
   onZoomChange(cb: (zoom: number) => void): () => void {
-    const l = this.maps.Event.addListener(this.map, "zoom_changed", () => cb(this.map.getZoom()));
-    return () => this.maps.Event.removeListener(l);
+    const l = this.guard(() => this.maps.Event.addListener(this.map, "zoom_changed", () => cb(this.getZoom())), null);
+    return () => {
+      if (l) this.guard(() => this.maps.Event.removeListener(l), undefined);
+    };
   }
 
   destroy(): void {
+    this.destroying = true;
     this.closePopup();
     for (const id of [...this.markers.keys()]) this.removeMarker(id);
     for (const id of [...this.routes.keys()]) this.removeRoute(id);
@@ -192,5 +239,6 @@ export class NaverMapAdapter implements MapAdapter {
     } catch {
       // 인증 실패한 지도는 정리 중 오류가 날 수 있다
     }
+    this.broken = true;
   }
 }
