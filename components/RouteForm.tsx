@@ -109,6 +109,11 @@ export default function RouteForm({
   // 경유지 칸은 비워 두면 빼고, 글자를 넣었으면 장소를 골라야 한다
   const middle = stops.slice(1, -1);
   const ready = origin !== null && destination !== null && middle.every((s) => s.place !== null || s.text === "");
+  // 글자는 있는데 장소를 안 고른 칸이 있어도 검색 버튼은 눌리게 두고, 누르면 어느 칸인지 알려 준다 (2026-11-26 사용자 제보:
+  // 경유지를 넣었더니 버튼이 왜 꺼졌는지 알 수 없었음)
+  const unpicked = stops.findIndex((s, i) => s.place === null && (s.text !== "" || roleAt(i, count) !== "waypoint"));
+  const canPress = stops[0].text !== "" && stops[count - 1].text !== "";
+  const [pickError, setPickError] = useState<string | null>(null);
 
   const update = (key: string, patch: Partial<Stop>) =>
     setStops((list) => list.map((s) => (s.key === key ? { ...s, ...patch } : s)));
@@ -116,13 +121,23 @@ export default function RouteForm({
   function edit(key: string, value: string) {
     // 장소를 직접 넣기 시작하면 현재 위치 오류 문구는 지운다 (2026-11-26 사용자 제보)
     setLocateError(null);
-    if (stops.find((s) => s.key === key)?.place) onPlacesChange?.();
-    update(key, { text: value, place: null });
+    setPickError(null);
+    const stop = stops.find((s) => s.key === key);
+    // 고른 장소 이름과 같은 글자가 다시 들어오면(모바일 한글 입력기가 고른 뒤에 입력을 한 번 더 보내는 경우) 고른 장소를 지우지 않는다
+    if (stop?.place && value === stop.place.name) {
+      update(key, { text: value });
+      return;
+    }
+    if (stop?.place) onPlacesChange?.();
+    setStops((list) =>
+      list.map((s) => (s.key !== key ? s : s.place && value === s.place.name ? { ...s, text: value } : { ...s, text: value, place: null })),
+    );
     setActive(key);
   }
 
   function select(key: string, place: Place) {
     setLocateError(null);
+    setPickError(null);
     onPlacesChange?.();
     update(key, { place, text: place.name });
     setActive(null);
@@ -206,7 +221,15 @@ export default function RouteForm({
   }
 
   function compare() {
-    if (!ready || !origin || !destination) return;
+    if (!ready || !origin || !destination) {
+      if (unpicked < 0) return;
+      const stop = stops[unpicked];
+      setPickError(`${labelAt(unpicked, count)}: 검색 결과에서 장소를 골라 주세요`);
+      // 그 칸을 다시 검색해 목록을 보여 준다
+      setActive(stop.key);
+      return;
+    }
+    setPickError(null);
     setLocateError(null);
     setActive(null);
     onCompare?.(origin, destination, middle.map((s) => s.place).filter((p): p is Place => p !== null));
@@ -341,6 +364,11 @@ export default function RouteForm({
         {waypointCount >= WAYPOINTS.max && (
           <p className="mt-1.5 px-1 text-xs text-[#6b7280]">경유지는 {WAYPOINTS.max}개까지 넣을 수 있어요</p>
         )}
+        {pickError && (
+          <p role="alert" className="mt-2 px-1 text-sm text-red-600">
+            {pickError}
+          </p>
+        )}
         {locateError && (
           <p role="alert" className="mt-2 px-1 text-sm text-red-600">
             {locateError}
@@ -349,7 +377,7 @@ export default function RouteForm({
         <button
           type="button"
           className="mt-3 w-full rounded-xl bg-[#111827] py-3 text-base font-semibold text-white disabled:bg-[#e5e7eb] disabled:text-[#9ca3af]"
-          disabled={!ready}
+          disabled={!canPress}
           onClick={compare}
         >
           검색
