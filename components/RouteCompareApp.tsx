@@ -134,7 +134,7 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
           loadOption(id);
         }}
       />
-      {/* 전국 평균가 옆에 주유소 보기. 누르면 유종(기본 경유)·목록이 나온다 (2026-11-26 사용자) */}
+      {/* 전국 평균가(경유·휘발유 두 줄) 옆에 주유소 보기. 누르면 유종(기본 경유)·목록이 나온다 (2026-11-27 사용자, B안) */}
       <div className="flex items-center gap-2 border-t border-[#f3f4f6] pt-3">
         <div className="min-w-0 flex-1">
           {opinetDown ? (

@@ -316,15 +316,15 @@ describe("전국 평균가", () => {
     return stationsFetcher;
   }
 
-  it("주유소 보기를 누르지 않아도 유종 아래에 고른 유종(기본 경유)의 전국 평균가", async () => {
+  it("주유소 보기를 누르지 않아도 경유·휘발유 전국 평균가를 함께 보여 준다", async () => {
     const stationsFetcher = await search(async () => avgRes);
     const bar = await screen.findByLabelText("전국 평균 유가");
-    expect(bar.textContent).toMatch(/전국 평균 11\/26.*경유 1,841원▲0\.03/);
-    expect(bar.textContent).not.toMatch(/휘발유/);
+    expect(bar.textContent).toMatch(/전국 평균11\/26.*경유 1,841원▲0\.03.*휘발유 1,854원▼0\.15/);
+    expect(bar.textContent).not.toMatch(/LPG/);
     expect(stationsFetcher).not.toHaveBeenCalled();
   });
 
-  it("유종을 바꾸면 평균가가 바로 바뀌고 평균가 API는 다시 부르지 않는다", async () => {
+  it("LPG를 고르면 평균가에 LPG 줄이 더해지고 평균가 API는 다시 부르지 않는다", async () => {
     const avgFetcher = vi.fn(async () => avgRes);
     const stationsFetcher = await search(avgFetcher);
     await screen.findByLabelText("전국 평균 유가");
@@ -335,7 +335,7 @@ describe("전국 평균가", () => {
     fireEvent.click(screen.getByRole("radio", { name: "휘발유" }));
     expect(screen.getByLabelText("전국 평균 유가").textContent).toMatch(/휘발유 1,854원▼0\.15/);
     fireEvent.click(screen.getByRole("radio", { name: "LPG" }));
-    expect(screen.getByLabelText("전국 평균 유가").textContent).toMatch(/LPG 1,178원/);
+    expect(screen.getByLabelText("전국 평균 유가").textContent).toMatch(/경유 1,841원.*휘발유 1,854원.*LPG 1,178원/);
     expect(avgFetcher).toHaveBeenCalledTimes(1);
     expect(stationsFetcher.mock.calls.map((c) => c[0].fuel)).toEqual(["diesel", "gasoline", "lpg"]);
   });
