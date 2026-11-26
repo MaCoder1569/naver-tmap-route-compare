@@ -38,7 +38,7 @@ npx vitest run -t "이름"                # 테스트 이름으로 선택
 ## 디렉터리 구조 (DESIGN.md 5장, 예정)
 ```
 app/page.tsx
-app/api/{places,routes,stations}/route.ts
+app/api/{places,reverse,routes,stations,prices}/route.ts
 lib/providers/{naver,tmap,opinet}.ts     # 외부 API 클라이언트(서버 전용)
 lib/normalize.ts                         # 공급사 응답 → RouteResult / GasStation
 lib/geo.ts                               # proj4 KATEC↔WGS84, turf 샘플링·거리
@@ -53,6 +53,7 @@ components/map/{MapAdapter.ts,NaverMapAdapter.ts}
 ```
 브라우저 ──▶ Next.js Route Handlers ──▶ 외부 API
             /api/places   → TMAP POI 검색
+            /api/reverse  → TMAP 리버스 지오코딩 (현재 위치 → 장소 이름)
             /api/routes   → 네이버 Directions 5 + TMAP 경로 (병렬)
             /api/stations → 오피넷 반경 주유소 (경로 샘플링)
 ```

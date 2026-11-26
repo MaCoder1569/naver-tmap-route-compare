@@ -3,9 +3,10 @@
  * M4 장소 입력 화면: 출발·도착 입력(자동완성), 현재 위치, 스왑, 비교 버튼.
  * 비교 결과(카드·지도)는 M5에서 이 자리에 붙인다.
  */
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { PROVIDER_COLORS } from "@/lib/config";
 import BrandTitle from "./BrandTitle";
+import { fetchReverse, type ReverseLookup } from "@/lib/reverseGeocodeClient";
 import { fetchPlaces, usePlaceSearch, type PlaceFetcher } from "@/lib/usePlaceSearch";
 import type { Place } from "@/lib/types";
 
@@ -14,6 +15,7 @@ type Field = "origin" | "destination";
 const LABEL: Record<Field, string> = { origin: "출발", destination: "도착" };
 
 export const CURRENT_LOCATION_ID = "current";
+export const CURRENT_LOCATION_NAME = "현재 위치";
 
 export type Locate = () => Promise<{ lng: number; lat: number }>;
 
@@ -33,6 +35,8 @@ export const browserLocate: Locate = () =>
 export interface RouteFormProps {
   fetcher?: PlaceFetcher;
   locate?: Locate;
+  /** 현재 위치 좌표 → 장소 이름 (예: "헬리오시티"). 못 찾으면 "현재 위치" 그대로 */
+  reverse?: ReverseLookup;
   onCompare?: (origin: Place, destination: Place) => void;
   /** 출발·도착 선택이 바뀔 때 (비교 결과를 지우는 용도) */
   onPlacesChange?: () => void;
@@ -43,6 +47,7 @@ export interface RouteFormProps {
 export default function RouteForm({
   fetcher = fetchPlaces,
   locate = browserLocate,
+  reverse = fetchReverse,
   onCompare,
   onPlacesChange,
   result,
@@ -52,6 +57,8 @@ export default function RouteForm({
   const [active, setActive] = useState<Field | null>(null);
   const [locating, setLocating] = useState(false);
   const [locateError, setLocateError] = useState<string | null>(null);
+  // 현재 위치를 다시 누르면 앞서 보낸 이름 찾기 응답은 버린다
+  const locateSeq = useRef(0);
 
   // 선택된 장소 이름과 다른 글자를 입력 중일 때만 검색
   const activeQuery = active && texts[active] !== places[active]?.name ? texts[active] : null;
@@ -89,11 +96,21 @@ export default function RouteForm({
   }
 
   async function useCurrentLocation() {
+    const seq = ++locateSeq.current;
     setLocating(true);
     setLocateError(null);
     try {
       const { lng, lat } = await locate();
-      select("origin", { id: CURRENT_LOCATION_ID, name: "현재 위치", address: "", lng, lat });
+      const here: Place = { id: CURRENT_LOCATION_ID, name: CURRENT_LOCATION_NAME, address: "", lng, lat };
+      select("origin", here);
+      setLocating(false);
+      // 바로 "현재 위치"로 채우고, 이름을 찾으면 바꿔 단다 (2026-11-26 사용자 요청). 그 사이 출발지를 바꿨으면 두고,
+      // 못 찾으면 "현재 위치" 그대로 (장애 격리)
+      const found = await reverse(lng, lat);
+      if (!found || seq !== locateSeq.current) return;
+      const named: Place = { ...here, name: found.name, address: found.address };
+      setPlaces((p) => (p.origin === here ? { ...p, origin: named } : p));
+      setTexts((t) => (t.origin === CURRENT_LOCATION_NAME ? { ...t, origin: found.name } : t));
     } catch (e) {
       setLocateError(e instanceof Error ? e.message : String(e));
     } finally {

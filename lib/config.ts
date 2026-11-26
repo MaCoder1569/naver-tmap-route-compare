@@ -28,6 +28,14 @@ export const ENDPOINTS = {
     url: "https://apis.openapi.sk.com/tmap/pois?version=1",
     verified: true, // 2026-11-25 scripts/check-tmap.sh
   },
+  /**
+   * TMAP 리버스 지오코딩 (좌표 → 주소·건물명). 출발지 "현재 위치"를 이름으로 보여주는 데 쓴다 (2026-11-26).
+   * 공식 문서 기준, 실제 응답은 키가 있는 곳에서 scripts/check-tmap.sh 로 확인 전.
+   */
+  tmapReverseGeocode: {
+    url: "https://apis.openapi.sk.com/tmap/geo/reversegeocoding?version=1",
+    verified: false,
+  },
   /** 오피넷 반경 내 주유소 — 2026-11-25 실제 호출로 확인 (scripts/check-opinet.sh) */
   opinetAround: {
     url: "https://www.opinet.co.kr/api/aroundAll.do",
@@ -70,6 +78,17 @@ export const PLACE_SEARCH = {
   count: 8,
   /** 검색어 최대 길이 */
   maxQueryLength: 50,
+} as const;
+
+/** 현재 위치 → 장소 이름 (리버스 지오코딩) */
+export const REVERSE_GEOCODE = {
+  /** TMAP addressType: A10 = 행정동·법정동·도로명 주소를 모두 (공식 문서 기준, 미확인) */
+  addressType: "A10",
+  /** 같은 자리(약 10m)는 캐시에서 */
+  cacheDecimals: 4,
+  cacheTtlMs: 10 * 60 * 1_000,
+  /** IP 당 분당 호출 수 (현재 위치 버튼을 누를 때만 부른다) */
+  maxPerMinute: 10,
 } as const;
 
 /**

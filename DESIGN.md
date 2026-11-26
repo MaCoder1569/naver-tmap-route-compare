@@ -25,7 +25,7 @@
 4. 이 세션 네트워크 정책상 공식 문서를 직접 열지 못함 → 체크리스트(8장) 항목은 착수 전 확인.
 
 ## 2. 기능 요구사항 (MVP)
-- **F1 입력:** 출발/도착 장소 검색 자동완성(TMAP POI) + 현재 위치 + 출발/도착 스왑
+- **F1 입력:** 출발/도착 장소 검색 자동완성(TMAP POI) + 현재 위치 + 출발/도착 스왑. 현재 위치는 먼저 "현재 위치"로 채우고, TMAP 리버스 지오코딩으로 찾은 이름(건물명 → 도로명 주소 → 동·번지, 예: "헬리오시티")으로 바꿔 단다. 못 찾으면 "현재 위치" 그대로(2026-11-26 사용자)
 - **F2 경로 비교:** 네이버·TMAP 병렬 호출, 한쪽 실패해도 다른 쪽 표시
 - **F2-1 경로 옵션 전환 (카드 아래 버튼):** 첫 줄은 공통 옵션 버튼만(“같이 비교” 라벨 없음). 네이버·TMAP 한쪽 옵션 줄은 기본 접힘, 첫 줄 끝 펼침 버튼으로 연다(한쪽 옵션 선택 중엔 펼친 채, 2026-11-26 사용자).
   - **공통 옵션**(두 API에 뜻이 같은 옵션이 있는 것): 추천 · 무료 · 빠른길 (2026-11-26 API 기준으로 확정, 3.5) → 누르면 두 회사의 해당 옵션 경로로 지도·카드가 함께 바뀌어 비교
@@ -117,6 +117,7 @@ interface RouteStations { provider: Provider; stations: GasStation[] }
 
 ### 3.4 서버 API
 - `GET /api/places?q=` → `{places: [{id,name,address,lng,lat}]}` (실패 시 `{places: [], error}`, 300ms 디바운스, 2글자 이상)
+- `GET /api/reverse?lng=&lat=` → `{place: {name, address} | null}` (TMAP 리버스 지오코딩, 현재 위치 버튼을 누를 때 한 번, 좌표 소수 4자리 기준 10분 캐시, IP당 분당 10회. 실패해도 화면은 "현재 위치" 그대로)
 - `POST /api/routes` `{origin, destination}` → `{results: RouteResult[], errors}` (`Promise.allSettled`, 타임아웃 5s, 60s 캐시)
 - `GET /api/prices` → `{date, prices: {diesel|gasoline|lpg|premium: {price, diff}}, fetchedAt}` (전국 평균가, 1시간 캐시)
 - `POST /api/stations` `{routes: [{provider, path}], fuel}` → `{routes: RouteStations[], fuel, partial, fetchedAt}` (두 경로가 조회 중심점을 함께 쓰도록 한 요청으로, IP당 분당 5회)
@@ -183,7 +184,7 @@ interface RouteStations { provider: Provider; stations: GasStation[] }
 ## 5. 디렉터리 구조 (예정)
 ```
 app/page.tsx
-app/api/{places,routes,stations}/route.ts
+app/api/{places,reverse,routes,stations,prices}/route.ts
 lib/providers/{naver,tmap,opinet}.ts
 lib/{normalize,geo,deeplink,cache,rateLimit,routeOptions}.ts   # geo: proj4 KATEC 변환, 샘플링
 components/{PlaceInput,CompareBar,RouteCard,MapView,OptionButtons,StationPopup,StationSheet,FuelToggle}.tsx
@@ -207,6 +208,7 @@ components/map/{MapAdapter.ts,NaverMapAdapter.ts}
 - [x] TMAP 앱키 — SK open API에서 앱 생성 후 **TMAP 상품 사용 신청(Free)** 까지 해야 동작 (신청 전 `403 INVALID_API_KEY`, 신청 직후 몇 분간 경로 API만 403이 이어지다 풀림)
 - [x] TMAP 자동차 경로 `searchOption` 0·1·2·3·4·10 모두 200 응답 (2026-11-25, `scripts/check-tmap.sh`). 서울역→강남역에서 2가 최소시간, 10이 최단거리로 의미와 일치. 응답은 GeoJSON `FeatureCollection`: `features[0].properties`에 `totalTime`(s)·`totalDistance`(m)·`totalFare`·`taxiFare`, 경로 좌표는 `LineString` feature들을 이어 붙임(구간 끝점이 다음 구간 시작점과 중복 → 정규화 때 제거). POI는 `searchPoiInfo.pois.poi[]`의 `name`, `frontLat`/`frontLon`(문자열). 검색 결과가 없으면 본문 없는 **HTTP 204**를 돌려준다(2026-11-25 확인) → 빈 목록으로 처리
 - [ ] TMAP 일일 무료량 (콘솔에서 확인 필요)
+- [ ] TMAP 리버스 지오코딩 `GET /tmap/geo/reversegeocoding?version=1&lat&lon&coordType=WGS84GEO&addressType=A10` — 응답 `addressInfo`의 `buildingName`·`roadName`·`buildingIndex`·`legalDong`·`bunji`·`city_do`·`gu_gun`은 공식 문서 기준 가정(2026-11-26). 키 있는 곳에서 `scripts/check-tmap.sh`로 확인 필요
 - [x] (2026-11-25 결정: 앱별 버튼으로 분리) 네이버 `tracomfort` ↔ TMAP `3 초보`가 "큰길"로 묶어도 될 만큼 비슷한지 실제 경로로 비교 — 서울역→강남역 1건: 네이버 15.8km·46분(다른 옵션보다 4km 우회), TMAP 11.7km·35분(추천과 같은 거리). 표본 1건이라 결론 보류, 경로를 더 비교해 M6 전에 결정. 같은 시각 앱 화면(사용자 캡처): 네이버 앱 "큰길우선" 39분·11km로 API `tracomfort`(46분·15.8km)와 다름 → `tracomfort`가 앱의 "큰길우선"과 같은 옵션인지도 확인 필요
 - [x] 오피넷 API 키 발급, `aroundAll.do` 호출 확인 (2026-11-25, `scripts/check-opinet.sh`) — 파라미터 `code`(키)·`out=json`·`x`·`y`(KATEC)·`radius`(m)·`prodcd`(B027 휘발유)·`sort`. 응답 `RESULT.OIL[]`: `UNI_ID`, `POLL_DIV_CD`(브랜드 코드), `OS_NM`, `PRICE`, `DISTANCE`(m), `GIS_X_COOR`/`GIS_Y_COOR`(KATEC)
 - [x] 오피넷 일일 호출 한도: **하루 300회** (사용자 확인, 2026-11-25). 지금 설계(경로 2개 × 최대 40점 = 비교 1회 최대 80회)로는 하루 3~4번 비교에 한도가 찬다 → M7에서 샘플 수 축소·반경 확대·캐시 재사용 등으로 재설계 필요

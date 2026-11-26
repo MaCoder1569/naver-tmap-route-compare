@@ -20,6 +20,7 @@ import { DEFAULT_OPTION, type RouteOptionId } from "@/lib/routeOptions";
 import { DEFAULT_FUEL, TOP_N, cheapestIds, mergeStations, type StationViewMode } from "@/lib/stationView";
 import type { FuelType, LngLat, Provider, RouteResult } from "@/lib/types";
 import type { PlaceFetcher } from "@/lib/usePlaceSearch";
+import type { ReverseLookup } from "@/lib/reverseGeocodeClient";
 import { keysFor, useRouteCompare, type RoutesFetcher } from "@/lib/useRouteCompare";
 import { useNationalAvg, type AvgPriceFetcher } from "@/lib/useNationalAvg";
 import { useStations, type StationsFetcher } from "@/lib/useStations";
@@ -30,11 +31,12 @@ export interface RouteCompareAppProps {
   stationsFetcher?: StationsFetcher;
   avgFetcher?: AvgPriceFetcher;
   locate?: Locate;
+  reverse?: ReverseLookup;
   createAdapter?: CreateAdapter;
   openApp?: OpenApp;
 }
 
-export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsFetcher, avgFetcher, locate, createAdapter, openApp }: RouteCompareAppProps) {
+export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsFetcher, avgFetcher, locate, reverse, createAdapter, openApp }: RouteCompareAppProps) {
   const { state, compare, loadOption, reset } = useRouteCompare(routesFetcher);
   const stations = useStations(stationsFetcher);
   const { avg, failed: avgFailed } = useNationalAvg(avgFetcher);
@@ -227,6 +229,7 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
     <RouteForm
       fetcher={placeFetcher}
       locate={locate}
+      reverse={reverse}
       result={result}
       onPlacesChange={() => {
         reset();

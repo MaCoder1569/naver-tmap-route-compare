@@ -32,6 +32,7 @@ async function setup(useCurrent = false) {
         routes: [{ provider: "tmap", stations: [{ id: "x", name: "동자동주유소", brand: "SK에너지", lng: 126.972, lat: 37.55, prices: { gasoline: 1800 }, distFromRouteM: 10, distAlongRouteM: 800 }] }],
       })}
       locate={async () => ({ lng: 126.97, lat: 37.55 })}
+      reverse={async () => null}
       createAdapter={create}
       openApp={openApp}
     />,
