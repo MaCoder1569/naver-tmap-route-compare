@@ -1,6 +1,6 @@
 "use client";
 /** 네이버지도 / TMAP 앱으로 길안내 넘기기 (DESIGN F6). */
-import { DEEPLINK, PROVIDER_COLORS } from "@/lib/config";
+import { PROVIDER_COLORS } from "@/lib/config";
 import { APP_NAME, detectPlatform, openRouteInApp, type RouteLink } from "@/lib/deeplink";
 import type { Provider } from "@/lib/types";
 
@@ -43,8 +43,8 @@ export default function AppLinks({ providers, link, via = false, open = browserO
             className={`${h} rounded-xl px-2 font-semibold whitespace-nowrap text-white`}
             style={{ backgroundColor: PROVIDER_COLORS[p] }}
           >
-            {APP_NAME[p]}
-            {p === "naver" ? "로" : "으로"} {via ? (DEEPLINK[p].viaSupported ? "들러서 안내" : "주유소까지") : "안내"}
+            {/* 주유소 팝업은 좁아서 짧게 (2026-11-26 사용자) */}
+            {via ? `${APP_NAME[p]} 연결` : `${APP_NAME[p]}${p === "naver" ? "로" : "으로"} 안내`}
           </button>
         ))}
       </div>

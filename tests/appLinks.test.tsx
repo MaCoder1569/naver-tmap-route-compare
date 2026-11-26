@@ -79,8 +79,8 @@ describe("앱으로 안내", () => {
     act(() => adapter.addMarker.mock.calls.find((c) => c[0] === "station:x")![2].onClick!());
     await waitFor(() => expect(adapter.openPopup).toHaveBeenCalled());
     const el = adapter.openPopup.mock.calls.at(-1)![1] as HTMLElement;
-    expect(within(el).getByRole("button", { name: "네이버지도로 들러서 안내" })).toBeTruthy();
-    const btn = await waitFor(() => within(el).getByRole("button", { name: "TMAP으로 주유소까지" }));
+    expect(within(el).getByRole("button", { name: "네이버지도 연결" })).toBeTruthy();
+    const btn = await waitFor(() => within(el).getByRole("button", { name: "TMAP 연결" }));
     fireEvent.click(btn);
     expect(openApp.mock.calls.at(-1)![1].via).toEqual({ name: "동자동주유소", lng: 126.972, lat: 37.55 });
   });
