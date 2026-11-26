@@ -52,7 +52,7 @@ async function setup() {
     fireEvent.change(screen.getByRole("textbox", { name: label }), { target: { value: p.name } });
     fireEvent.click(await screen.findByRole("button", { name: new RegExp(p.name) }));
   }
-  fireEvent.click(screen.getByRole("button", { name: "경로 비교하기" }));
+  fireEvent.click(screen.getByRole("button", { name: "검색" }));
   await screen.findByRole("button", { name: /TMAP 경로/ });
   return { adapter, stationsFetcher };
 }
@@ -123,7 +123,7 @@ describe("주유소 화면", () => {
       fireEvent.change(screen.getByRole("textbox", { name: label }), { target: { value: p.name } });
       fireEvent.click(await screen.findByRole("button", { name: new RegExp(p.name) }));
     }
-    fireEvent.click(screen.getByRole("button", { name: "경로 비교하기" }));
+    fireEvent.click(screen.getByRole("button", { name: "검색" }));
     fireEvent.click(await screen.findByRole("button", { name: "주유소 보기" }));
     fireEvent.click(screen.getByRole("radio", { name: "휘발유" }));
     expect(stationsFetcher).toHaveBeenCalledTimes(2);
@@ -178,7 +178,7 @@ describe("주유소 화면", () => {
     const { stationsFetcher } = await setup();
     fireEvent.click(screen.getByRole("button", { name: "주유소 보기" }));
     await screen.findByRole("button", { name: "주유소 숨기기" });
-    fireEvent.click(screen.getByRole("button", { name: "경로 비교하기" }));
+    fireEvent.click(screen.getByRole("button", { name: "검색" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "주유소 보기" }).hasAttribute("disabled")).toBe(false));
     fireEvent.click(screen.getByRole("button", { name: "주유소 보기" }));
     await screen.findByRole("button", { name: "주유소 숨기기" });
@@ -206,7 +206,7 @@ describe("주유소 화면", () => {
       fireEvent.change(screen.getByRole("textbox", { name: label }), { target: { value: p.name } });
       fireEvent.click(await screen.findByRole("button", { name: new RegExp(p.name) }));
     }
-    fireEvent.click(screen.getByRole("button", { name: "경로 비교하기" }));
+    fireEvent.click(screen.getByRole("button", { name: "검색" }));
     fireEvent.click(await screen.findByRole("button", { name: "주유소 보기" }));
     await screen.findByRole("button", { name: "주유소 숨기기" });
     // 최저가 TOP5 가 먼저, 기본 선택
@@ -242,7 +242,7 @@ describe("주유소 화면", () => {
       fireEvent.change(screen.getByRole("textbox", { name: label }), { target: { value: p.name } });
       fireEvent.click(await screen.findByRole("button", { name: new RegExp(p.name) }));
     }
-    fireEvent.click(screen.getByRole("button", { name: "경로 비교하기" }));
+    fireEvent.click(screen.getByRole("button", { name: "검색" }));
     fireEvent.click(await screen.findByRole("button", { name: "주유소 보기" }));
     expect((await screen.findByRole("alert")).textContent).toContain("한도가 다 찼어요");
   });
@@ -291,7 +291,7 @@ describe("전국 평균가", () => {
       fireEvent.change(screen.getByRole("textbox", { name: label }), { target: { value: p.name } });
       fireEvent.click(await screen.findByRole("button", { name: new RegExp(p.name) }));
     }
-    fireEvent.click(screen.getByRole("button", { name: "경로 비교하기" }));
+    fireEvent.click(screen.getByRole("button", { name: "검색" }));
     await screen.findByRole("button", { name: /TMAP 경로/ });
     return stationsFetcher;
   }

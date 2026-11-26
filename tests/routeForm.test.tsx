@@ -13,7 +13,7 @@ function fakeFetcher() {
   return vi.fn(async (q: string) => [seoul, gangnam].filter((p) => p.name.startsWith(q.slice(0, 2))));
 }
 
-const compareButton = () => screen.getByRole("button", { name: "경로 비교하기" }) as HTMLButtonElement;
+const compareButton = () => screen.getByRole("button", { name: "검색" }) as HTMLButtonElement;
 
 async function pick(label: string, query: string, name: string) {
   fireEvent.change(screen.getByLabelText(label), { target: { value: query } });
@@ -21,11 +21,11 @@ async function pick(label: string, query: string, name: string) {
 }
 
 describe("RouteForm", () => {
-  it("처음에는 비교 버튼이 꺼져 있고 범례·안내가 보인다", () => {
+  it("처음에는 비교 버튼이 꺼져 있고 범례가 보인다", () => {
     render(<RouteForm fetcher={fakeFetcher()} />);
     expect(compareButton().disabled).toBe(true);
     expect(screen.getByText("네이버")).toBeDefined();
-    expect(screen.getByText(/API 기준 경로/)).toBeDefined();
+    expect(screen.queryByText(/API 기준 경로/)).toBeNull();
   });
 
   it("입력을 멈추면 한 번만 검색한다 (디바운스)", async () => {

@@ -5,6 +5,7 @@
  */
 import { useState, type ReactNode } from "react";
 import { PROVIDER_COLORS } from "@/lib/config";
+import BrandTitle from "./BrandTitle";
 import { fetchPlaces, usePlaceSearch, type PlaceFetcher } from "@/lib/usePlaceSearch";
 import type { Place } from "@/lib/types";
 
@@ -106,8 +107,8 @@ export default function RouteForm({
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 md:max-w-2xl flex-col bg-white text-[#111827]">
-      <header className="px-5 pt-5 pb-3">
-        <h1 className="text-xl font-bold">경로 비교</h1>
+      <header className="px-5 pt-4 pb-3">
+        <BrandTitle />
       </header>
 
       <section className="px-4">
@@ -181,7 +182,7 @@ export default function RouteForm({
           disabled={!ready}
           onClick={compare}
         >
-          경로 비교하기
+          검색
         </button>
       </section>
 
@@ -249,7 +250,6 @@ function EmptyState({ loading }: { loading: boolean }) {
         {loading ? "검색 중…" : "출발지와 도착지를 입력하면 두 앱의 자동차 경로를 비교해요"}
       </p>
       <Legend />
-      <p className="text-xs text-[#9ca3af]">API 기준 경로라 앱의 추천 경로와 다를 수 있어요</p>
     </div>
   );
 }
@@ -275,7 +275,7 @@ function ReadyHint({ origin, destination }: { origin: Place; destination: Place 
       <p className="text-base font-semibold">
         {origin.name} → {destination.name}
       </p>
-      <p className="text-sm text-[#4b5563]">경로 비교하기를 누르면 두 앱의 경로를 지도에 겹쳐 보여드려요</p>
+      <p className="text-sm text-[#4b5563]">검색을 누르면 두 앱의 경로를 지도에 겹쳐 보여드려요</p>
       <Legend />
     </div>
   );

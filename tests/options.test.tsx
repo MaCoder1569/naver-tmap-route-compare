@@ -64,7 +64,7 @@ describe("옵션 전환", () => {
       fireEvent.change(screen.getByRole("textbox", { name: label }), { target: { value: p.name } });
       fireEvent.click(await screen.findByRole("button", { name: new RegExp(p.name) }));
     }
-    fireEvent.click(screen.getByRole("button", { name: "경로 비교하기" }));
+    fireEvent.click(screen.getByRole("button", { name: "검색" }));
     await screen.findByRole("button", { name: /TMAP 경로/ });
     return { fetcher, adapter };
   }

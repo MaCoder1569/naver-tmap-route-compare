@@ -117,7 +117,7 @@ describe("MapView", () => {
     expect(trafficCalls()[0][1]).toEqual(naver.path.slice(slow[0].from, slow[0].to + 1));
     expect(trafficCalls()[0][2]).toMatchObject({ color: TRAFFIC.colors.slow, zIndex: ROUTE_LINE.naver.zIndex + 1 });
     expect(trafficCalls()[0][2].width).toBeLessThan(routeStyle("naver", null).width);
-    expect(screen.getByTestId("traffic-legend").textContent).toContain("정체");
+    expect(screen.queryByTestId("traffic-legend")).toBeNull();
 
     rerender(<MapView {...props} highlight="naver" />);
     expect(trafficCalls()).toHaveLength(slow.length * 2);
@@ -216,7 +216,7 @@ describe("RouteCompareApp", () => {
     );
     await pick("출발지", seoul);
     await pick("도착지", gangnam);
-    fireEvent.click(screen.getByRole("button", { name: "경로 비교하기" }));
+    fireEvent.click(screen.getByRole("button", { name: "검색" }));
 
     expect(routesFetcher).toHaveBeenCalledTimes(1);
     expect(routesFetcher.mock.calls[0][0]).toEqual({ origin: { lng: 126.9707, lat: 37.5547 }, destination: { lng: 127.028, lat: 37.498 } });
@@ -239,10 +239,10 @@ describe("RouteCompareApp", () => {
     );
     await pick("출발지", seoul);
     await pick("도착지", gangnam);
-    fireEvent.click(screen.getByRole("button", { name: "경로 비교하기" }));
+    fireEvent.click(screen.getByRole("button", { name: "검색" }));
     expect((await screen.findByRole("status")).textContent).toContain("TMAP 403");
     expect(screen.getByRole("button", { name: /네이버 경로/ })).toBeDefined();
-    expect(screen.queryByRole("button", { name: /TMAP으로 안내/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /TMAP 연결/ })).toBeNull();
   });
 
   it("장소를 바꾸면 비교 결과가 사라진다", async () => {
@@ -256,7 +256,7 @@ describe("RouteCompareApp", () => {
     );
     await pick("출발지", seoul);
     await pick("도착지", gangnam);
-    fireEvent.click(screen.getByRole("button", { name: "경로 비교하기" }));
+    fireEvent.click(screen.getByRole("button", { name: "검색" }));
     await screen.findByRole("button", { name: /네이버 경로/ });
     fireEvent.click(screen.getByRole("button", { name: "출발지와 도착지 바꾸기" }));
     expect(screen.queryByRole("button", { name: /네이버 경로/ })).toBeNull();

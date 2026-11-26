@@ -8,22 +8,15 @@ import type { FuelType } from "@/lib/types";
 export interface StationPopupProps {
   item: StationItem;
   fuel: FuelType;
-  fetchedAt?: string;
   cheapestFor?: string[];
   onClose?: () => void;
   /** 앱 안내 버튼 등 (M9) */
   actions?: ReactNode;
 }
 
-function timeOf(iso?: string): string | null {
-  if (!iso) return null;
-  return new Intl.DateTimeFormat("ko-KR", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Seoul" }).format(new Date(iso));
-}
-
-export default function StationPopup({ item, fuel, fetchedAt, cheapestFor = [], onClose, actions }: StationPopupProps) {
+export default function StationPopup({ item, fuel, cheapestFor = [], onClose, actions }: StationPopupProps) {
   const { station } = item;
   const price = priceOf(station, fuel);
-  const t = timeOf(fetchedAt);
   return (
     <div className="w-64 max-w-[80vw] rounded-2xl bg-white p-3 text-left text-[#111827] shadow-lg ring-1 ring-black/5" role="dialog" aria-label={station.name}>
       <div className="flex items-start gap-2">
@@ -52,7 +45,6 @@ export default function StationPopup({ item, fuel, fetchedAt, cheapestFor = [], 
           </li>
         ))}
       </ul>
-      {t && <p className="mt-1 text-[11px] text-[#9ca3af]">오피넷 기준 · {t} 조회</p>}
       {actions && <div className="mt-2 flex flex-col gap-1.5">{actions}</div>}
     </div>
   );
