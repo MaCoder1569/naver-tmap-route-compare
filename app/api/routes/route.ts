@@ -38,6 +38,7 @@ export async function POST(request: Request) {
     return Response.json(await getRoutes(req));
   } catch (e) {
     if (e instanceof BadRequestError) return Response.json({ error: e.message }, { status: 400 });
-    throw e;
+    const message = e instanceof Error ? e.message : "경로를 불러오지 못했습니다.";
+    return Response.json({ error: message }, { status: 502 });
   }
 }

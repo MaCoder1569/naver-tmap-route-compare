@@ -19,6 +19,10 @@ export const fetchStations: StationsFetcher = async (body, signal) => {
   });
   const json = (await res.json().catch(() => ({}))) as Partial<StationsResponse> & { error?: string };
   if (!res.ok) throw new Error(json.error ?? `주유소를 불러오지 못했어요. (${res.status})`);
+  // 모양이 다른 응답이 화면을 깨뜨리지 않게
+  if (!Array.isArray(json.routes) || json.routes.some((r) => !r || !Array.isArray(r.stations))) {
+    throw new Error("주유소 응답 형식이 올바르지 않아요.");
+  }
   return json as StationsResponse;
 };
 

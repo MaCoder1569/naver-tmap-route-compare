@@ -116,6 +116,10 @@ interface RouteStations { provider: Provider; stations: GasStation[] }
 - `GET /api/prices` → `{date, prices: {diesel|gasoline|lpg|premium: {price, diff}}, fetchedAt}` (전국 평균가, 1시간 캐시)
 - `POST /api/stations` `{routes: [{provider, path}], fuel}` → `{routes: RouteStations[], fuel, partial, fetchedAt}` (두 경로가 조회 중심점을 함께 쓰도록 한 요청으로, IP당 분당 5회)
 - IP 기준 레이트리밋(분당 10회 비교)으로 유료 과금 폭주 방지
+- 장애 격리(2026-11-26 사용자: "하나 때문에 장애가 번지지 않게, 되는 것만 나오게"): 외부 API마다 실패를 따로 받아 그 부분만 뺀다.
+  - 경로: 한쪽만 실패하면 된 쪽 카드만 크게 두고 실패는 카드 아래 한 줄 안내. 둘 다 실패하면 실패 카드. 앱 안내 버튼·지도도 된 경로만.
+  - 장소 검색 실패는 자동완성 칸 안내만, 주유소 실패는 버튼 아래 안내만, 전국 평균가 실패는 줄을 숨김. 지도 SDK 실패는 간이 지도로.
+  - 서버는 오류를 JSON(`{error}`)으로 돌려주고, 브라우저는 JSON이 아니거나 모양이 다른 응답도 오류 문구로 바꾼다. 평균가 줄·주유소 목록·지도는 각각 오류 경계(`SectionBoundary`, `MapErrorBoundary`) 안에서 그려 화면 오류가 페이지 전체로 번지지 않는다.
 
 ### 3.5 경로 옵션 매핑 (문서 확인 후 확정)
 | 버튼 | 네이버 `option` | TMAP `searchOption` | 표시 |

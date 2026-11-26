@@ -54,7 +54,7 @@ describe("CompareBar", () => {
     expect(onHighlight).toHaveBeenLastCalledWith(null);
   });
 
-  it("한쪽 실패는 실패 카드로 안내하고 배지는 없다", () => {
+  it("한쪽만 실패하면 된 쪽 카드만 두고 실패는 한 줄로, 배지는 없다", () => {
     render(
       <CompareBar
         entries={[{ provider: "naver", result: naver }, { provider: "tmap", error: "5초 안에 응답이 없습니다." }]}
@@ -62,8 +62,21 @@ describe("CompareBar", () => {
         onHighlight={() => {}}
       />,
     );
-    expect(screen.getByRole("alert").textContent).toContain("TMAP 경로를 불러오지 못했어요");
+    expect(screen.getByRole("status").textContent).toContain("TMAP 경로를 불러오지 못했어요 (5초 안에 응답이 없습니다.)");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getAllByRole("button")).toHaveLength(1);
     expect(screen.queryByText(/빠름/)).toBeNull();
+  });
+
+  it("둘 다 실패하면 실패 카드로 안내", () => {
+    render(
+      <CompareBar
+        entries={[{ provider: "naver", error: "네이버 401" }, { provider: "tmap", error: "TMAP 403" }]}
+        highlight={null}
+        onHighlight={() => {}}
+      />,
+    );
+    expect(screen.getAllByRole("alert").map((a) => a.textContent).join()).toMatch(/네이버 401.*TMAP 403/);
   });
 });
 
@@ -200,7 +213,7 @@ describe("RouteCompareApp", () => {
     await waitFor(() => expect(adapter.drawRoute).toHaveBeenCalledTimes(2));
   });
 
-  it("한쪽 공급사 실패 시 다른 쪽은 보이고 실패 카드", async () => {
+  it("한쪽 공급사 실패 시 다른 쪽은 보이고 실패는 한 줄 안내", async () => {
     const { create } = mockAdapter();
     render(
       <RouteCompareApp
@@ -212,8 +225,9 @@ describe("RouteCompareApp", () => {
     await pick("출발지", seoul);
     await pick("도착지", gangnam);
     fireEvent.click(screen.getByRole("button", { name: "경로 비교하기" }));
-    expect((await screen.findByRole("alert")).textContent).toContain("TMAP 403");
+    expect((await screen.findByRole("status")).textContent).toContain("TMAP 403");
     expect(screen.getByRole("button", { name: /네이버 경로/ })).toBeDefined();
+    expect(screen.queryByRole("button", { name: /TMAP으로 안내/ })).toBeNull();
   });
 
   it("장소를 바꾸면 비교 결과가 사라진다", async () => {

@@ -28,7 +28,7 @@ export const fetchRoutes: RoutesFetcher = async (body, signal) => {
   });
   const json = (await res.json().catch(() => ({}))) as Partial<RoutesResponse> & { error?: string };
   if (!res.ok) throw new Error(json.error ?? `경로를 불러오지 못했어요. (${res.status})`);
-  return { results: json.results ?? [], errors: json.errors ?? [] };
+  return { results: Array.isArray(json.results) ? json.results : [], errors: Array.isArray(json.errors) ? json.errors : [] };
 };
 
 export interface Trip {

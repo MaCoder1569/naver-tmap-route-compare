@@ -9,6 +9,7 @@ import MapView, { type CreateAdapter } from "@/components/MapView";
 import NationalAvgBar from "@/components/NationalAvgBar";
 import type { MapAdapter } from "@/components/map/MapAdapter";
 import OptionButtons from "@/components/OptionButtons";
+import SectionBoundary from "@/components/SectionBoundary";
 import RouteForm, { CURRENT_LOCATION_ID, type Locate } from "@/components/RouteForm";
 import StationLayer from "@/components/StationLayer";
 import StationSheet from "@/components/StationSheet";
@@ -107,7 +108,11 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
           />
         </MapErrorBoundary>
       </div>
-      {avg && <NationalAvgBar avg={avg} fuel={fuel} />}
+      {avg && (
+        <SectionBoundary>
+          <NationalAvgBar avg={avg} fuel={fuel} />
+        </SectionBoundary>
+      )}
       {adapter && data && (
         <MapErrorBoundary resetKey={`${origin}|${destination}`}>
           <StationLayer
@@ -172,7 +177,10 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
         </p>
       )}
       {data && (
-        <>
+        <SectionBoundary
+          resetKey={data.fetchedAt}
+          fallback={<p className="px-1 text-sm text-[#6b7280]">주유소 목록을 보여 주지 못했어요. 지도와 경로는 그대로 쓸 수 있어요.</p>}
+        >
           {data.partial && <p className="px-1 text-xs text-[#92400e]">경로가 길어 일부 구간의 주유소만 보여드려요</p>}
           <StationViewToggle value={stationView} onChange={setStationView} />
           <StationSheet
@@ -187,7 +195,7 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
               mapBox.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
             }}
           />
-        </>
+        </SectionBoundary>
       )}
       <p className="px-1 text-xs text-[#9ca3af]">API 기준 경로라 앱의 추천 경로와 다를 수 있어요. 유가는 오피넷 기준이에요.</p>
     </div>
