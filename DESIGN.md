@@ -127,7 +127,7 @@ interface RouteStations { provider: Provider; stations: GasStation[] }
 
 ### 3.6 딥링크
 - 네이버: `nmap://route/car?slat&slng&sname&dlat&dlng&dname&appname=<도메인>` (공식). 주유소 경유: `v1lat&v1lng&v1name`
-- TMAP: `tmap://route?rGoName&rGoX&rGoY` (X=경도, Y=위도), 출발 `rStName/rStX/rStY`, 경유 `rV1Name/rV1X/rV1Y` (비공식 예시, 실기기 검증 필요)
+- TMAP: `tmap://route?goalname&goalx&goaly` (x=경도, y=위도). 공식 문서 없음. 예전 `rGoName/rGoX/rGoY`는 안드로이드에서 무시되고 앱만 열린다는 보고(실사용자도 같은 증상, 2026-11-26)가 있어 `goal*`로 바꿈. 출발 `startname/startx/starty`는 확인 안 됨(무시되면 현재 위치 출발). 경유지 파라미터는 알려진 것이 없어 "주유소 들르기"는 TMAP에서 주유소를 목적지로 안내(버튼: "TMAP으로 주유소까지"). 실기기 확인 필요
 - 출발이 "현재 위치"면 출발 파라미터를 빼서 앱이 현재 위치를 쓰게 한다. 앱은 자기 기준으로 경로를 다시 찾으므로 선택한 옵션까지 넘기지는 않는다.
 - 앱 미설치 시 스토어 폴백: 안드로이드는 `intent://…#Intent;scheme=…;package=…;end`(카카오톡 등 인앱 브라우저도 처리), iOS는 1.5초 뒤 페이지가 그대로 보이면 App Store로 (M9, `lib/deeplink.ts`)
 

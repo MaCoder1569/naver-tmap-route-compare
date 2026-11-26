@@ -21,18 +21,35 @@ describe("deeplink", () => {
     expect(url.searchParams.get("v1lat")).toBe("37.55021");
   });
 
-  it("TMAP: X=경도, Y=위도, 경유지 rV1", () => {
-    const url = new URL(tmapRouteUrl({ start: seoul, destination: gangnam, via: station }).replace("tmap://", "http://x/"));
-    expect(url.searchParams.get("rGoName")).toBe("강남역 2호선");
-    expect(url.searchParams.get("rGoX")).toBe("127.0279629");
-    expect(url.searchParams.get("rGoY")).toBe("37.4980464");
-    expect(url.searchParams.get("rStX")).toBe("126.9691334");
-    expect(url.searchParams.get("rV1Name")).toBe("S-OIL 동자동&주유소");
+  it("TMAP: goalname/goalx(경도)/goaly(위도), 출발은 start*", () => {
+    const url = new URL(tmapRouteUrl({ start: seoul, destination: gangnam }).replace("tmap://", "http://x/"));
+    expect(url.pathname).toBe("/route");
+    expect(url.searchParams.get("goalname")).toBe("강남역 2호선");
+    expect(url.searchParams.get("goalx")).toBe("127.0279629");
+    expect(url.searchParams.get("goaly")).toBe("37.4980464");
+    expect(url.searchParams.get("startname")).toBe("서울역[KTX정차역]");
+    expect(url.searchParams.get("startx")).toBe("126.9691334");
+    expect(url.searchParams.get("rGoX")).toBeNull();
+  });
+
+  it("TMAP: 출발이 없으면 현재 위치, 경유지는 그 지점을 목적지로", () => {
+    const url = new URL(tmapRouteUrl({ destination: gangnam, via: station }).replace("tmap://", "http://x/"));
+    expect(url.searchParams.get("startx")).toBeNull();
+    expect(url.searchParams.get("goalname")).toBe("S-OIL 동자동&주유소");
+    expect(url.searchParams.get("goaly")).toBe("37.55021");
+  });
+
+  it("TMAP 안드로이드 intent 는 route 호스트와 goal* 를 그대로", () => {
+    const navigate = vi.fn();
+    openRouteInApp("tmap", { destination: gangnam }, { ua: "Android", host: "h", navigate, isHidden: () => false, setTimer: vi.fn() });
+    expect(navigate.mock.calls[0][0]).toBe(
+      "intent://route?goalname=%EA%B0%95%EB%82%A8%EC%97%AD%202%ED%98%B8%EC%84%A0&goalx=127.0279629&goaly=37.4980464#Intent;scheme=tmap;package=com.skt.tmap.ku;end",
+    );
   });
 
   it("안드로이드 intent:// 는 패키지를 달아 앱이 없으면 스토어로", () => {
     expect(androidIntentUrl("nmap://route/car?dlat=1", "naver")).toBe("intent://route/car?dlat=1#Intent;scheme=nmap;package=com.nhn.android.nmap;end");
-    expect(androidIntentUrl("tmap://route?rGoX=1", "tmap")).toBe("intent://route?rGoX=1#Intent;scheme=tmap;package=com.skt.tmap.ku;end");
+    expect(androidIntentUrl("tmap://route?goalx=1", "tmap")).toBe("intent://route?goalx=1#Intent;scheme=tmap;package=com.skt.tmap.ku;end");
   });
 
   it("플랫폼 판별 (카카오톡 인앱 포함)", () => {

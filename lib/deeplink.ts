@@ -32,11 +32,14 @@ export function naverRouteUrl({ start, destination, via }: RouteLink, appname: s
   return `${DEEPLINK.naver.url}?${query(p)}`;
 }
 
-/** tmap://route?rGoName&rGoX&rGoY[&rStName&rStX&rStY][&rV1Name&rV1X&rV1Y] (X=경도, Y=위도) */
+/**
+ * tmap://route?goalname&goalx&goaly[&startname&startx&starty] (x=경도, y=위도).
+ * TMAP 은 URL Scheme 경유지를 지원하지 않아(알려진 파라미터 없음) 경유지가 있으면 그 지점을 목적지로 안내한다.
+ */
 export function tmapRouteUrl({ start, destination, via }: RouteLink): string {
-  const p: [string, string][] = [["rGoName", destination.name], ["rGoX", fix(destination.lng)], ["rGoY", fix(destination.lat)]];
-  if (start) p.push(["rStName", start.name], ["rStX", fix(start.lng)], ["rStY", fix(start.lat)]);
-  if (via) p.push(["rV1Name", via.name], ["rV1X", fix(via.lng)], ["rV1Y", fix(via.lat)]);
+  const goal = via ?? destination;
+  const p: [string, string][] = [["goalname", goal.name], ["goalx", fix(goal.lng)], ["goaly", fix(goal.lat)]];
+  if (start) p.push(["startname", start.name], ["startx", fix(start.lng)], ["starty", fix(start.lat)]);
   return `${DEEPLINK.tmap.url}?${query(p)}`;
 }
 
