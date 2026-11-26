@@ -125,6 +125,21 @@ export function segmentPositions(target: LngLat, path: LngLat[]): RoutePosition[
   return out;
 }
 
+/**
+ * 경유지들의 경로상 위치 (m), 요청한 순서대로. 경로가 한 경유지 옆을 여러 번 지나면
+ * 앞 경유지보다 뒤에서 처음 가장 가깝게 지나는 곳을 그 경유지에 들르는 지점으로 본다.
+ */
+export function waypointAlongs(waypoints: LngLat[], path: LngLat[], toleranceM = 30): number[] {
+  let prev = 0;
+  return waypoints.map((w) => {
+    const after = segmentPositions(w, path).filter((p) => p.distAlongRouteM >= prev);
+    if (after.length === 0) return prev;
+    const best = Math.min(...after.map((p) => p.distFromRouteM));
+    prev = after.find((p) => p.distFromRouteM <= best + toleranceM)!.distAlongRouteM;
+    return prev;
+  });
+}
+
 /** a→b 진행 방향 기준으로 p 가 어느 쪽인지 (짧은 거리라 평면 근사) */
 export function sideOf(p: LngLat, a: LngLat, b: LngLat): "left" | "right" {
   const kx = Math.cos((a[1] * Math.PI) / 180);

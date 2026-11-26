@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import RouteForm, { moveItem } from "@/components/RouteForm";
 import { WAYPOINTS } from "@/lib/config";
 import { naverRouteUrl, naverStops, tmapDropsVias, tmapRouteUrl } from "@/lib/deeplink";
-import { segmentPositions } from "@/lib/geo";
+import { segmentPositions, waypointAlongs } from "@/lib/geo";
 import { fetchNaverDirections } from "@/lib/providers/naver";
 import { fetchTmapRoute } from "@/lib/providers/tmap";
 import { BadRequestError, parseRouteRequest } from "@/lib/routeRequest";
@@ -162,6 +162,23 @@ describe("가는 길 주유소: 경유지에 들렀다 같은 길로 돌아올 �
 
   it("한 방향으로만 지나면 예전처럼 왼쪽은 뺀다", () => {
     expect(stationsAlong(out, [north, south], "diesel").map((s) => s.id)).toEqual(["s"]);
+  });
+});
+
+describe("경유지의 경로상 위치", () => {
+  it("같은 길을 오가면 요청 순서대로 앞 경유지 뒤에서 찾는다", () => {
+    // 서→동(B 에서 돌아옴)→서. C 는 가는 길 중간에도 있지만 B 다음 경유지라 돌아오는 길의 지점
+    const path: LngLat[] = [
+      [127.0, 37.5],
+      [127.02, 37.5],
+      [127.0, 37.5],
+    ];
+    const B: LngLat = [127.02, 37.5];
+    const C: LngLat = [127.01, 37.5];
+    const [b, c] = waypointAlongs([B, C], path);
+    expect(c).toBeGreaterThan(b);
+    // 가는 길 C 자리(약 880m)에 있는 주유소는 B 앞이어야 한다
+    expect([b, c].filter((a) => a < 900).length).toBe(0);
   });
 });
 

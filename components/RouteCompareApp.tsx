@@ -15,7 +15,7 @@ import StationLayer from "@/components/StationLayer";
 import StationSheet from "@/components/StationSheet";
 import StationViewToggle from "@/components/StationViewToggle";
 import { tmapDropsVias, type RouteLink } from "@/lib/deeplink";
-import { positionOnRoute } from "@/lib/geo";
+import { waypointAlongs } from "@/lib/geo";
 import { OPINET_DOWN_MESSAGE } from "@/lib/config";
 import { DEFAULT_OPTION, type RouteOptionId } from "@/lib/routeOptions";
 import { DEFAULT_FUEL, TOP_N, cheapestIds, mergeStations, type StationItem, type StationViewMode } from "@/lib/stationView";
@@ -83,14 +83,14 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
     };
   }, [trip]);
 
-  /** 주유소를 들를 때 몇 번째 경유지 뒤에 넣을지: 그 주유소가 있는 경로에서 경유지들의 위치와 비교 */
+  /** 주유소를 들를 때 몇 번째 경유지 뒤에 넣을지: 그 주유소가 있는 경로에서 경유지들의 위치(요청 순서대로 찾음)와 비교 */
   const viaIndexOf = (item: StationItem): number => {
     if (waypoints.length === 0) return 0;
     const route = shown.find((r) => item.along[r.provider] !== undefined && r.path.length >= 2);
     if (!route) return waypoints.length;
     const at = item.along[route.provider]!;
     try {
-      return waypoints.filter((w) => positionOnRoute(w, route.path).distAlongRouteM < at).length;
+      return waypointAlongs(waypoints, route.path).filter((along) => along < at).length;
     } catch {
       return waypoints.length;
     }
