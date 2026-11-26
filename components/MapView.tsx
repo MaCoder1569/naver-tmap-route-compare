@@ -232,7 +232,7 @@ export default function MapView({
       <div ref={ref} className="absolute inset-0" data-testid="map" />
       {routes.some((r) => !TRAFFIC.display[r.provider]) && (
         <p
-          className="pointer-events-none absolute top-2 left-2 rounded-full bg-white/90 px-2.5 py-1 text-[11px] text-[#4b5563] shadow-sm"
+          className="pointer-events-none absolute top-2 left-2 rounded-full bg-white/90 px-2.5 py-1 text-[11px] text-black shadow-sm"
           data-testid="traffic-note"
         >
           네이버는 혼잡도 표시 제한

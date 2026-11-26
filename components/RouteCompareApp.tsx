@@ -203,10 +203,6 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
       )}
       {/* 지도는 맨 아래: 스크롤하다 지도에 걸려 아래로 못 내려가는 일을 막는다 (2026-11-26 사용자) */}
       <div ref={mapBox} className="scroll-mt-2">
-        {shown.some((r) => r.provider === "naver") && (
-          // 네이버 API 혼잡도는 주요 도로 단위라 앱보다 적게 보인다 (2026-11-26 사용자: 굵은 글씨로 알림)
-          <p className="mb-1.5 px-1 text-xs font-bold text-[#374151]">네이버는 주요 도로만 혼잡도가 표시돼요</p>
-        )}
         {/* 지도 쪽 오류가 페이지 전체를 오류 화면으로 바꾸지 않게 */}
         <MapErrorBoundary className="h-[45vh] min-h-64 max-h-[640px] md:h-[55vh]" resetKey={tripKey}>
           <MapView
