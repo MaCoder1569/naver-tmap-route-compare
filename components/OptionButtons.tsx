@@ -1,5 +1,8 @@
 "use client";
-/** 경로 옵션 버튼 줄 (DESIGN F2-1). lib/routeOptions.ts 에서 자동으로 만든다. */
+/** 경로 옵션 버튼 줄 (DESIGN F2-1). lib/routeOptions.ts 에서 자동으로 만든다.
+ * 네이버·TMAP 한쪽 옵션 줄은 기본 접힘, "같이 비교" 줄 끝 펼침 버튼으로 연다 (2026-11-26 사용자).
+ * 한쪽 옵션이 선택돼 있으면 접지 않는다. */
+import { useState } from "react";
 import { PROVIDER_COLORS } from "@/lib/config";
 import { ROUTE_OPTIONS, groupOptionsByScope, type OptionScope, type RouteOptionDef, type RouteOptionId } from "@/lib/routeOptions";
 
@@ -16,10 +19,14 @@ export interface OptionButtonsProps {
 
 export default function OptionButtons({ selected, onSelect, loading = () => false, options = ROUTE_OPTIONS }: OptionButtonsProps) {
   const groups = groupOptionsByScope(options);
+  const [open, setOpen] = useState(false);
+  const hasSingle = groups.naver.length + groups.tmap.length > 0;
+  const singleSelected = [...groups.naver, ...groups.tmap].some((o) => o.id === selected);
+  const expanded = open || singleSelected;
   return (
     <div className="flex flex-col gap-2" role="group" aria-label="경로 옵션">
       {(["both", "naver", "tmap"] as const)
-        .filter((scope) => groups[scope].length > 0)
+        .filter((scope) => groups[scope].length > 0 && (scope === "both" || expanded))
         .map((scope) => (
           <div key={scope} className="flex items-center gap-2">
             <span className="w-16 shrink-0 text-xs font-semibold" style={{ color: ROW_COLOR[scope] }}>
@@ -51,6 +58,20 @@ export default function OptionButtons({ selected, onSelect, loading = () => fals
                 );
               })}
             </div>
+            {scope === "both" && hasSingle && (
+              <button
+                type="button"
+                aria-expanded={expanded}
+                aria-label={expanded ? "네이버·TMAP 옵션 접기" : "네이버·TMAP 옵션 펼치기"}
+                disabled={singleSelected}
+                onClick={() => setOpen(!expanded)}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#d1d5db] text-[#374151] disabled:opacity-40"
+              >
+                <svg aria-hidden viewBox="0 0 20 20" className={`h-4 w-4 transition-transform ${expanded ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M5 8l5 5 5-5" />
+                </svg>
+              </button>
+            )}
           </div>
         ))}
     </div>
