@@ -99,6 +99,25 @@ describe("MapView", () => {
     expect(adapter.removeMarker).toHaveBeenCalledWith("label:naver");
   });
 
+  it("지도를 만든 뒤 인증이 실패하면 간이 지도로 바꿔 경로를 다시 그리고 안내한다", async () => {
+    const { adapter, create } = mockAdapter();
+    let fail: ((notice: string) => void) | undefined;
+    const createWithFail = async (el: HTMLElement) => ({
+      ...(await create(el)),
+      onFail: (cb: (notice: string) => void) => {
+        fail = cb;
+        return () => {};
+      },
+    });
+    render(<MapView routes={[naver, tmap]} highlight={null} origin={[126.97, 37.55]} destination={[127.02, 37.49]} createAdapter={createWithFail} />);
+    await waitFor(() => expect(adapter.drawRoute).toHaveBeenCalledTimes(2));
+    await act(async () => fail!("인증 실패 간이 지도로 보여드려요."));
+    await waitFor(() => expect(screen.getByText("인증 실패 간이 지도로 보여드려요.")).toBeDefined());
+    expect(adapter.destroy).toHaveBeenCalled();
+    const map = screen.getByTestId("map");
+    await waitFor(() => expect(map.querySelectorAll("polyline").length).toBe(2));
+  });
+
   it("겹치는 구간이 보이게 네이버는 굵게 아래, TMAP 은 가늘게 위", () => {
     const n = routeStyle("naver", null);
     const t = routeStyle("tmap", null);

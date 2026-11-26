@@ -13,6 +13,11 @@ export interface AdapterResult {
   adapter: MapAdapter;
   /** 간이 지도로 대신할 때 안내 문구 */
   notice?: string;
+  /**
+   * 지도를 만든 뒤에 못 쓰게 되면(예: 네이버 인증 실패는 SDK 로딩 뒤에 온다) 안내 문구와 함께 알린다.
+   * 구독 해제 함수를 돌려준다.
+   */
+  onFail?: (cb: (notice: string) => void) => () => void;
 }
 export type CreateAdapter = (el: HTMLElement) => Promise<AdapterResult>;
 
@@ -22,8 +27,13 @@ export const createDefaultAdapter: CreateAdapter = async (el) => {
   const clientId = process.env.NEXT_PUBLIC_NAVER_MAP_CLIENT_ID;
   if (!clientId) return { adapter: new SvgMapAdapter(el), notice: "지도 키가 없어 간이 지도로 보여드려요." };
   try {
-    const { NaverMapAdapter, loadNaverMaps } = await import("@/components/map/NaverMapAdapter");
-    return { adapter: new NaverMapAdapter(await loadNaverMaps(clientId), el) };
+    const { NaverMapAdapter, loadNaverMaps, onNaverAuthFailure, NAVER_AUTH_FAILED_MESSAGE } = await import(
+      "@/components/map/NaverMapAdapter"
+    );
+    return {
+      adapter: new NaverMapAdapter(await loadNaverMaps(clientId), el),
+      onFail: (cb) => onNaverAuthFailure(() => cb(`${NAVER_AUTH_FAILED_MESSAGE} 간이 지도로 보여드려요.`)),
+    };
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     return { adapter: new SvgMapAdapter(el), notice: `${msg} 간이 지도로 보여드려요.` };
@@ -82,14 +92,28 @@ export default function MapView({
     if (!el) return;
     let alive = true;
     let created: MapAdapter | null = null;
-    createAdapter(el).then(({ adapter: a, notice: n }) => {
+    let unsubscribe: (() => void) | undefined;
+    createAdapter(el).then(({ adapter: a, notice: n, onFail }) => {
       if (!alive) return a.destroy();
       created = a;
       setAdapter(a);
       setNotice(n ?? null);
+      unsubscribe = onFail?.(async (failNotice) => {
+        if (!alive || created !== a) return;
+        a.destroy();
+        el.replaceChildren();
+        const { SvgMapAdapter } = await import("@/components/map/SvgMapAdapter");
+        if (!alive) return;
+        const fallback = new SvgMapAdapter(el);
+        created = fallback;
+        drawn.current.clear();
+        setAdapter(fallback);
+        setNotice(failNotice);
+      });
     });
     return () => {
       alive = false;
+      unsubscribe?.();
       created?.destroy();
       drawn.current.clear();
     };
