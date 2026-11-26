@@ -5,7 +5,7 @@
  */
 import { CACHE_TTL_MS, HIGHWAY, PROVIDER_TIMEOUT_MS, STATION_SEARCH, OPINET_DOWN_MESSAGE } from "@/lib/config";
 import { TtlCache, type Clock } from "@/lib/cache";
-import { coverCenters, positionOnRoute, roundCoord } from "@/lib/geo";
+import { coverCenters, positionOnRoute, roundCoord, segmentPositions, type RoutePosition } from "@/lib/geo";
 import { normalizeOpinetAround, type OpinetStation } from "@/lib/normalize";
 import { withTimeout } from "@/lib/routeService";
 import type { FuelType, GasStation, LngLat, PathSpan, Provider, RouteStations } from "@/lib/types";
@@ -108,11 +108,23 @@ export function isHighwayStation(s: Pick<OpinetStation, "name" | "brand">): bool
 export function stationsAlong(path: LngLat[], stations: OpinetStation[], fuel: FuelType, highways: PathSpan[] = []): GasStation[] {
   const out: GasStation[] = [];
   for (const s of stations) {
-    const { distFromRouteM, distAlongRouteM, segmentIndex, side } = positionOnRoute([s.lng, s.lat], path);
-    if (distFromRouteM > STATION_SEARCH.maxDistFromRouteM) continue;
-    if (side === "left" && distFromRouteM > STATION_SEARCH.sideToleranceM) continue;
-    const onHighway = highways.some((h) => segmentIndex >= h.from && segmentIndex < h.to);
-    if (onHighway && !isHighwayStation(s)) continue;
+    const nearest = positionOnRoute([s.lng, s.lat], path);
+    if (nearest.distFromRouteM > STATION_SEARCH.maxDistFromRouteM) continue;
+    const canStop = (pos: RoutePosition) => {
+      if (pos.side === "left" && pos.distFromRouteM > STATION_SEARCH.sideToleranceM) return false;
+      const onHighway = highways.some((h) => pos.segmentIndex >= h.from && pos.segmentIndex < h.to);
+      return !onHighway || isHighwayStation(s);
+    };
+    // 가장 가까운 선분에서 못 들르면, 같은 길을 반대로 지나는 다른 구간(경유지 왕복 등)에서 들를 수 있는지 본다
+    const pos = canStop(nearest)
+      ? nearest
+      : segmentPositions([s.lng, s.lat], path).find(
+          (p) =>
+            p.distFromRouteM <= Math.min(STATION_SEARCH.maxDistFromRouteM, nearest.distFromRouteM + STATION_SEARCH.otherPassToleranceM) &&
+            canStop(p),
+        );
+    if (!pos) continue;
+    const { distFromRouteM, distAlongRouteM } = pos;
     out.push({
       id: s.id,
       name: s.name,

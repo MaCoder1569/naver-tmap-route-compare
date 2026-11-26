@@ -1,4 +1,5 @@
 /** /api/routes 요청 본문 검증 */
+import { WAYPOINTS } from "@/lib/config";
 import { isRouteOptionId, type RouteOptionId } from "@/lib/routeOptions";
 import type { RouteRequest } from "@/lib/routeService";
 import type { LngLat } from "@/lib/types";
@@ -28,6 +29,12 @@ export function parseRouteRequest(body: unknown): RouteRequest {
     origin: parsePoint(b.origin, "origin"),
     destination: parsePoint(b.destination, "destination"),
   };
+  if (b.waypoints !== undefined) {
+    if (!Array.isArray(b.waypoints)) throw new BadRequestError("waypoints 는 배열이어야 합니다.");
+    if (b.waypoints.length > WAYPOINTS.max) throw new BadRequestError(`경유지는 최대 ${WAYPOINTS.max}개입니다.`);
+    const waypoints = b.waypoints.map((w, i) => parsePoint(w, `waypoints[${i}]`));
+    if (waypoints.length) req.waypoints = waypoints;
+  }
   if (b.options !== undefined) {
     if (!Array.isArray(b.options) || !b.options.every(isRouteOptionId)) {
       throw new BadRequestError("options 는 경로 옵션 id 배열이어야 합니다.");

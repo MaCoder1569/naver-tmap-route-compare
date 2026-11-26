@@ -20,6 +20,18 @@ route() {
 
 for opt in 0 1 2 3 4 10; do route "$opt"; done
 
+# 경유지 (2026-11-26 추가): 서울역 → 용산역 → 강남역. passList=x,y_x,y (최대 5)
+status=$(curl -sS -o "$TMP" -w "%{http_code}" -X POST "https://apis.openapi.sk.com/tmap/routes?version=1" \
+  -H "appKey: $TMAP_APP_KEY" -H "Content-Type: application/json" \
+  -d "{\"startX\":\"$ORIGIN_LNG\",\"startY\":\"$ORIGIN_LAT\",\"endX\":\"$DEST_LNG\",\"endY\":\"$DEST_LAT\",\"passList\":\"126.9648,37.5298\",\"reqCoordType\":\"WGS84GEO\",\"resCoordType\":\"WGS84GEO\",\"searchOption\":\"0\",\"startName\":\"서울역\",\"endName\":\"강남역\",\"trafficInfo\":\"Y\"}")
+echo "[경유지 searchOption=0] HTTP $status"
+if [[ "$status" == 200 ]]; then
+  jq -c '{summary: (.features[0].properties | {totalTime, totalDistance}), pointTypes: [.features[].properties.pointType // empty] | unique}' "$TMP"
+  save_fixture "$TMP" "$ROOT/fixtures/tmap/route_seoul-yongsan-gangnam_opt0.json"
+else
+  jq -c . "$TMP"
+fi
+
 status=$(curl -sS -o "$TMP" -w "%{http_code}" -G "https://apis.openapi.sk.com/tmap/pois" \
   --data-urlencode "version=1" --data-urlencode "searchKeyword=강남역" --data-urlencode "count=5" \
   -H "appKey: $TMAP_APP_KEY")

@@ -70,6 +70,21 @@ export const RATE_LIMIT = {
   maxRequests: 10,
 } as const;
 
+/**
+ * 경유지 (2026-11-26 사용자: 네이버지도 앱처럼 + 로 계속 추가, − 로 빼기, 순서 바꾸기).
+ * 두 API 공통 한도에 맞춰 최대 5개.
+ * - 네이버 Directions 5: `waypoints=lng,lat|lng,lat` 최대 5개 (공식 문서). 15개는 Directions 15(다른 상품·주소)라 쓰지 않는다.
+ * - TMAP 자동차 경로안내: `passList=x,y_x,y` 최대 5개 (공식 문서 기준). 응답 pointType B1~ 가 경유지.
+ * 경유지 포함 실제 응답은 키가 있는 곳에서 scripts/check-{naver,tmap}.sh 로 확인 전 → verified: false.
+ * 경로 좌표(path)는 경유지를 지나 이어진 한 줄로 오므로 정규화(normalize)는 경유지 없을 때와 같다.
+ */
+export const WAYPOINTS = {
+  max: 5,
+  naverSeparator: "|",
+  tmapSeparator: "_",
+  verified: false,
+} as const;
+
 /** 장소 검색 (DESIGN 3.4) */
 export const PLACE_SEARCH = {
   minQueryLength: 2,
@@ -102,6 +117,11 @@ export const STATION_SEARCH = {
   maxDistFromRouteM: 500,
   /** 경로 바로 위로 보는 거리: 이 안이면 진행 방향 왼쪽이어도 남긴다 (좌표 오차) */
   sideToleranceM: 15,
+  /**
+   * 경로가 한 주유소 옆을 두 번 지날 때(경유지에 들렀다 같은 길로 되돌아오는 등) 가장 가까운 선분보다
+   * 이만큼 더 멀어도 같은 길의 다른 지나감으로 본다 (왕복 차로 폭 정도)
+   */
+  otherPassToleranceM: 50,
   /** 경로를 따라 덮였는지 검사하는 간격 */
   coverStepM: 500,
   /** 주유소 보기 1회에 부르는 최대 중심점 수 (두 경로 합계). 넘으면 고르게 골라 일부 구간만 조회 */
@@ -196,6 +216,8 @@ export const DEEPLINK = {
     iosStore: "https://apps.apple.com/kr/app/id311867728",
     verified: true,
     viaSupported: true,
+    /** nmap://route/car 경유지 v1~v5 (공식 URL Scheme 문서 기준 최대 5개) */
+    maxVias: 5,
   },
   tmap: {
     url: "tmap://route",

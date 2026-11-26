@@ -102,11 +102,19 @@ const pinHtml = (kind: "origin" | "destination") =>
   `<div style="transform:translate(-50%,-50%);width:16px;height:16px;border-radius:50%;box-sizing:border-box;` +
   `border:3px solid #111827;background:${kind === "origin" ? "#fff" : "#111827"};box-shadow:0 0 0 2px #fff"></div>`;
 
+const waypointPinHtml = (n: number) =>
+  `<div style="transform:translate(-50%,-50%);width:18px;height:18px;border-radius:50%;box-sizing:border-box;` +
+  `background:#4b5563;color:#fff;font:700 11px/18px system-ui,sans-serif;text-align:center;box-shadow:0 0 0 2px #fff">${n}</div>`;
+
+const NO_WAYPOINTS: LngLat[] = [];
+
 export interface MapViewProps {
   routes: RouteResult[];
   highlight: Provider | null;
   origin: LngLat;
   destination: LngLat;
+  /** 경유지 (번호 핀) */
+  waypoints?: LngLat[];
   createAdapter?: CreateAdapter;
   /** 지도가 준비되면 (주유소 마커 등 다른 레이어용) */
   onAdapter?: (adapter: MapAdapter | null) => void;
@@ -118,6 +126,7 @@ export default function MapView({
   highlight,
   origin,
   destination,
+  waypoints = NO_WAYPOINTS,
   createAdapter = createDefaultAdapter,
   onAdapter,
   className = "",
@@ -206,23 +215,30 @@ export default function MapView({
     });
     adapter.addMarker("pin:origin", origin, { html: pinHtml("origin"), anchor: [0, 0], zIndex: 400, title: "출발" });
     adapter.addMarker("pin:destination", destination, { html: pinHtml("destination"), anchor: [0, 0], zIndex: 400, title: "도착" });
+    next.add("pin:origin");
+    next.add("pin:destination");
+    waypoints.forEach((w, i) => {
+      const id = `pin:waypoint:${i}`;
+      adapter.addMarker(id, w, { html: waypointPinHtml(i + 1), anchor: [0, 0], zIndex: 400, title: `경유지 ${i + 1}` });
+      next.add(id);
+    });
     for (const id of drawn.current) {
       if (next.has(id)) continue;
       if (id.startsWith("route:") || id.startsWith("traffic:")) adapter.removeRoute(id);
       else adapter.removeMarker(id);
     }
     drawn.current = next;
-  }, [adapter, routes, highlight, origin, destination]);
+  }, [adapter, routes, highlight, origin, destination, waypoints]);
 
   // 경로가 바뀔 때만 화면 맞춤 (강조만 바뀔 때는 그대로)
   const fitKey = useMemo(
-    () => routes.map((r) => `${r.provider}:${r.option}:${r.path.length}`).join("|") + `|${origin}|${destination}`,
-    [routes, origin, destination],
+    () => routes.map((r) => `${r.provider}:${r.option}:${r.path.length}`).join("|") + `|${origin}|${waypoints.join(";")}|${destination}`,
+    [routes, origin, destination, waypoints],
   );
   const fitPoints = useRef<LngLat[]>([]);
   useEffect(() => {
-    fitPoints.current = [origin, destination, ...routes.flatMap((r) => r.path)];
-  }, [routes, origin, destination]);
+    fitPoints.current = [origin, destination, ...waypoints, ...routes.flatMap((r) => r.path)];
+  }, [routes, origin, destination, waypoints]);
   useEffect(() => {
     adapter?.fitBounds(fitPoints.current, 48);
   }, [adapter, fitKey]);

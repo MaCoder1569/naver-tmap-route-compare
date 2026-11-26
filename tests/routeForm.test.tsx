@@ -200,7 +200,7 @@ describe("RouteForm", () => {
     await pick("출발지", "서울역", "서울역");
     await pick("도착지", "강남역", "강남역");
     fireEvent.click(compareButton());
-    expect(onCompare).toHaveBeenCalledWith(seoul, gangnam);
+    expect(onCompare).toHaveBeenCalledWith(seoul, gangnam, []);
   });
 });
 

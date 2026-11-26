@@ -1,6 +1,6 @@
 /** TMAP 자동차 경로안내 클라이언트 (서버 전용). */
 import "server-only";
-import { ENDPOINTS, TRAFFIC } from "@/lib/config";
+import { ENDPOINTS, TRAFFIC, WAYPOINTS } from "@/lib/config";
 import { getServerEnv } from "@/lib/env";
 import { readJson } from "@/lib/providers/http";
 import type { LngLat } from "@/lib/types";
@@ -10,6 +10,7 @@ export async function fetchTmapRoute(
   destination: LngLat,
   searchOption: string,
   signal?: AbortSignal,
+  waypoints: LngLat[] = [],
 ): Promise<unknown> {
   const res = await fetch(ENDPOINTS.tmapRoutes.url, {
     method: "POST",
@@ -26,6 +27,7 @@ export async function fetchTmapRoute(
       reqCoordType: "WGS84GEO",
       resCoordType: "WGS84GEO",
       searchOption,
+      ...(waypoints.length ? { passList: waypoints.map((w) => w.join(",")).join(WAYPOINTS.tmapSeparator) } : {}),
       startName: "출발",
       endName: "도착",
       ...TRAFFIC.tmapRequestParam,
