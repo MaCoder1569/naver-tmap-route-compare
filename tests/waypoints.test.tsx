@@ -16,6 +16,7 @@ import { fetchTmapRoute } from "@/lib/providers/tmap";
 import { BadRequestError, parseRouteRequest } from "@/lib/routeRequest";
 import { createRouteService, type RouteProviders } from "@/lib/routeService";
 import { stationsAlong } from "@/lib/stationService";
+import { normalizeNaver, normalizeTmap } from "@/lib/normalize";
 import type { LngLat, Place } from "@/lib/types";
 import { naverPrefetchFixture } from "./helpers/naverFixture";
 
@@ -279,5 +280,24 @@ describe("입력 화면: 경유지 칸", () => {
     const a = [1, 2, 3];
     expect(moveItem(a, 2, 0)).toEqual([3, 1, 2]);
     expect(moveItem(a, 0, -1)).toBe(a);
+  });
+});
+
+describe("경유지 포함 실응답 (2026-11-26 헬리오시티→원주역→단양역→안동역)", () => {
+  const maxSegM = (path: LngLat[]) =>
+    Math.max(...path.slice(1).map((p, i) => segmentPositions(p, [path[i], p])[0].distAlongRouteM));
+  const near = (a: LngLat, b: LngLat) => Math.hypot((a[0] - b[0]) * 88_000, (a[1] - b[1]) * 111_000) < 1_000;
+
+  it("TMAP: 도착 뒤에 붙는 '경유지와 연결된 가상의 라인'은 경로에서 뺀다 (지도에 직선이 생기던 문제)", () => {
+    const r = normalizeTmap(read("tmap/route_helio-wonju-danyang-andong_opt0.json"), "recommend");
+    expect(near(r.path[r.path.length - 1], [128.6814, 36.5626])).toBe(true);
+    expect(maxSegM(r.path)).toBeLessThan(5_000);
+    expect(r.distanceM).toBe(230_601);
+  });
+
+  it("네이버: 경유지가 있어도 path 는 한 줄로 이어진다", () => {
+    const [r] = normalizeNaver(read("naver/helio-wonju-danyang-andong_traoptimal.json"));
+    expect(near(r.path[r.path.length - 1], [128.6814, 36.5626])).toBe(true);
+    expect(maxSegM(r.path)).toBeLessThan(5_000);
   });
 });

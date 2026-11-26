@@ -228,7 +228,7 @@ components/map/{MapAdapter.ts,NaverMapAdapter.ts}
 - 소요 시간이 앱과 1~2분 다를 수 있음: API(Directions 5·TMAP 경로)는 앱과 탐색 엔진·교통 반영 시점이 달라 생기는 차이. 경로가 같아도 맞출 파라미터가 없다(출발 시각 지정 파라미터 없음). 표시는 초→분 반올림
 - [ ] 약관: 네이버 지도 위 TMAP 경로 표시, 유가 데이터 표시·캐싱 허용 범위
 - [ ] TMAP URL Scheme / 네이버 경유지 파라미터 실기기 검증
-- [ ] 경유지 포함 경로 실응답 (2026-11-26, 공식 문서 기준 구현): 네이버 `waypoints=lng,lat|lng,lat`(최대 5, 응답 guide type 87 = 경유지), TMAP `passList=x,y_x,y`(최대 5, 응답 pointType `B1`~ = 경유지). path 는 경유지를 지나 이어진 한 줄이라 정규화는 그대로. 키가 있는 곳에서 `scripts/check-{naver,tmap}.sh` 의 경유지 호출로 확인 후 `WAYPOINTS.verified` 를 true 로
+- [x] 경유지 포함 경로 실응답 (2026-11-26, 헬리오시티→원주역→단양역→안동역, `fixtures/*/*helio-wonju-danyang-andong*`): 네이버 `waypoints=lng,lat|lng,lat` → path 한 줄, `summary.waypoints[].pointIndex`, guide type 87 = 경유지. TMAP `passList=x,y_x,y` → pointType `B1`·`B2` = 경유지. **TMAP은 도착(E) 뒤에 index 없는 "경유지와 연결된 가상의 라인"(경유지 좌표 → 도로 위 점)을 LineString 으로 덧붙여 보내므로 정규화에서 뺀다**(안 빼면 지도에 도착지→경유지 직선이 생겼다, 사용자 제보)
 
 ## 9. 검증 계획
 - 각 API curl → `/api/routes`로 서울역→강남역 두 결과 확인

@@ -75,14 +75,16 @@ export const RATE_LIMIT = {
  * 두 API 공통 한도에 맞춰 최대 5개.
  * - 네이버 Directions 5: `waypoints=lng,lat|lng,lat` 최대 5개 (공식 문서). 15개는 Directions 15(다른 상품·주소)라 쓰지 않는다.
  * - TMAP 자동차 경로안내: `passList=x,y_x,y` 최대 5개 (공식 문서 기준). 응답 pointType B1~ 가 경유지.
- * 경유지 포함 실제 응답은 키가 있는 곳에서 scripts/check-{naver,tmap}.sh 로 확인 전 → verified: false.
- * 경로 좌표(path)는 경유지를 지나 이어진 한 줄로 오므로 정규화(normalize)는 경유지 없을 때와 같다.
+ * 2026-11-26 실응답 확인(헬리오시티→원주역→단양역→안동역, fixtures 의 helio-wonju-danyang-andong 파일):
+ * - 네이버: path 한 줄, summary.waypoints[{location, distance, duration, pointIndex}], guide type 87 = 경유지
+ * - TMAP: pointType B1·B2 = 경유지. 도착(E) 뒤에 index 없는 "경유지와 연결된 가상의 라인"(경유지 좌표 → 도로 위 점)이
+ *   LineString 으로 붙어 와서 정규화에서 뺀다(안 빼면 도착지에서 경유지로 직선이 그려졌다)
  */
 export const WAYPOINTS = {
   max: 5,
   naverSeparator: "|",
   tmapSeparator: "_",
-  verified: false,
+  verified: true,
 } as const;
 
 /** 장소 검색 (DESIGN 3.4) */
