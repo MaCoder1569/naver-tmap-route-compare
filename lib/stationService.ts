@@ -3,7 +3,7 @@
  * 두 경로를 함께 덮는 중심점마다 오피넷 반경 5km 조회 → ID 중복 제거 → 경로별로 500m 안만 남겨 경로상 위치 순 정렬.
  * 오피넷 하루 한도 때문에 중심점 수를 제한하고, 하루 호출 수를 세어 예산을 넘으면 부르지 않는다.
  */
-import { CACHE_TTL_MS, HIGHWAY, PROVIDER_TIMEOUT_MS, STATION_SEARCH } from "@/lib/config";
+import { CACHE_TTL_MS, HIGHWAY, PROVIDER_TIMEOUT_MS, STATION_SEARCH, OPINET_DOWN_MESSAGE } from "@/lib/config";
 import { TtlCache, type Clock } from "@/lib/cache";
 import { coverCenters, positionOnRoute, roundCoord } from "@/lib/geo";
 import { normalizeOpinetAround, type OpinetStation } from "@/lib/normalize";
@@ -24,6 +24,18 @@ export interface StationsResponse {
   partial: boolean;
   /** 조회 시각 (ISO) */
   fetchedAt: string;
+}
+
+/**
+ * 오피넷이 모든 조회 지점에서 빈 목록만 돌려준 경우. 오피넷은 키가 틀리거나 막혀도(하루 한도 초과 등)
+ * 오류 대신 빈 목록 {"RESULT":{"OIL":[]}} 을 준다 (2026-11-26 잘못된 키로 직접 확인).
+ * 경로 전체에 주유소가 하나도 없을 수는 없으므로 연결 실패로 알린다.
+ */
+export class OpinetEmptyError extends Error {
+  constructor() {
+    super(`${OPINET_DOWN_MESSAGE}: 주유소 정보를 받지 못했어요. 오늘 조회 한도를 넘었거나 오피넷에 문제가 있을 수 있어요.`);
+    this.name = "OpinetEmptyError";
+  }
 }
 
 export class DailyBudgetError extends Error {
@@ -161,6 +173,7 @@ export function createStationService(provider: OpinetProvider, opts: StationServ
       const first = settled[0] as PromiseRejectedResult;
       throw first.reason instanceof Error ? first.reason : new Error(String(first.reason));
     }
+    if (ok.every((r) => r.value.length === 0)) throw new OpinetEmptyError();
     const unique = new Map<string, OpinetStation>();
     for (const s of ok.flatMap((r) => r.value)) unique.set(s.id, s);
 

@@ -250,3 +250,6 @@ export const KATEC_PROJ = {
     "+towgs84=-115.80,474.99,674.11,1.16,-2.31,-1.63,6.43",
   verified: true,
 } as const;
+
+/** 오피넷이 안 될 때 화면·서버 오류가 함께 쓰는 문구. 이 문구로 시작하는 주유소 오류면 주유소 보기를 숨긴다 (2026-11-26 사용자) */
+export const OPINET_DOWN_MESSAGE = "오피넷 연결 실패";

@@ -6,7 +6,7 @@ import { positionOnRoute } from "@/lib/geo";
 import { ProviderResponseError, normalizeNaver, normalizeOpinetAround, normalizeTmap, type OpinetStation } from "@/lib/normalize";
 import { BadRequestError } from "@/lib/routeRequest";
 import { parseStationRequest } from "@/lib/stationRequest";
-import { DailyBudgetError, DailyCounter, createStationService, stationsAlong, type OpinetProvider } from "@/lib/stationService";
+import { DailyBudgetError, DailyCounter, OpinetEmptyError, createStationService, stationsAlong, type OpinetProvider } from "@/lib/stationService";
 
 const read = (p: string) => JSON.parse(readFileSync(new URL(`../fixtures/${p}`, import.meta.url), "utf8"));
 const around5k = read("opinet/around_seoul-station_B027_r10000.json");
@@ -135,6 +135,14 @@ describe("createStationService", () => {
       throw new Error("오피넷 호출 실패 (HTTP 500).");
     });
     await expect(createStationService(broken)(req)).rejects.toThrow(/HTTP 500/);
+  });
+
+  it("모든 중심점이 빈 목록이면 오피넷 연결 실패 (키가 막히면 오류 대신 빈 목록을 준다)", async () => {
+    // 2026-11-26 잘못된 키로 직접 호출한 응답 모양
+    const empty = vi.fn(async () => ({ RESULT: { OIL: [] } }));
+    const err = await createStationService(empty, { cache: new TtlCache<OpinetStation[]>(600_000) })(req).catch((e) => e);
+    expect(err).toBeInstanceOf(OpinetEmptyError);
+    expect(err.message).toMatch(/^오피넷 연결 실패/);
   });
 
   it("하루 예산은 한국 날짜가 바뀌면 초기화", () => {

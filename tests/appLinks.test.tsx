@@ -22,6 +22,7 @@ async function setup(useCurrent = false) {
   const openApp = vi.fn<OpenApp>();
   render(
     <RouteCompareApp
+      avgFetcher={() => new Promise(() => {})}
       placeFetcher={async (q) => [seoul, gangnam].filter((p) => p.name === q)}
       routesFetcher={async () => ({ results: [...naver, tmap], errors: [] })}
       stationsFetcher={async () => ({
