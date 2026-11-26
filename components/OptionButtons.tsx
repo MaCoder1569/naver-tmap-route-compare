@@ -3,7 +3,7 @@
 import { PROVIDER_COLORS } from "@/lib/config";
 import { ROUTE_OPTIONS, groupOptionsByScope, type OptionScope, type RouteOptionDef, type RouteOptionId } from "@/lib/routeOptions";
 
-const ROW_LABEL: Record<OptionScope, string> = { both: "같이 비교", naver: "네이버만", tmap: "TMAP만" };
+const ROW_LABEL: Record<OptionScope, string> = { both: "같이 비교", naver: "네이버", tmap: "TMAP" };
 const ROW_COLOR: Record<OptionScope, string> = { both: "#111827", naver: PROVIDER_COLORS.naver, tmap: PROVIDER_COLORS.tmap };
 
 export interface OptionButtonsProps {

@@ -23,7 +23,8 @@ call() {
   [[ "$status" == 200 ]] && save_fixture "$TMP" "$ROOT/fixtures/naver/$name.json"
 }
 
-# 첫 화면용 3옵션 묶음 (DESIGN 3.5)
+# 첫 화면용 3옵션 묶음 — 실제 앱은 traoptimal:traavoidtoll:tracomfort 로 부른다 (DESIGN 3.5)
+# 픽스처는 기존 두 파일을 합쳐 쓴다(tests/helpers/naverFixture.ts)
 call "traoptimal:trafast:traavoidtoll" "seoul-gangnam_default3"
 # 나머지 옵션
 call "tracomfort:traavoidcaronly" "seoul-gangnam_comfort-avoidcaronly"
