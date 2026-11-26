@@ -267,8 +267,8 @@ function SearchResults({
 
 function EmptyState({ loading }: { loading: boolean }) {
   return (
-    <div className="flex flex-col items-center gap-4 py-10 text-center">
-      <p className="text-sm text-[#4b5563]">
+    <div className="flex flex-col items-center gap-3 pt-1 text-center">
+      <p className="text-sm break-keep text-[#4b5563]">
         {loading ? "검색 중…" : "출발지와 도착지를 입력하면 두 앱의 자동차 경로를 비교해요"}
       </p>
       <Legend />
@@ -293,7 +293,7 @@ function Legend() {
 
 function ReadyHint({ origin, destination }: { origin: Place; destination: Place }) {
   return (
-    <div className="flex flex-col items-center gap-3 py-8 text-center">
+    <div className="flex flex-col items-center gap-3 pt-1 text-center">
       <p className="text-base font-semibold">
         {origin.name} → {destination.name}
       </p>
