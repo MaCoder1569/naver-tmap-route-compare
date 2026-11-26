@@ -42,6 +42,7 @@ async function setup() {
   const stationsFetcher = vi.fn<StationsFetcher>(async (body) => response(body.fuel as "gasoline" | "diesel"));
   render(
     <RouteCompareApp
+      avgFetcher={() => new Promise(() => {})}
       placeFetcher={async (q) => [seoul, gangnam].filter((p) => p.name === q)}
       routesFetcher={routesFetcher}
       stationsFetcher={stationsFetcher}
@@ -113,6 +114,7 @@ describe("주유소 화면", () => {
     );
     render(
       <RouteCompareApp
+        avgFetcher={() => new Promise(() => {})}
         placeFetcher={async (q) => [seoul, gangnam].filter((p) => p.name === q)}
         routesFetcher={async () => ({ results: [...naver, tmap0], errors: [] })}
         stationsFetcher={stationsFetcher}
@@ -212,6 +214,7 @@ describe("주유소 화면", () => {
     const stationsFetcher = vi.fn<StationsFetcher>(async () => many);
     render(
       <RouteCompareApp
+        avgFetcher={() => new Promise(() => {})}
         placeFetcher={async (q) => [seoul, gangnam].filter((p) => p.name === q)}
         routesFetcher={async () => ({ results: [...naver, tmap0], errors: [] })}
         stationsFetcher={stationsFetcher}
@@ -246,6 +249,7 @@ describe("주유소 화면", () => {
     const { create } = mockAdapter();
     render(
       <RouteCompareApp
+        avgFetcher={() => new Promise(() => {})}
         placeFetcher={async (q) => [seoul, gangnam].filter((p) => p.name === q)}
         routesFetcher={async () => ({ results: [...naver, tmap0], errors: [] })}
         stationsFetcher={async () => {
@@ -336,14 +340,38 @@ describe("전국 평균가", () => {
     expect(stationsFetcher.mock.calls.map((c) => c[0].fuel)).toEqual(["diesel", "gasoline", "lpg"]);
   });
 
-  it("평균가를 못 불러와도 나머지는 그대로 동작한다", async () => {
+  it("평균가를 못 불러오면 가격 자리에 오피넷 연결 실패를 띄우고 주유소 보기는 숨긴다 (경로는 그대로)", async () => {
     const stationsFetcher = await search(async () => {
-      throw new Error("오늘 주유소 조회 한도가 다 찼어요.");
+      throw new Error("평균가를 불러오지 못했어요. (502)");
     });
+    expect(await screen.findByText(/오늘 가격: 오피넷 연결 실패/)).toBeDefined();
     expect(screen.queryByLabelText("전국 평균 유가")).toBeNull();
-    expect(screen.queryByRole("alert")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "주유소 보기" }));
-    await screen.findByRole("button", { name: "주유소 숨기기" });
-    expect(stationsFetcher).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: "주유소 보기" })).toBeNull();
+    expect(screen.getByRole("button", { name: /TMAP 경로/ })).toBeDefined();
+    expect(stationsFetcher).not.toHaveBeenCalled();
+  });
+
+  it("주유소 조회가 오피넷 연결 실패로 끝나면 같은 문구로 바꾸고 주유소 보기를 숨긴다", async () => {
+    const { create } = mockAdapter();
+    const stationsFetcher = vi.fn<StationsFetcher>(async () => {
+      throw new Error("오피넷 연결 실패: 주유소 정보를 받지 못했어요.");
+    });
+    render(
+      <RouteCompareApp
+        placeFetcher={async (q) => [seoul, gangnam].filter((p) => p.name === q)}
+        routesFetcher={async () => ({ results: [...naver, tmap0], errors: [] })}
+        stationsFetcher={stationsFetcher}
+        avgFetcher={async () => avgRes}
+        createAdapter={create}
+      />,
+    );
+    for (const [label, p] of [["출발지", seoul], ["도착지", gangnam]] as const) {
+      fireEvent.change(screen.getByRole("textbox", { name: label }), { target: { value: p.name } });
+      fireEvent.click(await screen.findByRole("button", { name: new RegExp(p.name) }));
+    }
+    fireEvent.click(screen.getByRole("button", { name: "검색" }));
+    fireEvent.click(await screen.findByRole("button", { name: "주유소 보기" }));
+    expect(await screen.findByText(/오늘 가격: 오피넷 연결 실패/)).toBeDefined();
+    expect(screen.queryByRole("button", { name: /주유소/ })).toBeNull();
   });
 });

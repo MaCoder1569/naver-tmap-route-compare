@@ -1,11 +1,11 @@
 "use client";
 /** 홈 화면: 장소 입력 → 경로 비교(카드 + 지도) → 옵션 전환 → 주유소. */
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AppLinks, { type OpenApp } from "@/components/AppLinks";
 import CompareBar, { type CompareEntry } from "@/components/CompareBar";
 import FuelToggle from "@/components/FuelToggle";
 import MapErrorBoundary from "@/components/map/MapErrorBoundary";
-import MapView, { type CreateAdapter } from "@/components/MapView";
+import MapView, { preloadDefaultMap, type CreateAdapter } from "@/components/MapView";
 import NationalAvgBar from "@/components/NationalAvgBar";
 import type { MapAdapter } from "@/components/map/MapAdapter";
 import OptionButtons from "@/components/OptionButtons";
@@ -15,6 +15,7 @@ import StationLayer from "@/components/StationLayer";
 import StationSheet from "@/components/StationSheet";
 import StationViewToggle from "@/components/StationViewToggle";
 import type { RouteLink } from "@/lib/deeplink";
+import { OPINET_DOWN_MESSAGE } from "@/lib/config";
 import { DEFAULT_OPTION, type RouteOptionId } from "@/lib/routeOptions";
 import { DEFAULT_FUEL, TOP_N, cheapestIds, mergeStations, type StationViewMode } from "@/lib/stationView";
 import type { FuelType, LngLat, Provider, RouteResult } from "@/lib/types";
@@ -36,7 +37,7 @@ export interface RouteCompareAppProps {
 export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsFetcher, avgFetcher, locate, createAdapter, openApp }: RouteCompareAppProps) {
   const { state, compare, loadOption, reset } = useRouteCompare(routesFetcher);
   const stations = useStations(stationsFetcher);
-  const avg = useNationalAvg(avgFetcher);
+  const { avg, failed: avgFailed } = useNationalAvg(avgFetcher);
   const [option, setOption] = useState<RouteOptionId>(DEFAULT_OPTION);
   const [highlight, setHighlight] = useState<Provider | null>(null);
   const [fuel, setFuel] = useState<FuelType>(DEFAULT_FUEL);
@@ -44,6 +45,11 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
   const [selectedStation, setSelectedStation] = useState<string | null>(null);
   const [adapter, setAdapter] = useState<MapAdapter | null>(null);
   const mapBox = useRef<HTMLDivElement>(null);
+
+  // 검색하기 전에 지도 SDK 를 미리 받아 둔다 (테스트처럼 지도를 직접 주입하면 건너뜀)
+  useEffect(() => {
+    if (!createAdapter) preloadDefaultMap();
+  }, [createAdapter]);
 
   const entries: CompareEntry[] = keysFor(option).map((key) => ({
     provider: key.split(":")[0] as Provider,
@@ -90,6 +96,9 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
   const cheapest = useMemo(() => (data ? cheapestIds(data.routes, data.fuel, 1) : {}), [data]);
   const topIds = useMemo(() => (data ? cheapestIds(data.routes, data.fuel, TOP_N) : {}), [data]);
 
+  // 오피넷이 안 되면 가격 자리에 문구만 두고 주유소 보기는 숨긴다 (2026-11-26 사용자)
+  const opinetDown = avgFailed || Boolean(stations.state.error?.startsWith(OPINET_DOWN_MESSAGE));
+
   const result = origin && destination ? (
     <div className="flex flex-col gap-3">
       <CompareBar entries={entries} highlight={highlight} onHighlight={setHighlight} />
@@ -108,27 +117,33 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
       {/* 전국 평균가 옆에 주유소 보기. 누르면 유종(기본 경유)·목록이 나온다 (2026-11-26 사용자) */}
       <div className="flex items-center gap-2 border-t border-[#f3f4f6] pt-3">
         <div className="min-w-0 flex-1">
-          {avg && (
-            <SectionBoundary>
-              <NationalAvgBar avg={avg} fuel={fuel} />
-            </SectionBoundary>
+          {opinetDown ? (
+            <p className="px-1 text-xs text-[#6b7280]">오늘 가격: {OPINET_DOWN_MESSAGE}로 가격을 불러오지 못했어요</p>
+          ) : (
+            avg && (
+              <SectionBoundary>
+                <NationalAvgBar avg={avg} fuel={fuel} />
+              </SectionBoundary>
+            )
           )}
         </div>
-        <button
-          type="button"
-          disabled={shown.length === 0 || stations.state.loading}
-          onClick={() => {
-            if (data) return clearStations();
-            setFuel(DEFAULT_FUEL);
-            loadStations(DEFAULT_FUEL);
-          }}
-          className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#111827] px-4 text-sm font-semibold text-white disabled:bg-[#e5e7eb] disabled:text-[#9ca3af]"
-        >
-          {stations.state.loading && (
-            <span aria-hidden className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" />
-          )}
-          {stations.state.loading ? "주유소 찾는 중" : data ? "주유소 숨기기" : "주유소 보기"}
-        </button>
+        {(!opinetDown || data) && (
+          <button
+            type="button"
+            disabled={shown.length === 0 || stations.state.loading}
+            onClick={() => {
+              if (data) return clearStations();
+              setFuel(DEFAULT_FUEL);
+              loadStations(DEFAULT_FUEL);
+            }}
+            className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#111827] px-4 text-sm font-semibold text-white disabled:bg-[#e5e7eb] disabled:text-[#9ca3af]"
+          >
+            {stations.state.loading && (
+              <span aria-hidden className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" />
+            )}
+            {stations.state.loading ? "주유소 찾는 중" : data ? "주유소 숨기기" : "주유소 보기"}
+          </button>
+        )}
       </div>
       {(data || stations.state.loading) && (
         <FuelToggle
@@ -140,7 +155,7 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
           }}
         />
       )}
-      {stations.state.error && (
+      {stations.state.error && !opinetDown && (
         <p role="alert" className="px-1 text-sm text-red-600">
           {stations.state.error}
         </p>

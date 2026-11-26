@@ -209,6 +209,7 @@ describe("RouteCompareApp", () => {
     const routesFetcher = vi.fn<RoutesFetcher>(() => new Promise<RoutesResponse>((r) => (resolve = r)));
     render(
       <RouteCompareApp
+        avgFetcher={() => new Promise(() => {})}
         placeFetcher={async (q) => [seoul, gangnam].filter((p) => p.name === q)}
         routesFetcher={routesFetcher}
         createAdapter={create}
@@ -232,6 +233,7 @@ describe("RouteCompareApp", () => {
     const { create } = mockAdapter();
     render(
       <RouteCompareApp
+        avgFetcher={() => new Promise(() => {})}
         placeFetcher={async (q) => [seoul, gangnam].filter((p) => p.name === q)}
         routesFetcher={async () => ({ results: [naver], errors: [{ provider: "tmap", options: ["recommend"], message: "TMAP 403" }] })}
         createAdapter={create}
@@ -249,6 +251,7 @@ describe("RouteCompareApp", () => {
     const { create } = mockAdapter();
     render(
       <RouteCompareApp
+        avgFetcher={() => new Promise(() => {})}
         placeFetcher={async (q) => [seoul, gangnam].filter((p) => p.name === q)}
         routesFetcher={async () => ({ results: [naver, tmap], errors: [] })}
         createAdapter={create}

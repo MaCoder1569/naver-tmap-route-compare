@@ -40,6 +40,19 @@ export const createDefaultAdapter: CreateAdapter = async (el) => {
   }
 };
 
+/**
+ * 첫 화면을 여는 동안 네이버 지도 SDK 를 미리 받아 둔다. 예전엔 검색 결과가 나온 뒤에야 받기 시작해
+ * 첫 검색 때 지도가 늦게 떴다 (2026-11-26 사용자 "처음 로딩이 느리다"). 실패는 여기서 무시하고,
+ * 지도를 그릴 때 기존 처리(간이 지도로 대체)가 그대로 맡는다.
+ */
+export function preloadDefaultMap(): void {
+  const clientId = process.env.NEXT_PUBLIC_NAVER_MAP_CLIENT_ID;
+  if (!clientId || typeof window === "undefined") return;
+  import("@/components/map/NaverMapAdapter")
+    .then(({ loadNaverMaps }) => loadNaverMaps(clientId))
+    .catch(() => {});
+}
+
 /** side = 두 경로를 함께 보여서 나란히 놓으려고 옆으로 옮기는지 */
 export function routeStyle(provider: Provider, highlight: Provider | null, side = false): RouteStyle {
   const base = ROUTE_LINE[provider];
