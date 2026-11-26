@@ -8,9 +8,10 @@ export type PlaceFetcher = (query: string, signal: AbortSignal) => Promise<Place
 
 export const fetchPlaces: PlaceFetcher = async (query, signal) => {
   const res = await fetch(`/api/places?q=${encodeURIComponent(query)}`, { signal });
-  const body = (await res.json()) as { places?: Place[]; error?: string };
-  if (!res.ok) throw new Error(body.error ?? "장소 검색에 실패했어요.");
-  return body.places ?? [];
+  // 서버가 JSON 이 아닌 오류 페이지를 줘도 알아볼 수 있는 문구로
+  const body = (await res.json().catch(() => ({}))) as { places?: Place[]; error?: string };
+  if (!res.ok) throw new Error(body.error ?? `장소 검색에 실패했어요. (${res.status})`);
+  return Array.isArray(body.places) ? body.places : [];
 };
 
 export interface PlaceSearchState {
