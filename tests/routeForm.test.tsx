@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import RouteForm from "@/components/RouteForm";
 import type { Place } from "@/lib/types";
@@ -111,9 +111,42 @@ describe("RouteForm", () => {
   });
 
   it("현재 위치를 출발지로 쓴다", async () => {
-    render(<RouteForm fetcher={fakeFetcher()} locate={async () => ({ lng: 127, lat: 37.5 })} />);
+    render(<RouteForm fetcher={fakeFetcher()} locate={async () => ({ lng: 127, lat: 37.5 })} reverse={async () => null} />);
     fireEvent.click(screen.getByRole("button", { name: "현재 위치" }));
     await waitFor(() => expect((screen.getByLabelText("출발지") as HTMLInputElement).value).toBe("현재 위치"));
+  });
+
+  it("현재 위치 좌표로 찾은 이름(예: 헬리오시티)으로 바꿔 보여준다", async () => {
+    const reverse = vi.fn(async () => ({ name: "헬리오시티", address: "서울 송파구 송파대로 345" }));
+    const onCompare = vi.fn();
+    render(<RouteForm fetcher={fakeFetcher()} locate={async () => ({ lng: 127.1, lat: 37.49 })} reverse={reverse} onCompare={onCompare} />);
+    fireEvent.click(screen.getByRole("button", { name: "현재 위치" }));
+    await waitFor(() => expect((screen.getByLabelText("출발지") as HTMLInputElement).value).toBe("헬리오시티"));
+    expect(reverse).toHaveBeenCalledTimes(1);
+    expect(reverse).toHaveBeenCalledWith(127.1, 37.49);
+    await pick("도착지", "강남역", "강남역");
+    fireEvent.click(compareButton());
+    // 출발지는 여전히 현재 위치 (앱 연결 시 앱이 직접 위치를 잡게)
+    expect(onCompare.mock.calls[0][0]).toMatchObject({ id: "current", name: "헬리오시티", lng: 127.1, lat: 37.49 });
+  });
+
+  it("이름을 못 찾으면 현재 위치 그대로", async () => {
+    render(<RouteForm fetcher={fakeFetcher()} locate={async () => ({ lng: 127, lat: 37.5 })} reverse={async () => null} />);
+    fireEvent.click(screen.getByRole("button", { name: "현재 위치" }));
+    await waitFor(() => expect((screen.getByLabelText("출발지") as HTMLInputElement).value).toBe("현재 위치"));
+    await act(async () => {});
+    expect((screen.getByLabelText("출발지") as HTMLInputElement).value).toBe("현재 위치");
+  });
+
+  it("이름이 오기 전에 출발지를 바꿨으면 덮어쓰지 않는다", async () => {
+    let resolve!: (v: { name: string; address: string }) => void;
+    const reverse = () => new Promise<{ name: string; address: string }>((r) => (resolve = r));
+    render(<RouteForm fetcher={fakeFetcher()} locate={async () => ({ lng: 127, lat: 37.5 })} reverse={reverse} />);
+    fireEvent.click(screen.getByRole("button", { name: "현재 위치" }));
+    await waitFor(() => expect((screen.getByLabelText("출발지") as HTMLInputElement).value).toBe("현재 위치"));
+    await pick("출발지", "서울역", "서울역");
+    await act(async () => resolve({ name: "헬리오시티", address: "" }));
+    expect((screen.getByLabelText("출발지") as HTMLInputElement).value).toBe("서울역");
   });
 
   it("위치 권한이 없으면 안내한다", async () => {

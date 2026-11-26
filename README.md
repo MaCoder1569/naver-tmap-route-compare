@@ -15,7 +15,7 @@
 | 용도 | API |
 |---|---|
 | 네이버 경로 · 지도 | NAVER Cloud Platform Maps (Directions 5, Dynamic Map) |
-| TMAP 경로 · 장소 검색 | TMAP API (자동차 경로안내, POI 검색) |
+| TMAP 경로 · 장소 검색 | TMAP API (자동차 경로안내, POI 검색, 리버스 지오코딩) |
 | 주유소 · 유가 | 한국석유공사 오피넷 Open API |
 
 ## 기술 스택
@@ -51,7 +51,7 @@ curl -X POST localhost:3000/api/routes -H 'content-type: application/json' \
 API 키 동작 확인과 테스트 픽스처 갱신(서울역→강남역):
 ```bash
 bash scripts/check-naver.sh   # 네이버 Directions 5
-bash scripts/check-tmap.sh    # TMAP 경로(searchOption별)·POI
+bash scripts/check-tmap.sh    # TMAP 경로(searchOption별)·POI·리버스 지오코딩
 bash scripts/check-opinet.sh  # 오피넷 반경 주유소
 ```
 
@@ -89,4 +89,5 @@ bash scripts/check-opinet.sh  # 오피넷 반경 주유소
 - [x] 주유소 표시 (M7~M8, 오피넷 비교 1회 3~4건)
 - [x] 앱 딥링크 (M9, 실기기 확인 남음)
 - [x] 구간별 혼잡도 색 (네이버 확인, TMAP은 실응답 확인 남음)
+- [x] 현재 위치를 장소 이름으로 (TMAP 리버스 지오코딩, 실응답 확인 남음)
 - [ ] 배포 · 실기기 점검 (M10: 배포 준비 완료, Vercel 등록과 휴대폰 확인 남음)

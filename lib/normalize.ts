@@ -263,6 +263,34 @@ export function normalizePois(raw: unknown | null): Place[] {
   return places;
 }
 
+/** 현재 위치 좌표에서 찾은 이름 (출발칸 표시용) */
+export interface ReverseGeocodeResult {
+  name: string;
+  address: string;
+}
+
+/**
+ * TMAP 리버스 지오코딩 → 이름·주소. 건물명(예: 아파트 단지명)이 있으면 그것을, 없으면 도로명 주소,
+ * 그것도 없으면 동 이름을 쓴다. 쓸 만한 값이 없으면 null (화면은 "현재 위치" 그대로).
+ * 응답 필드(addressInfo.buildingName·roadName·buildingIndex·legalDong·adminDong·bunji·city_do·gu_gun)는
+ * 공식 문서 기준이고 실제 응답으로는 아직 확인 전이다 (DESIGN 8장).
+ */
+export function normalizeReverseGeocode(raw: unknown | null): ReverseGeocodeResult | null {
+  if (raw === null) return null;
+  const info = (raw as { addressInfo?: unknown })?.addressInfo;
+  if (!isRecord(info)) throw new ProviderResponseError("TMAP 리버스 지오코딩 응답 형식이 올바르지 않습니다.");
+  const str = (k: string) => (typeof info[k] === "string" ? (info[k] as string).trim() : "");
+  const area = [str("city_do"), str("gu_gun")].filter(Boolean).join(" ");
+  const buildNo = str("buildingIndex");
+  const road = [str("roadName"), buildNo && buildNo !== "0" ? buildNo : ""].filter(Boolean).join(" ");
+  const dong = str("legalDong") || str("adminDong");
+  const jibun = [dong, str("bunji")].filter(Boolean).join(" ");
+  const name = str("buildingName") || road || jibun;
+  if (!name) return null;
+  const address = [area, road || jibun].filter(Boolean).join(" ");
+  return { name, address: address === name ? "" : address };
+}
+
 /** 오피넷 aroundAll 한 건 (경로 거리 계산 전) */
 export interface OpinetStation {
   id: string;
