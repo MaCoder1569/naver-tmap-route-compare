@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import type { MapAdapter } from "@/components/map/MapAdapter";
 import StationPopup from "@/components/StationPopup";
 import { BRAND_BADGE, PROVIDER_COLORS } from "@/lib/config";
-import { FUEL_SHORT, mapStations, priceOf, type StationItem } from "@/lib/stationView";
+import { FUEL_SHORT, mapStations, priceOf, type StationItem, type StationViewMode } from "@/lib/stationView";
 import type { FuelType, Provider } from "@/lib/types";
 
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -40,19 +40,21 @@ export interface StationLayerProps {
   fetchedAt?: string;
   /** 경로별 최저가 1곳 */
   cheapest: Partial<Record<Provider, string[]>>;
-  /** 지도에 올릴 경로별 최저가 몇 곳 */
-  cheapestN: Partial<Record<Provider, string[]>>;
+  /** 기본(전체) / 최저가 TOP */
+  mode: StationViewMode;
+  /** 경로별 최저가 몇 곳 (TOP 보기에서 지도에 올림) */
+  topIds: Partial<Record<Provider, string[]>>;
   selectedId: string | null;
   onSelect: (id: string | null) => void;
   renderActions?: (item: StationItem) => ReactNode;
 }
 
-export default function StationLayer({ adapter, items, fuel, fetchedAt, cheapest, cheapestN, selectedId, onSelect, renderActions }: StationLayerProps) {
+export default function StationLayer({ adapter, items, fuel, fetchedAt, cheapest, mode, topIds, selectedId, onSelect, renderActions }: StationLayerProps) {
   const [popupEl] = useState(() => (typeof document === "undefined" ? null : document.createElement("div")));
   const drawn = useRef(new Set<string>());
 
   const cheapestSet = new Set(Object.values(cheapest).flat());
-  const visible = mapStations(items, cheapestN, selectedId);
+  const visible = mapStations(items, mode, topIds, selectedId);
   const key = visible.map((i) => i.station.id).join(",") + `|${fuel}|${selectedId}|${[...cheapestSet].join(",")}`;
 
   useEffect(() => {

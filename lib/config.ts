@@ -99,9 +99,9 @@ export const OPINET_FUEL_CODES = {
   premium: "B034",
 } as const;
 
-/** 지도에는 "가는 길 최저가"만: 경로별 가격이 낮은 순 몇 곳 (전체는 목록에서) */
+/** 주유소 보기 "최저가 TOP5": 경로별 가격이 낮은 순 몇 곳 (2026-11-26 사용자 요청) */
 export const STATION_MAP = {
-  cheapestPerRoute: 3,
+  topPerRoute: 5,
 } as const;
 
 /** 지도 말풍선의 상표 배지 (로고 대신 짧은 글자 + 색) */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alongLabel, cheapestIds, mapStations, mergeStations, sortStations } from "@/lib/stationView";
+import { DEFAULT_FUEL, FUEL_CHOICES, alongLabel, cheapestIds, mapStations, mergeStations, sortStations } from "@/lib/stationView";
 import type { GasStation, RouteStations } from "@/lib/types";
 
 const st = (id: string, price: number | undefined, along: number): GasStation => ({
@@ -31,11 +31,21 @@ describe("stationView", () => {
     expect(sortStations(routes[0].stations, "distance", "gasoline").map((s) => s.id)).toEqual(["a", "b", "c", "d"]);
   });
 
-  it("지도에는 경로별 최저가 몇 곳만, 목록에서 고른 곳은 추가로", () => {
+  it("TOP 보기는 경로별 최저가 몇 곳만, 목록에서 고른 곳은 추가로", () => {
     const items = mergeStations(routes);
     const top2 = cheapestIds(routes, "gasoline", 2);
-    expect(mapStations(items, top2).map((i) => i.station.id).sort()).toEqual(["b", "d", "e"]);
-    expect(mapStations(items, top2, "c").map((i) => i.station.id).sort()).toEqual(["b", "c", "d", "e"]);
+    expect(mapStations(items, "top", top2).map((i) => i.station.id).sort()).toEqual(["b", "d", "e"]);
+    expect(mapStations(items, "top", top2, "c").map((i) => i.station.id).sort()).toEqual(["b", "c", "d", "e"]);
+  });
+
+  it("기본 보기는 경로의 모든 주유소", () => {
+    const items = mergeStations(routes);
+    expect(mapStations(items, "all", cheapestIds(routes, "gasoline", 2))).toHaveLength(items.length);
+  });
+
+  it("유종은 경유가 맨 앞이고 기본값", () => {
+    expect(FUEL_CHOICES[0]).toBe("diesel");
+    expect(DEFAULT_FUEL).toBe("diesel");
   });
 
   it("출발 후 위치 문구", () => {

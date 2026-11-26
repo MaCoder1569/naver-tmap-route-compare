@@ -1,9 +1,9 @@
 "use client";
-/** 경로별 주유소 목록 (가격순 / 가까운 순). */
+/** 경로별 주유소 목록. 기본: 전체(가격순 / 가까운 순), TOP: 경로별 최저가 몇 곳 가격순. */
 import { useState } from "react";
 import { PROVIDER_COLORS } from "@/lib/config";
 import { PROVIDER_LABEL, formatWon } from "@/lib/routeFormat";
-import { FUEL_LABEL, alongLabel, priceOf, sortStations, type StationSort } from "@/lib/stationView";
+import { FUEL_LABEL, TOP_N, alongLabel, priceOf, sortStations, type StationSort, type StationViewMode } from "@/lib/stationView";
 import type { FuelType, Provider, RouteStations } from "@/lib/types";
 
 const PAGE = 5;
@@ -11,19 +11,27 @@ const PAGE = 5;
 export interface StationSheetProps {
   routes: RouteStations[];
   fuel: FuelType;
+  /** 기본(전체) / 최저가 TOP. 없으면 기본 */
+  mode?: StationViewMode;
   cheapest: Partial<Record<Provider, string[]>>;
+  /** 경로별 최저가 몇 곳 (TOP 보기 목록) */
+  topIds?: Partial<Record<Provider, string[]>>;
   selectedId: string | null;
   onSelect: (id: string) => void;
 }
 
-export default function StationSheet({ routes, fuel, cheapest, selectedId, onSelect }: StationSheetProps) {
+export default function StationSheet({ routes, fuel, mode = "all", cheapest, topIds = {}, selectedId, onSelect }: StationSheetProps) {
   const [tab, setTab] = useState<Provider>(routes[0]?.provider ?? "naver");
   const [sort, setSort] = useState<StationSort>("price");
   const [expanded, setExpanded] = useState(false);
   const current = routes.find((r) => r.provider === tab) ?? routes[0];
   if (!current) return null;
-  const list = sortStations(current.stations, sort, fuel);
-  const shown = expanded ? list : list.slice(0, PAGE);
+  const top = mode === "top";
+  const topOf = (r: RouteStations) =>
+    (topIds[r.provider] ?? []).map((id) => r.stations.find((s) => s.id === id)).filter((s): s is NonNullable<typeof s> => Boolean(s));
+  const list = top ? topOf(current) : sortStations(current.stations, sort, fuel);
+  const shown = top || expanded ? list : list.slice(0, PAGE);
+  const countOf = (r: RouteStations) => (top ? topOf(r).length : r.stations.length);
 
   // 가는 길 최저가 요약 (경로별 1곳)
   const best = routes
@@ -68,34 +76,40 @@ export default function StationSheet({ routes, fuel, cheapest, selectedId, onSel
                 className="flex h-8 items-center gap-1.5 rounded-full px-3 text-sm"
                 style={r.provider === current.provider ? { backgroundColor: PROVIDER_COLORS[r.provider], color: "#fff", fontWeight: 600 } : { color: "#4b5563" }}
               >
-                {PROVIDER_LABEL[r.provider]} {r.stations.length}
+                {PROVIDER_LABEL[r.provider]} {countOf(r)}
               </button>
             ))}
           </div>
         ) : (
           <p className="px-2 text-sm font-semibold">
-            {PROVIDER_LABEL[current.provider]} 경로 주유소 {current.stations.length}
+            {PROVIDER_LABEL[current.provider]} 경로 {top ? `최저가 TOP${TOP_N}` : `주유소 ${current.stations.length}`}
           </p>
         )}
-        <div className="ml-auto flex text-xs">
-          {(["price", "distance"] as const).map((s) => (
-            <button
-              key={s}
-              type="button"
-              aria-pressed={sort === s}
-              onClick={() => setSort(s)}
-              className={`h-8 rounded-full px-2.5 ${sort === s ? "font-semibold text-[#111827]" : "text-[#9ca3af]"}`}
-            >
-              {s === "price" ? "가격순" : "가까운 순"}
-            </button>
-          ))}
-        </div>
+        {top ? (
+          <p className="ml-auto px-2 text-xs text-[#9ca3af]">{FUEL_LABEL[fuel]} 싼 순</p>
+        ) : (
+          <div className="ml-auto flex text-xs">
+            {(["price", "distance"] as const).map((s) => (
+              <button
+                key={s}
+                type="button"
+                aria-pressed={sort === s}
+                onClick={() => setSort(s)}
+                className={`h-8 rounded-full px-2.5 ${sort === s ? "font-semibold text-[#111827]" : "text-[#9ca3af]"}`}
+              >
+                {s === "price" ? "가격순" : "가까운 순"}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
       {list.length === 0 ? (
-        <p className="p-4 text-center text-sm text-[#4b5563]">경로 500m 안에 주유소가 없어요</p>
+        <p className="p-4 text-center text-sm text-[#4b5563]">
+          {top && current.stations.length > 0 ? `${FUEL_LABEL[fuel]} 가격이 있는 주유소가 없어요` : "경로 500m 안에 주유소가 없어요"}
+        </p>
       ) : (
         <ul>
-          {shown.map((s) => {
+          {shown.map((s, i) => {
             const price = priceOf(s, fuel);
             const cheap = cheapest[current.provider]?.includes(s.id);
             return (
@@ -106,6 +120,11 @@ export default function StationSheet({ routes, fuel, cheapest, selectedId, onSel
                   aria-current={selectedId === s.id || undefined}
                   className={`flex w-full items-center gap-3 px-4 py-2.5 text-left ${selectedId === s.id ? "bg-[#f3f4f6]" : ""}`}
                 >
+                  {top && (
+                    <span className="w-5 shrink-0 text-center text-sm font-bold text-[#e11d48] tabular-nums" aria-label={`${i + 1}위`}>
+                      {i + 1}
+                    </span>
+                  )}
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{s.name}</span>
                     <span className="block text-xs text-[#4b5563]">
@@ -122,7 +141,7 @@ export default function StationSheet({ routes, fuel, cheapest, selectedId, onSel
           })}
         </ul>
       )}
-      {list.length > PAGE && (
+      {!top && list.length > PAGE && (
         <button type="button" onClick={() => setExpanded((e) => !e)} className="w-full border-t border-[#f3f4f6] py-2.5 text-sm text-[#4b5563]">
           {expanded ? "접기" : `${list.length - PAGE}곳 더 보기`}
         </button>
