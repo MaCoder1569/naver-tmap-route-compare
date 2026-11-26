@@ -14,7 +14,7 @@ import RouteForm, { CURRENT_LOCATION_ID, type Locate } from "@/components/RouteF
 import StationLayer from "@/components/StationLayer";
 import StationSheet from "@/components/StationSheet";
 import StationViewToggle from "@/components/StationViewToggle";
-import { tmapDropsVias, type RouteLink } from "@/lib/deeplink";
+import type { RouteLink } from "@/lib/deeplink";
 import { waypointAlongs } from "@/lib/geo";
 import { OPINET_DOWN_MESSAGE } from "@/lib/config";
 import { DEFAULT_OPTION, type RouteOptionId } from "@/lib/routeOptions";
@@ -123,9 +123,6 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
     <div className="flex flex-col gap-3">
       <CompareBar entries={entries} highlight={highlight} onHighlight={setHighlight} />
       {link && shown.length > 0 && <AppLinks providers={shown.map((r) => r.provider)} link={link} open={openApp} />}
-      {link && shown.some((r) => r.provider === "tmap") && tmapDropsVias(link) && (
-        <p className="-mt-1 px-1 text-xs text-[#6b7280]">TMAP 앱에는 경유지를 넘길 수 없어 도착지로만 안내돼요</p>
-      )}
       <OptionButtons
         selected={option}
         loading={(id) => keysFor(id).some((k) => state.pending[k])}
