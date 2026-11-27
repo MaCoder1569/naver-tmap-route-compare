@@ -14,32 +14,55 @@ export const LOCATION = {
   timeoutMs: 10_000,
 } as const;
 
-let last: { at: number; promise: Promise<{ lng: number; lat: number }> } | null = null;
+type Fix = { lng: number; lat: number; at: number };
 
-function requestPosition(): Promise<{ lng: number; lat: number }> {
+/** 진행 중이거나 마지막으로 잡은 위치. 나이는 브라우저가 준 측위 시각(timestamp)으로 잰다 */
+let last: { startedAt: number; promise: Promise<Fix>; fixAt?: number } | null = null;
+
+function requestPosition(): Promise<Fix> {
   return new Promise((resolve, reject) => {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
       reject(new Error("이 브라우저는 위치를 지원하지 않아요."));
       return;
     }
     navigator.geolocation.getCurrentPosition(
-      (pos) => resolve({ lng: pos.coords.longitude, lat: pos.coords.latitude }),
+      (pos) =>
+        resolve({
+          lng: pos.coords.longitude,
+          lat: pos.coords.latitude,
+          at: Number.isFinite(pos.timestamp) ? pos.timestamp : Date.now(),
+        }),
       () => reject(new Error("위치 권한이 필요해요.")),
       { enableHighAccuracy: false, timeout: LOCATION.timeoutMs, maximumAge: LOCATION.reuseMs },
     );
   });
 }
 
-export const browserLocate: Locate = () => {
-  const now = Date.now();
-  if (last && now - last.at < LOCATION.reuseMs) return last.promise;
-  const promise = requestPosition();
-  last = { at: now, promise };
-  // 실패한 요청은 다시 쓰지 않는다
-  promise.catch(() => {
-    if (last?.promise === promise) last = null;
-  });
-  return promise;
+function reusable(now: number): boolean {
+  if (!last) return false;
+  // 아직 찾는 중이면 그 요청을 같이 기다린다
+  if (last.fixAt === undefined) return now - last.startedAt < LOCATION.timeoutMs;
+  // 브라우저 캐시 위치도 측위 시각 기준으로 2분까지만 (두 캐시가 겹쳐 더 오래되지 않게)
+  return now - last.fixAt < LOCATION.reuseMs;
+}
+
+export const browserLocate: Locate = async () => {
+  if (!reusable(Date.now())) {
+    const promise = requestPosition();
+    const entry: NonNullable<typeof last> = { startedAt: Date.now(), promise };
+    last = entry;
+    promise.then(
+      (fix) => {
+        entry.fixAt = fix.at;
+      },
+      // 실패한 요청은 다시 쓰지 않는다
+      () => {
+        if (last === entry) last = null;
+      },
+    );
+  }
+  const { lng, lat } = await last!.promise;
+  return { lng, lat };
 };
 
 /**

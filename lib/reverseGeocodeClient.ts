@@ -24,9 +24,19 @@ export const fetchReverse: ReverseLookup = (lng, lat) => {
   return p;
 };
 
+/** 이름 찾기 요청 한 번의 최대 시간 */
+const REQUEST_TIMEOUT_MS = 5000;
+
+function timeoutSignal(ms: number): AbortSignal {
+  const c = new AbortController();
+  setTimeout(() => c.abort(), ms);
+  return c.signal;
+}
+
 async function requestReverse(lng: number, lat: number): Promise<PlaceName | null> {
   try {
-    const res = await fetch(`/api/reverse?lng=${lng}&lat=${lat}`);
+    // 멈춘 요청은 끊어서 null(→ 메모에서 지움)로 끝낸다. 다음에 누르면 다시 묻게
+    const res = await fetch(`/api/reverse?lng=${lng}&lat=${lat}`, { signal: timeoutSignal(REQUEST_TIMEOUT_MS) });
     if (!res.ok) return null;
     const body = (await res.json()) as { place?: { name?: unknown; address?: unknown } | null };
     const p = body.place;

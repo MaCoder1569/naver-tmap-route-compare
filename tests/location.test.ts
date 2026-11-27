@@ -3,8 +3,8 @@ import { LOCATION, browserLocate, resetLocationCache, warmUpLocation } from "@/l
 import { fetchReverse } from "@/lib/reverseGeocodeClient";
 
 function fakeNavigator(state: PermissionState = "granted") {
-  const getCurrentPosition = vi.fn((ok: PositionCallback, _err?: PositionErrorCallback | null, _opts?: PositionOptions) =>
-    ok({ coords: { longitude: 127.1, latitude: 37.49 } } as GeolocationPosition),
+  const getCurrentPosition = vi.fn((...args: [PositionCallback, (PositionErrorCallback | null)?, PositionOptions?]) =>
+    args[0]({ coords: { longitude: 127.1, latitude: 37.49 }, timestamp: Date.now() } as GeolocationPosition),
   );
   const query = vi.fn(async () => ({ state }) as PermissionStatus);
   vi.stubGlobal("navigator", { geolocation: { getCurrentPosition }, permissions: { query } });
@@ -31,6 +31,19 @@ describe("현재 위치 (빠르게)", () => {
     await browserLocate();
     expect(getCurrentPosition).toHaveBeenCalledTimes(1);
     vi.advanceTimersByTime(LOCATION.reuseMs);
+    await browserLocate();
+    expect(getCurrentPosition).toHaveBeenCalledTimes(2);
+  });
+
+  it("브라우저가 준 위치가 이미 오래됐으면 그 측위 시각 기준으로 2분까지만 쓴다", async () => {
+    vi.useFakeTimers();
+    const now = Date.now();
+    const getCurrentPosition = vi.fn((ok: PositionCallback) =>
+      ok({ coords: { longitude: 127.1, latitude: 37.49 }, timestamp: now - (LOCATION.reuseMs - 1000) } as GeolocationPosition),
+    );
+    vi.stubGlobal("navigator", { geolocation: { getCurrentPosition } });
+    await browserLocate();
+    vi.advanceTimersByTime(1000);
     await browserLocate();
     expect(getCurrentPosition).toHaveBeenCalledTimes(2);
   });
@@ -62,7 +75,24 @@ describe("현재 위치 (빠르게)", () => {
 });
 
 describe("현재 위치 이름 (미리 찾은 것 다시 쓰기)", () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it("멈춘 요청은 5초 뒤 끊고, 다음엔 다시 묻는다", async () => {
+    vi.useFakeTimers();
+    const stalled = vi.fn(
+      (_url: string, init?: RequestInit) =>
+        new Promise<Response>((_, reject) => init?.signal?.addEventListener("abort", () => reject(new Error("aborted")))),
+    );
+    vi.stubGlobal("fetch", stalled);
+    const first = fetchReverse(127.5, 37.5);
+    await vi.advanceTimersByTimeAsync(5000);
+    await expect(first).resolves.toBeNull();
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ place: { name: "다시 찾음", address: "" } })));
+    await expect(fetchReverse(127.5, 37.5)).resolves.toEqual({ name: "다시 찾음", address: "" });
+  });
 
   it("같은 자리는 한 번만 묻고, 못 찾았으면 다음에 다시 묻는다", async () => {
     const fetchMock = vi.fn(async () => Response.json({ place: { name: "헬리오시티", address: "" } }));
