@@ -86,6 +86,6 @@ describe("앱 연결", () => {
     expect(within(el).queryByText(/휴대폰에서 열려요/)).toBeNull();
     const btn = await waitFor(() => within(el).getByRole("button", { name: "TMAP 열기" }));
     fireEvent.click(btn);
-    expect(openApp.mock.calls.at(-1)![1].via).toEqual({ name: "동자동주유소", lng: 126.972, lat: 37.55 });
+    expect(openApp.mock.calls.at(-1)![1].via).toEqual({ name: "동자동 주유소", lng: 126.972, lat: 37.55 });
   });
 });

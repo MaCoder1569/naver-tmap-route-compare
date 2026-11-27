@@ -9,6 +9,7 @@ import { markerHtml } from "@/components/StationLayer";
 import type { NearbyResponse } from "@/lib/nearbyService";
 import { distLabel, type StationItem } from "@/lib/stationView";
 import type { LngLat } from "@/lib/types";
+import { shortStationName } from "@/lib/stationName";
 
 const CENTER_ID = "nearby:center";
 
@@ -61,7 +62,7 @@ export default function NearbyLayer({ adapter, data, restorePoints, source, sele
         html: markerHtml(item, data.fuel, best, selected),
         anchor: [0, 0],
         zIndex: selected ? 900 : best ? 700 : 500,
-        title: item.station.name,
+        title: shortStationName(item.station.name),
         onClick: () => onSelect(item.station.id),
       });
       next.add(id);

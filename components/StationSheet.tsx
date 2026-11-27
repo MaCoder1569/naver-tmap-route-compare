@@ -6,6 +6,7 @@ import { PROVIDER_COLORS } from "@/lib/config";
 import { PROVIDER_LABEL, formatWon } from "@/lib/routeFormat";
 import { FUEL_LABEL, TOP_N, alongLabel, priceOf, sortStations, type StationSort, type StationViewMode } from "@/lib/stationView";
 import type { FuelType, Provider, RouteStations } from "@/lib/types";
+import { shortStationName } from "@/lib/stationName";
 
 const PAGE = 5;
 
@@ -54,7 +55,7 @@ export default function StationSheet({ routes, fuel, mode = "all", cheapest, top
               <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: PROVIDER_COLORS[provider] }} aria-hidden />
               <span className="shrink-0 text-xs text-[#4b5563]">{PROVIDER_LABEL[provider]}</span>
               <span className="min-w-0 flex-1 truncate text-sm">
-                {station.name} <span className="text-xs text-[#9ca3af]">{alongLabel(station.distAlongRouteM)}</span>
+                {shortStationName(station.name)} <span className="text-xs text-[#9ca3af]">{alongLabel(station.distAlongRouteM)}</span>
               </span>
               <span className="shrink-0 text-sm font-extrabold text-[#111827] tabular-nums">{formatWon(priceOf(station, fuel) ?? 0)}</span>
             </button>
@@ -128,7 +129,7 @@ export default function StationSheet({ routes, fuel, mode = "all", cheapest, top
                     </span>
                   )}
                   <span className="min-w-0 flex-1">
-                    <span className={`block truncate text-sm ${cheap ? "font-bold" : "font-medium"}`}>{s.name}</span>
+                    <span className={`block truncate text-sm ${cheap ? "font-bold" : "font-medium"}`}>{shortStationName(s.name)}</span>
                     <span className="block text-xs text-[#4b5563]">
                       {s.brand} · {alongLabel(s.distAlongRouteM)}
                     </span>

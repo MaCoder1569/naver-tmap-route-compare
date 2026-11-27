@@ -4,6 +4,7 @@ import { BEST_STYLE } from "@/components/StationLayer";
 import { formatWon } from "@/lib/routeFormat";
 import { FUEL_LABEL, distLabel } from "@/lib/stationView";
 import type { NearbyResponse } from "@/lib/nearbyService";
+import { shortStationName } from "@/lib/stationName";
 
 export type NearbySource = "here" | "origin";
 export const NEARBY_SOURCE_LABEL: Record<NearbySource, string> = { here: "현재 위치", origin: "출발지" };
@@ -45,7 +46,7 @@ export default function NearbySheet({ data, source, selectedId, onSelect }: Near
                     {i + 1}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className={`block truncate text-sm ${best ? "font-bold" : "font-medium"}`}>{s.name}</span>
+                    <span className={`block truncate text-sm ${best ? "font-bold" : "font-medium"}`}>{shortStationName(s.name)}</span>
                     <span className="block text-xs text-[#4b5563]">
                       {s.brand} · {distLabel(s.distM)}
                     </span>
