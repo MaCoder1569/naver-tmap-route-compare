@@ -140,6 +140,82 @@ export function waypointAlongs(waypoints: LngLat[], path: LngLat[], toleranceM =
   });
 }
 
+/**
+ * 한 경로에 여러 점의 위치를 빠르게 잰다 (positionOnRoute 와 같은 값, 평면 근사 + 격자).
+ * 긴 경로(수천 점)에 주유소가 수백~수천 곳이면 turf 로 점마다 전체 경로를 훑는 데 10초가 넘게 걸려서
+ * (2026-11-27 사용자 "주유소 보기 10초 이상", 헬리오시티→안동역 실측 8초), 경로를 한 번 격자에 넣고
+ * 가까운 선분만 본다. withinM 보다 먼 점은 null. 500m 안 거리에서 turf 와의 차이는 1m 미만.
+ */
+export function routeLocator(path: LngLat[], withinM: number): (p: LngLat) => RoutePosition | null {
+  assertPath(path);
+  const rad = Math.PI / 180;
+  const ky = 6_371_008.8 * rad;
+  const kx = Math.cos(path[0][1] * rad) * ky;
+  // 근사 오차(경로가 길면 위도에 따라 kx 가 달라짐)를 덮도록 격자는 넉넉히 넣고, 거리는 점마다 그 위도로 다시 잰다
+  const reach = withinM * 1.2 + 50;
+  const cell = Math.max(reach, 500);
+  const startAlong: number[] = [0];
+  for (let i = 0; i < path.length - 1; i++) startAlong.push(startAlong[i] + distance(path[i], path[i + 1], { units: "meters" }));
+  const key = (cx: number, cy: number) => `${cx},${cy}`;
+  // 격자는 처음 잴 때 만든다 (주유소가 없으면 만들지 않음)
+  let grid: Map<string, number[]> | null = null;
+  const build = () => {
+    const g = new Map<string, number[]>();
+    for (let i = 0; i < path.length - 1; i++) {
+      const ax = path[i][0] * kx, ay = path[i][1] * ky, bx = path[i + 1][0] * kx, by = path[i + 1][1] * ky;
+      // 선분을 따라 반 칸 간격으로 지나는 칸과 그 둘레 한 칸에만 넣는다. 바운딩 박스를 통째로 채우면
+      // 긴 대각선 선분 하나로 칸이 수백만 개가 된다 (2026-11-27 Codex 리뷰). 찾을 때도 둘레 한 칸까지 본다
+      const steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / (cell / 2)));
+      for (let k = 0; k <= steps; k++) {
+        const cx = Math.floor((ax + ((bx - ax) * k) / steps) / cell);
+        const cy = Math.floor((ay + ((by - ay) * k) / steps) / cell);
+        for (let ox = -1; ox <= 1; ox++) {
+          for (let oy = -1; oy <= 1; oy++) {
+            const c = key(cx + ox, cy + oy);
+            const list = g.get(c);
+            if (!list) g.set(c, [i]);
+            else if (list[list.length - 1] !== i) list.push(i);
+          }
+        }
+      }
+    }
+    return g;
+  };
+  return (target: LngLat) => {
+    grid ??= build();
+    const px = Math.floor((target[0] * kx) / cell);
+    const py = Math.floor((target[1] * ky) / cell);
+    const segs = new Set<number>();
+    for (let ox = -1; ox <= 1; ox++) for (let oy = -1; oy <= 1; oy++) for (const i of grid.get(key(px + ox, py + oy)) ?? []) segs.add(i);
+    if (segs.size === 0) return null;
+    // 점의 위도 기준 평면 (segmentPositions 와 같은 근사)
+    const lx = Math.cos(target[1] * rad) * ky;
+    let best = -1, bestD = Infinity, bestT = 0;
+    for (const i of segs) {
+      const a = path[i], b = path[i + 1];
+      const ax = (a[0] - target[0]) * lx, ay = (a[1] - target[1]) * ky;
+      const dx = (b[0] - a[0]) * lx, dy = (b[1] - a[1]) * ky;
+      const len2 = dx * dx + dy * dy;
+      const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len2));
+      const d = Math.hypot(ax + t * dx, ay + t * dy);
+      if (d < bestD || (d === bestD && i < best)) {
+        best = i;
+        bestD = d;
+        bestT = t;
+      }
+    }
+    if (best < 0 || bestD > withinM) return null;
+    const a = path[best], b = path[best + 1];
+    const onLine: LngLat = [a[0] + (b[0] - a[0]) * bestT, a[1] + (b[1] - a[1]) * bestT];
+    return {
+      distFromRouteM: bestD,
+      distAlongRouteM: startAlong[best] + distance(a, onLine, { units: "meters" }),
+      segmentIndex: best,
+      side: sideOf(target, a, b),
+    };
+  };
+}
+
 /** a→b 진행 방향 기준으로 p 가 어느 쪽인지 (짧은 거리라 평면 근사) */
 export function sideOf(p: LngLat, a: LngLat, b: LngLat): "left" | "right" {
   const kx = Math.cos((a[1] * Math.PI) / 180);
