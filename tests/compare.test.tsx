@@ -108,7 +108,7 @@ describe("MapView", () => {
     expect(adapter.fitBounds).toHaveBeenCalledTimes(1);
   });
 
-  it("두 경로 모두 처음부터 서행·정체를 덧칠하고, 네이버가 있으면 '네이버 혼잡도 정확하지 않음' 안내를 띄운다", async () => {
+  it("두 경로 모두 처음부터 서행·정체를 덧칠하고, 네이버가 있으면 '네이버 혼잡도는 정확하지 않음' 안내를 띄운다", async () => {
     const { adapter, create } = mockAdapter();
     // 공통 모델(RouteResult) 수준의 혼잡 구간 — TMAP 픽스처에는 아직 traffic 이 없다
     const tmapJam: RouteResult = { ...tmap, traffic: [{ from: 0, to: 5, level: "jam" }, { from: 5, to: 9, level: "smooth" }] };
@@ -122,7 +122,7 @@ describe("MapView", () => {
     const [, path, style] = callsOf("tmap")[0];
     expect(path).toEqual(tmapJam.path.slice(0, 6));
     expect(style).toMatchObject({ color: TRAFFIC.colors.jam, zIndex: ROUTE_LINE.tmap.zIndex + 1, offsetPx: ROUTE_LINE.tmap.offsetPx });
-    expect(screen.getByTestId("traffic-note").textContent).toBe("네이버 혼잡도 정확하지 않음");
+    expect(screen.getByTestId("traffic-note").textContent).toBe("네이버 혼잡도는 정확하지 않음");
 
     rerender(<MapView {...props} highlight="naver" />);
     expect(adapter.removeRoute).toHaveBeenCalledWith("traffic:tmap:0");
