@@ -5,6 +5,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { STATION_SEARCH } from "@/lib/config";
 import { sideOf } from "@/lib/geo";
 import { normalizeNaver, normalizeTmap } from "@/lib/normalize";
 import { isHighwayStation, shareHighways, stationsAlong } from "@/lib/stationService";
@@ -100,7 +101,7 @@ describe("자동차전용도로: IC 로 올라탄 국도도 고속도로처럼 (
   };
   const TAEJEON = 127.255; // 태전IC 부근
   const local = (path: [number, number][]) => {
-    const [lng, lat] = rightOf(path, TAEJEON, 150);
+    const [lng, lat] = rightOf(path, TAEJEON, 40);
     return { id: "X1", name: "광주태전 일반주유소", brand: "S-OIL", lng, lat, price: 1807 };
   };
 
@@ -167,7 +168,7 @@ describe("TMAP 자동차전용도로 판정 규칙", () => {
 });
 
 describe("일반도로 구간은 길가 주유소만 (2026-11-27 사용자: 여의도 출발, 대방역 옆 네오시티 주유소)", () => {
-  it("150m 넘게 떨어진 곳은 오른쪽이어도 빼고, 고속도로 휴게소는 500m 까지 본다", () => {
+  it("60m 넘게 떨어진 곳은 오른쪽이어도 빼고, 고속도로 휴게소는 500m 까지 본다", () => {
     const path: [number, number][] = [[126.9, 37.5], [126.9, 37.52]]; // 북쪽으로
     const east = (m: number) => 126.9 + m / (Math.cos((37.51 * Math.PI) / 180) * 111_195);
     const st = (id: string, name: string, m: number) => ({ id, name, brand: "S-OIL", lng: east(m), lat: 37.51, price: 1800 });
@@ -180,7 +181,7 @@ describe("일반도로 구간은 길가 주유소만 (2026-11-27 사용자: 여�
   it("실응답: 길을 벗어나야 하는 곳(297~453m)은 빠지고 길가(15~54m)는 남는다", () => {
     for (const r of [tmap, naver]) {
       const kept = stationsAlong(r.path, candidates, "diesel", r.highways);
-      for (const s of kept) expect(s.distFromRouteM).toBeLessThanOrEqual(150);
+      for (const s of kept) if (!s.name.includes("방향")) expect(s.distFromRouteM).toBeLessThanOrEqual(STATION_SEARCH.localMaxDistFromRouteM);
       const names = kept.map((s) => s.name);
       for (const far of ["대원제일주유소", "(주)유진주유소"]) expect(names).not.toContain(far);
     }
