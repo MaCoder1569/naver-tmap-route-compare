@@ -91,6 +91,8 @@ export default function RouteForm({
   const [locateError, setLocateError] = useState<string | null>(null);
   // 현재 위치를 다시 누르면 앞서 보낸 이름 찾기 응답은 버린다
   const locateSeq = useRef(0);
+  // 현재 위치를 찾는 중인 칸 (그 칸에 직접 입력하면 찾기를 그만둔다)
+  const locatingKey = useRef<string | null>(null);
   // 새로 추가한 경유지 칸은 생기자마자 입력할 수 있게 포커스
   const focusKey = useRef<string | null>(null);
   const [drag, setDrag] = useState<{ key: string; dy: number } | null>(null);
@@ -122,6 +124,11 @@ export default function RouteForm({
     // 장소를 직접 넣기 시작하면 현재 위치 오류 문구는 지운다 (2026-11-26 사용자 제보)
     setLocateError(null);
     setPickError(null);
+    if (locatingKey.current === key) {
+      locateSeq.current++;
+      locatingKey.current = null;
+      setLocating(false);
+    }
     const stop = stops.find((s) => s.key === key);
     // 고른 장소 이름과 같은 글자가 다시 들어오면(모바일 한글 입력기가 고른 뒤에 입력을 한 번 더 보내는 경우) 고른 장소를 지우지 않는다
     if (stop?.place && value === stop.place.name) {
@@ -198,25 +205,32 @@ export default function RouteForm({
   async function useCurrentLocation() {
     const seq = ++locateSeq.current;
     const key = stops[0].key;
+    locatingKey.current = key;
     setLocating(true);
     setLocateError(null);
     try {
       const { lng, lat } = await locate();
-      const here: Place = { id: CURRENT_LOCATION_ID, name: CURRENT_LOCATION_NAME, address: "", lng, lat };
-      select(key, here);
-      setLocating(false);
-      // 바로 "현재 위치"로 채우고, 이름을 찾으면 바꿔 단다 (2026-11-26 사용자 요청). 그 사이 그 칸을 바꿨으면 두고,
-      // 못 찾으면 "현재 위치" 그대로 (장애 격리)
-      const found = await reverse(lng, lat);
-      if (!found || seq !== locateSeq.current) return;
-      const named: Place = { ...here, name: found.name, address: found.address };
+      // 이름을 찾을 때까지 "찾는 중…"으로 기다렸다가 한 번에 채운다. 못 찾으면 "현재 위치"만 (2026-11-27 사용자 요청).
+      // 이름 찾기는 실패해도 위치는 쓸 수 있게 따로 감싼다 (장애 격리)
+      const found = await reverse(lng, lat).catch(() => null);
+      if (seq !== locateSeq.current) return;
+      const here: Place = found
+        ? { id: CURRENT_LOCATION_ID, name: found.name, address: found.address, lng, lat }
+        : { id: CURRENT_LOCATION_ID, name: CURRENT_LOCATION_NAME, address: "", lng, lat };
+      // 그 칸에 직접 입력하면 위에서 seq 가 바뀌어 여기 오지 않는다. 혹시 그 칸이 채워져 있어도 덮어쓰지 않는다
+      setPickError(null);
+      onPlacesChange?.();
       setStops((list) =>
-        list.map((s) => (s.place === here && s.text === CURRENT_LOCATION_NAME ? { ...s, place: named, text: found.name } : s)),
+        list.map((s) => (s.key === key && s.place === null && s.text === "" ? { ...s, place: here, text: here.name } : s)),
       );
+      setActive(null);
     } catch (e) {
-      setLocateError(e instanceof Error ? e.message : String(e));
+      if (seq === locateSeq.current) setLocateError(e instanceof Error ? e.message : String(e));
     } finally {
-      setLocating(false);
+      if (seq === locateSeq.current) {
+        locatingKey.current = null;
+        setLocating(false);
+      }
     }
   }
 
