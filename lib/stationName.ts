@@ -3,8 +3,15 @@
  * 예: "㈜비지에프휴먼넷 치악(부산방향)주유소/충전소" → "치악(부산방향) 주유소"
  *     "㈜버드에너지 광주제일" → "광주제일 주유소"
  *     "동서울주유소 ㈜그린에너지" → "동서울 주유소"
+ *     고속도로 휴게소 주유소는 "만남의광장 휴게소"처럼 (2026-11-27 사용자 요청)
  * 원래 이름(station.name)은 그대로 두고, 화면에 보일 때만 이 함수를 거친다.
  */
+import { HIGHWAY } from "@/lib/config";
+
+/** 고속도로 휴게소 주유소 (이름에 휴게소·"(…방향)", 또는 도로공사 알뜰 브랜드) */
+export function isRestAreaStation(name: string, brand?: string): boolean {
+  return HIGHWAY.stationName.test(name) || (brand !== undefined && HIGHWAY.stationBrands.includes(brand));
+}
 
 /** 회사 표시: ㈜, (주), 주식회사, (유) 등 */
 const CORP_MARK = /㈜|\(\s*주\s*\)|（\s*주\s*）|주식회사|㈲|\(\s*유\s*\)/;
@@ -22,7 +29,7 @@ function stripCorpWord(word: string): string | null {
   return parts.find((p) => /주유소/.test(p)) ?? null;
 }
 
-export function shortStationName(raw: string): string {
+export function shortStationName(raw: string, brand?: string): string {
   const original = raw.trim();
   const cleaned = original.replace(CHARGER_SUFFIX, "").replace(/\s+/g, " ").trim();
   let words = cleaned.split(" ").filter(Boolean);
@@ -48,6 +55,12 @@ export function shortStationName(raw: string): string {
 
   let s = words.join(" ").replace(/(\S)주유소/g, "$1 주유소").trim();
   if (!s || s === "주유소") return original;
+  if (isRestAreaStation(original, brand)) {
+    // "치악(부산방향) 주유소" → "치악(부산방향) 휴게소", "덕평휴게소 주유소" → "덕평 휴게소"
+    s = s.replace(/(\S)휴게소/g, "$1 휴게소").replace(/\s*(?:휴게소\s*)?주유소/, " 휴게소").trim();
+    if (!/휴게소/.test(s)) s = `${s} 휴게소`;
+    return s;
+  }
   if (!/주유소/.test(s) && !/충전소$/.test(s)) s = `${s} 주유소`;
   return s;
 }

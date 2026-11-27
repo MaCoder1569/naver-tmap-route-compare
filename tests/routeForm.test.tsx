@@ -147,31 +147,42 @@ describe("RouteForm", () => {
     expect((screen.getByLabelText("출발지") as HTMLInputElement).value).toBe("현재 위치");
   });
 
-  it("이름이 오기 전에 출발지를 바꿨으면 덮어쓰지 않는다", async () => {
+  it("이름을 찾는 동안은 '찾는 중…'으로 기다렸다가 이름으로 한 번에 채운다 (현재 위치가 먼저 뜨지 않음)", async () => {
     let resolve!: (v: { name: string; address: string }) => void;
-    const reverse = () => new Promise<{ name: string; address: string }>((r) => (resolve = r));
-    render(<RouteForm fetcher={fakeFetcher()} locate={async () => ({ lng: 127, lat: 37.5 })} reverse={reverse} />);
-    fireEvent.click(screen.getByRole("button", { name: "현재 위치" }));
-    await waitFor(() => expect((screen.getByLabelText("출발지") as HTMLInputElement).value).toBe("현재 위치"));
-    await pick("출발지", "서울역", "서울역");
-    await act(async () => resolve({ name: "헬리오시티", address: "" }));
-    expect((screen.getByLabelText("출발지") as HTMLInputElement).value).toBe("서울역");
-  });
-
-  it("현재 위치를 다시 누르면 앞선 이름 응답은 버린다", async () => {
-    const pending: ((v: { name: string; address: string }) => void)[] = [];
-    const reverse = () => new Promise<{ name: string; address: string }>((r) => pending.push(r));
+    const reverse = vi.fn(() => new Promise<{ name: string; address: string }>((r) => (resolve = r)));
     render(<RouteForm fetcher={fakeFetcher()} locate={async () => ({ lng: 127, lat: 37.5 })} reverse={reverse} />);
     const input = () => (screen.getByLabelText("출발지") as HTMLInputElement).value;
     fireEvent.click(screen.getByRole("button", { name: "현재 위치" }));
-    await waitFor(() => expect(pending).toHaveLength(1));
-    fireEvent.change(screen.getByLabelText("출발지"), { target: { value: "" } });
-    fireEvent.click(screen.getByRole("button", { name: "현재 위치" }));
-    await waitFor(() => expect(pending).toHaveLength(2));
-    await act(async () => pending[0]({ name: "예전 자리", address: "" }));
-    expect(input()).toBe("현재 위치");
-    await act(async () => pending[1]({ name: "헬리오시티", address: "" }));
+    await waitFor(() => expect(reverse).toHaveBeenCalledTimes(1));
+    expect(input()).toBe("");
+    expect(screen.getByRole("button", { name: "찾는 중…" })).toBeDefined();
+    await act(async () => resolve({ name: "헬리오시티", address: "" }));
     expect(input()).toBe("헬리오시티");
+  });
+
+  it("이름 찾기가 5초 넘게 걸리면 현재 위치로 채운다", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      render(<RouteForm fetcher={fakeFetcher()} locate={async () => ({ lng: 127, lat: 37.5 })} reverse={() => new Promise(() => {})} />);
+      fireEvent.click(screen.getByRole("button", { name: "현재 위치" }));
+      await act(async () => {});
+      expect((screen.getByLabelText("출발지") as HTMLInputElement).value).toBe("");
+      await act(async () => vi.advanceTimersByTime(5000));
+      expect((screen.getByLabelText("출발지") as HTMLInputElement).value).toBe("현재 위치");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("이름이 오기 전에 출발지를 직접 골랐으면 덮어쓰지 않는다", async () => {
+    let resolve!: (v: { name: string; address: string }) => void;
+    const reverse = vi.fn(() => new Promise<{ name: string; address: string }>((r) => (resolve = r)));
+    render(<RouteForm fetcher={fakeFetcher()} locate={async () => ({ lng: 127, lat: 37.5 })} reverse={reverse} />);
+    fireEvent.click(screen.getByRole("button", { name: "현재 위치" }));
+    await waitFor(() => expect(reverse).toHaveBeenCalledTimes(1));
+    await pick("출발지", "서울역", "서울역");
+    await act(async () => resolve({ name: "헬리오시티", address: "" }));
+    expect((screen.getByLabelText("출발지") as HTMLInputElement).value).toBe("서울역");
   });
 
   it("위치 권한이 없으면 안내한다", async () => {

@@ -90,7 +90,7 @@ export default function StationLayer({ adapter, items, fuel, cheapest, mode, top
         html: markerHtml(item, fuel, isCheap, item.station.id === selectedId),
         anchor: [0, 0],
         zIndex: item.station.id === selectedId ? 900 : isCheap ? 700 : 500,
-        title: shortStationName(item.station.name),
+        title: shortStationName(item.station.name, item.station.brand),
         onClick: () => onSelect(item.station.id),
       });
       next.add(id);

@@ -62,7 +62,7 @@ export default function NearbyLayer({ adapter, data, restorePoints, source, sele
         html: markerHtml(item, data.fuel, best, selected),
         anchor: [0, 0],
         zIndex: selected ? 900 : best ? 700 : 500,
-        title: shortStationName(item.station.name),
+        title: shortStationName(item.station.name, item.station.brand),
         onClick: () => onSelect(item.station.id),
       });
       next.add(id);

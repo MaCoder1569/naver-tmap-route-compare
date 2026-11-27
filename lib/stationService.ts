@@ -8,6 +8,7 @@ import { TtlCache, type Clock } from "@/lib/cache";
 import { coverCenters, routeLocator, roundCoord, segmentPositions, segmentsAlongside, type RoutePosition } from "@/lib/geo";
 import { flagSpans, normalizeOpinetAround, type OpinetStation } from "@/lib/normalize";
 import { withTimeout } from "@/lib/routeService";
+import { isRestAreaStation } from "@/lib/stationName";
 import type { FuelType, GasStation, LngLat, PathSpan, Provider, RouteStations } from "@/lib/types";
 
 export type OpinetProvider = (center: LngLat, fuel: FuelType, signal: AbortSignal) => Promise<unknown>;
@@ -114,7 +115,7 @@ export function shareHighways(routes: { path: LngLat[]; highways?: PathSpan[] }[
 
 /** 고속도로에서 들를 수 있는 주유소 (휴게소·방향 표기·도로공사 알뜰) */
 export function isHighwayStation(s: Pick<OpinetStation, "name" | "brand">): boolean {
-  return HIGHWAY.stationName.test(s.name) || HIGHWAY.stationBrands.includes(s.brand);
+  return isRestAreaStation(s.name, s.brand);
 }
 
 /**
