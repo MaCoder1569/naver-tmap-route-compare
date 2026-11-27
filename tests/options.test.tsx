@@ -171,15 +171,18 @@ describe("옵션 전환", () => {
 
   it("한쪽을 끌 때 남은 쪽이 실패한 상태여도 다시 부르지 않는다", async () => {
     const { fetcher } = await setup();
-    fetcher.mockImplementationOnce(async () => ({ results: [], errors: [{ provider: "naver", options: ["comfort"], message: "실패" }] }));
+    const base = fetcher.getMockImplementation()!;
+    fetcher.mockImplementation(async (body, signal) =>
+      body.options?.[0] === "comfort" ? { results: [], errors: [{ provider: "naver", options: ["comfort"], message: "실패" }] } : base(body, signal),
+    );
     fireEvent.click(screen.getByRole("button", { name: "네이버·TMAP 옵션 펼치기" }));
     fireEvent.click(screen.getByRole("button", { name: "편한길" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "편한길" }).getAttribute("aria-busy")).toBeNull());
     fireEvent.click(screen.getByRole("button", { name: "최단거리" }));
     expect(await screen.findByRole("button", { name: /TMAP 경로/ })).toBeDefined();
-    const calls = fetcher.mock.calls.length;
     fireEvent.click(screen.getByRole("button", { name: "최단거리" }));
     expect(screen.getByRole("button", { name: "편한길" }).getAttribute("aria-pressed")).toBe("true");
-    expect(fetcher).toHaveBeenCalledTimes(calls);
+    // 켜고 끄는 동안 편한길은 처음 한 번만 불렀다
+    expect(fetcher.mock.calls.map((c) => c[0].options)).toEqual([undefined, ["comfort"], ["shortest"]]);
   });
 });
