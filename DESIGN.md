@@ -125,7 +125,7 @@ interface RouteStations { provider: Provider; stations: GasStation[] }
 ### 3.4 서버 API
 - `GET /api/places?q=` → `{places: [{id,name,address,lng,lat}]}` (실패 시 `{places: [], error}`, 300ms 디바운스, 2글자 이상)
 - `GET /api/reverse?lng=&lat=` → `{place: {name, address} | null}` (TMAP 리버스 지오코딩, 현재 위치 버튼을 누를 때 한 번, 좌표 소수 4자리 기준 10분 캐시, IP당 분당 10회. 실패해도 화면은 "현재 위치" 그대로)
-- `POST /api/routes` `{origin, destination, waypoints?, options?, providers?}` → `{results: RouteResult[], errors}` (`Promise.allSettled`, 타임아웃 5s, 60s 캐시). 화면은 `providers: ["naver"]`, `["tmap"]`로 **공급사마다 따로** 요청해 먼저 온 경로부터 그린다(2026-11-27 속도 개선: 느린 쪽을 기다리지 않음, 외부 API 호출 수는 같다). 아직 오는 경로가 있으면 주유소 보기 버튼은 두 경로가 다 올 때까지 잠근다(두 경로를 한 번에 조회해 중심점을 함께 쓰려고). 비교 1번이 요청 2번이라 이 경로의 레이트리밋은 분당 20요청(=비교 10회, `RATE_LIMIT.routesMaxRequests`). 응답에 `Server-Timing: api;dur=…`(서버가 외부 API를 기다린 ms)를 붙인다(`/api/stations`도 같음).
+- `POST /api/routes` `{origin, destination}` → `{results: RouteResult[], errors}` (`Promise.allSettled`, 타임아웃 5s, 60s 캐시). 두 경로는 함께 보여 준다(2026-11-27 사용자: 서버를 서울로 옮겼으니 먼저 온 쪽을 따로 보여 줄 필요 없음). 응답에 `Server-Timing: api;dur=…`(서버가 외부 API를 기다린 ms)를 붙인다(`/api/stations`도 같음).
 - `GET /api/prices` → `{date, prices: {diesel|gasoline|lpg|premium: {price, diff}}, fetchedAt}` (전국 평균가, 1시간 캐시)
 - `POST /api/stations` `{routes: [{provider, path}], fuel}` → `{routes: RouteStations[], fuel, partial, fetchedAt}` (두 경로가 조회 중심점을 함께 쓰도록 한 요청으로, IP당 분당 5회)
 - `POST /api/stations/nearby` `{center: [lng, lat], fuel}` → `{center, fuel, radiusM, stations: NearbyStation[], fetchedAt}` (주변 보기, 오피넷 1회, 가격 싼 순 최대 10곳, IP당 분당 5회)

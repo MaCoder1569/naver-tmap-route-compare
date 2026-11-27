@@ -2,7 +2,7 @@
 import { WAYPOINTS } from "@/lib/config";
 import { isRouteOptionId, type RouteOptionId } from "@/lib/routeOptions";
 import type { RouteRequest } from "@/lib/routeService";
-import type { LngLat, Provider } from "@/lib/types";
+import type { LngLat } from "@/lib/types";
 
 /** 대한민국 대략 범위 (WGS84) */
 export const BOUNDS = { minLng: 124, maxLng: 132, minLat: 33, maxLat: 39 };
@@ -40,12 +40,6 @@ export function parseRouteRequest(body: unknown): RouteRequest {
       throw new BadRequestError("options 는 경로 옵션 id 배열이어야 합니다.");
     }
     req.options = b.options as RouteOptionId[];
-  }
-  if (b.providers !== undefined) {
-    if (!Array.isArray(b.providers) || !b.providers.every((p) => p === "naver" || p === "tmap")) {
-      throw new BadRequestError("providers 는 naver·tmap 배열이어야 합니다.");
-    }
-    if (b.providers.length) req.providers = [...new Set(b.providers as Provider[])];
   }
   return req;
 }

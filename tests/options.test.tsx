@@ -72,12 +72,10 @@ describe("옵션 전환", () => {
 
   async function setup() {
     const { adapter, create } = mockAdapter();
-    // 화면은 공급사마다 따로 요청한다 (body.providers)
     const fetcher = vi.fn<RoutesFetcher>(async (body) => {
-      const all = !body.options
-        ? [...naver, tmap("recommend")]
-        : [...[...naver, ...naverComfort].filter((r) => r.option === body.options![0]), ...(tmapOpt[body.options[0]] ? [tmap(body.options[0])] : [])];
-      return { results: all.filter((r) => !body.providers || body.providers.includes(r.provider)), errors: [] };
+      if (!body.options) return { results: [...naver, tmap("recommend")], errors: [] };
+      const [opt] = body.options;
+      return { results: [...[...naver, ...naverComfort].filter((r) => r.option === opt), ...(tmapOpt[opt] ? [tmap(opt)] : [])], errors: [] };
     });
     render(
       <RouteCompareApp placeFetcher={async (q) => [seoul, gangnam].filter((p) => p.name === q)} routesFetcher={fetcher} createAdapter={create} />,
@@ -93,31 +91,30 @@ describe("옵션 전환", () => {
 
   it("공통 옵션은 없는 결과만 부르고, 이미 받은 옵션은 즉시 전환", async () => {
     const { fetcher } = await setup();
-    expect(fetcher.mock.calls.map((c) => c[0].providers)).toEqual([["naver"], ["tmap"]]);
+    expect(fetcher).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: "무료" }));
-    // 네이버 무료는 첫 묶음에 있어 TMAP 만 부른다
-    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(3));
-    expect(fetcher.mock.calls[2][0]).toMatchObject({ options: ["free"], providers: ["tmap"] });
+    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
+    expect(fetcher.mock.calls[1][0].options).toEqual(["free"]);
     await waitFor(() => expect(screen.getByRole("button", { name: "무료" }).getAttribute("aria-busy")).toBeNull());
     fireEvent.click(screen.getByRole("button", { name: "추천" }));
     fireEvent.click(screen.getByRole("button", { name: "무료" }));
-    expect(fetcher).toHaveBeenCalledTimes(3);
+    expect(fetcher).toHaveBeenCalledTimes(2);
     expect(screen.getByRole("button", { name: "무료" }).getAttribute("aria-pressed")).toBe("true");
   });
 
   it("빠른길은 네이버를 첫 비교 때 받아 두어 TMAP만 새로 부른다", async () => {
     const { fetcher } = await setup();
     fireEvent.click(screen.getByRole("button", { name: "빠른길" }));
-    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(3));
-    expect(fetcher.mock.calls[2][0]).toMatchObject({ options: ["fast"], providers: ["tmap"] });
+    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
+    expect(fetcher.mock.calls[1][0].options).toEqual(["fast"]);
   });
 
   it("네이버 편한길은 처음 누를 때 한 번 부르고 네이버 경로만 보인다", async () => {
     const { fetcher } = await setup();
     fireEvent.click(screen.getByRole("button", { name: "네이버·TMAP 옵션 펼치기" }));
     fireEvent.click(screen.getByRole("button", { name: "편한길" }));
-    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(3));
-    expect(fetcher.mock.calls[2][0]).toMatchObject({ options: ["comfort"], providers: ["naver"] });
+    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
+    expect(fetcher.mock.calls[1][0].options).toEqual(["comfort"]);
     await waitFor(() => expect(screen.queryByRole("button", { name: /TMAP 경로/ })).toBeNull());
     expect(await screen.findByRole("button", { name: /네이버 경로/ })).toBeDefined();
   });

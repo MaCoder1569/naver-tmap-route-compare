@@ -1,4 +1,3 @@
-import { RATE_LIMIT } from "@/lib/config";
 import { isFixtureMode } from "@/lib/env";
 import { fixtureNaverDirections, fixtureTmapRoute } from "@/lib/providers/fixtures";
 import { fetchNaverDirections } from "@/lib/providers/naver";
@@ -16,7 +15,7 @@ const getRoutes = createRouteService(
       }
     : { naver: fetchNaverDirections, tmap: fetchTmapRoute },
 );
-const limiter = new RateLimiter(RATE_LIMIT.routesMaxRequests);
+const limiter = new RateLimiter();
 
 export async function POST(request: Request) {
   const limit = limiter.check(clientIp(request));

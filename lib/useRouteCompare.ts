@@ -2,7 +2,6 @@
 /**
  * /api/routes 를 부르고 (공급사, 옵션)별 결과를 모아 둔다.
  * 첫 비교는 옵션 없이(서버가 네이버 3옵션 묶음), 옵션 버튼은 아직 없는 결과만 lazy 로 부른다.
- * 공급사마다 따로 요청해 먼저 온 쪽부터 화면에 그린다 (2026-11-27 속도 개선. 외부 API 호출 수는 같다).
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getRouteOption, providersOf, type RouteOptionId } from "@/lib/routeOptions";
@@ -17,8 +16,6 @@ export interface RoutesBody {
   destination: { lng: number; lat: number };
   waypoints?: { lng: number; lat: number }[];
   options?: RouteOptionId[];
-  /** 이 공급사만 */
-  providers?: Provider[];
 }
 
 export type RoutesFetcher = (body: RoutesBody, signal: AbortSignal) => Promise<RoutesResponse>;
@@ -55,8 +52,6 @@ export function keysFor(option: RouteOptionId): RouteKey[] {
   return providersOf(getRouteOption(option)).map((p) => routeKey(p, option));
 }
 
-const providerOfKey = (key: RouteKey) => key.split(":")[0] as Provider;
-
 export function useRouteCompare(fetcher: RoutesFetcher = fetchRoutes) {
   const [state, setState] = useState<CompareState>(EMPTY);
   const stateRef = useRef(state);
@@ -67,7 +62,7 @@ export function useRouteCompare(fetcher: RoutesFetcher = fetchRoutes) {
   const controllers = useRef(new Set<AbortController>());
 
   const request = useCallback(
-    (trip: Trip, id: number, keys: RouteKey[], provider: Provider, options?: RouteOptionId[]) => {
+    (trip: Trip, id: number, keys: RouteKey[], options?: RouteOptionId[]) => {
       const controller = new AbortController();
       controllers.current.add(controller);
       setState((s) => {
@@ -84,7 +79,6 @@ export function useRouteCompare(fetcher: RoutesFetcher = fetchRoutes) {
         destination: { lng: trip.destination.lng, lat: trip.destination.lat },
         ...(trip.waypoints?.length ? { waypoints: trip.waypoints.map((w) => ({ lng: w.lng, lat: w.lat })) } : {}),
         ...(options ? { options } : {}),
-        providers: [provider],
       };
       fetcher(body, controller.signal)
         .then((res) => {
@@ -120,16 +114,6 @@ export function useRouteCompare(fetcher: RoutesFetcher = fetchRoutes) {
     [fetcher],
   );
 
-  /** 공급사마다 따로 요청한다 */
-  const requestEach = useCallback(
-    (trip: Trip, id: number, keys: RouteKey[], options?: RouteOptionId[]) => {
-      for (const p of new Set(keys.map(providerOfKey))) {
-        request(trip, id, keys.filter((k) => providerOfKey(k) === p), p, options);
-      }
-    },
-    [request],
-  );
-
   const reset = useCallback(() => {
     tripId.current++;
     for (const c of controllers.current) c.abort();
@@ -143,9 +127,9 @@ export function useRouteCompare(fetcher: RoutesFetcher = fetchRoutes) {
       reset();
       const id = tripId.current;
       setState({ ...EMPTY, trip });
-      requestEach(trip, id, keysFor(option), option === "recommend" ? undefined : [option]);
+      request(trip, id, keysFor(option), option === "recommend" ? undefined : [option]);
     },
-    [requestEach, reset],
+    [request, reset],
   );
 
   /** 옵션 결과가 없으면 불러온다 (이미 있거나 불러오는 중이면 아무것도 안 함) */
@@ -155,9 +139,9 @@ export function useRouteCompare(fetcher: RoutesFetcher = fetchRoutes) {
       if (!s.trip) return;
       const missing = keysFor(option).filter((k) => !s.results[k] && !s.pending[k]);
       if (missing.length === 0) return;
-      requestEach(s.trip, tripId.current, missing, [option]);
+      request(s.trip, tripId.current, missing, [option]);
     },
-    [requestEach],
+    [request],
   );
 
   return { state, compare, loadOption, reset };

@@ -68,11 +68,6 @@ export const CACHE_TTL_MS = {
 export const RATE_LIMIT = {
   windowMs: 60 * 1_000,
   maxRequests: 10,
-  /**
-   * /api/routes 는 화면이 공급사마다 따로 요청하므로(비교 1번 = 요청 2번) 분당 비교 10회 = 요청 20회.
-   * 외부 API 호출 수는 그대로다 (2026-11-27)
-   */
-  routesMaxRequests: 20,
 } as const;
 
 /**
