@@ -149,6 +149,27 @@ export const STATION_SEARCH = {
   verified: true,
 } as const;
 
+/**
+ * "가는 길" 마지막 확인: 주유소를 경유지로 넣은 짧은 경로를 그 경로의 공급사(네이버·TMAP)에 물어
+ * 원래 길보다 거의 더 가지 않을 때만 남긴다 (2026-11-27 사용자: "무조건 가는 경로에 있는 거만").
+ * 주유소 앞뒤 windowM 씩 경로 위 두 점 A·B 사이를 A→주유소→B 로 다시 찾아, 경로의 A~B 길이보다
+ * maxExtraM 넘게 길면 돌아가야 하는 곳으로 본다 (길 건너·골목 안·고가 아래 등).
+ * 같은 방향 고속도로 휴게소는 이미 방향·이름으로 걸렀으므로 묻지 않는다.
+ */
+export const STATION_DETOUR = {
+  windowM: 1_000,
+  /** 주유소에 들어갔다 나오는 거리·경로 좌표 오차 여유 */
+  maxExtraM: 300,
+  /** 경로마다 물어보는 최대 수 (싼 순). 넘는 곳은 확인 못 해 뺀다 */
+  maxChecksPerRoute: 30,
+  concurrency: 6,
+  /** 확인 결과 캐시 (같은 경로·같은 주유소) */
+  cacheTtlMs: 10 * 60 * 1_000,
+  /** 경로 검색과 같은 기본 옵션으로 묻는다 */
+  naverOption: "traoptimal",
+  tmapSearchOption: "0",
+} as const;
+
 /** 오피넷 유종 코드 (prodcd) */
 export const OPINET_FUEL_CODES = {
   gasoline: "B027",
