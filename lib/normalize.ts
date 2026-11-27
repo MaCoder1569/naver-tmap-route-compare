@@ -182,8 +182,8 @@ function naverHighwaySegments(section: unknown, guide: unknown, pointCount: numb
 /**
  * TMAP feature 를 순서대로 보며 선(LineString)이 고속도로·자동차전용도로인지 정한다 (HIGHWAY 주석).
  * - roadType 0·1 이면 고속도로
- * - IC·JC 이름 지점의 방향 안내(117·118)로 들어간 도로는, 그 이름이 이어지는 동안 자동차전용도로로 본다.
- *   IC 는 일반도로에서 올라탈 때만 (고속도로를 나와 IC 에서 갈래 길로 내려가는 건 일반도로)
+ * - 방향 안내(117·118, "…앞" 지점 제외)로 들어간 국도·지방도는, 그 이름이 이어지는 동안 자동차전용도로로 본다.
+ *   JC 가 아니면 일반도로에서 올라탈 때만 (고속도로를 나와 갈래 길로 내려가는 건 일반도로)
  * - 다른 이름의 도로로 바뀌거나 교차로 회전 안내가 나오면 끝
  */
 class TmapRampTracker {
@@ -194,7 +194,7 @@ class TmapRampTracker {
     const name = typeof p.name === "string" ? p.name.trim() : "";
     const turn = p.turnType;
     const next = typeof p.nextRoadName === "string" ? p.nextRoadName : undefined;
-    if (typeof turn === "number" && HIGHWAY.tmapRampTurnTypes.includes(turn) && HIGHWAY.tmapRampEntryName.test(name)) {
+    if (typeof turn === "number" && HIGHWAY.tmapRampTurnTypes.includes(turn) && !HIGHWAY.tmapNotRampName.test(name)) {
       const junction = HIGHWAY.tmapJunctionName.test(name);
       this.road = junction || !this.prevHighway ? next : undefined;
       return;
