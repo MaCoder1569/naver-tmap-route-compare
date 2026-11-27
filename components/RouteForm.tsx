@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { PROVIDER_COLORS, WAYPOINTS } from "@/lib/config";
 import BrandTitle from "./BrandTitle";
+import { browserLocate, warmUpLocation, type Locate } from "@/lib/location";
 import { fetchReverse, type ReverseLookup } from "@/lib/reverseGeocodeClient";
 import { fetchPlaces, usePlaceSearch, type PlaceFetcher } from "@/lib/usePlaceSearch";
 import type { Place } from "@/lib/types";
@@ -15,7 +16,7 @@ export const CURRENT_LOCATION_ID = "current";
 export const CURRENT_LOCATION_NAME = "현재 위치";
 
 /** 현재 위치 이름 찾기를 기다리는 최대 시간. 넘으면 "현재 위치"로 */
-const REVERSE_WAIT_MS = 5000;
+const REVERSE_WAIT_MS = 3000;
 
 function withTimeout<T>(p: Promise<T>, ms: number): Promise<T | null> {
   return new Promise((resolve) => {
@@ -27,20 +28,7 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T | null> {
   });
 }
 
-export type Locate = () => Promise<{ lng: number; lat: number }>;
-
-export const browserLocate: Locate = () =>
-  new Promise((resolve, reject) => {
-    if (typeof navigator === "undefined" || !navigator.geolocation) {
-      reject(new Error("이 브라우저는 위치를 지원하지 않아요."));
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
-      (pos) => resolve({ lng: pos.coords.longitude, lat: pos.coords.latitude }),
-      () => reject(new Error("위치 권한이 필요해요.")),
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
-    );
-  });
+export { browserLocate, type Locate };
 
 /** 입력 칸 하나 (맨 앞 = 출발, 맨 뒤 = 도착, 사이 = 경유지) */
 interface Stop {
@@ -106,6 +94,13 @@ export default function RouteForm({
   const locateSeq = useRef(0);
   // 비동기 응답 뒤에 최신 입력 칸을 보기 위해
   const stopsRef = useRef(stops);
+  // 위치 권한을 이미 허락했으면 화면을 열 때 위치와 이름을 미리 찾아 둔다 (현재 위치 버튼을 바로 채우게)
+  useEffect(() => {
+    if (locate !== browserLocate) return;
+    void warmUpLocation((p) => void reverse(p.lng, p.lat));
+    // 처음 한 번만
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => {
     stopsRef.current = stops;
   }, [stops]);

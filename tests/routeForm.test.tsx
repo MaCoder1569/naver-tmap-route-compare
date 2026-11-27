@@ -160,14 +160,14 @@ describe("RouteForm", () => {
     expect(input()).toBe("헬리오시티");
   });
 
-  it("이름 찾기가 5초 넘게 걸리면 현재 위치로 채운다", async () => {
+  it("이름 찾기가 3초 넘게 걸리면 현재 위치로 채운다", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       render(<RouteForm fetcher={fakeFetcher()} locate={async () => ({ lng: 127, lat: 37.5 })} reverse={() => new Promise(() => {})} />);
       fireEvent.click(screen.getByRole("button", { name: "현재 위치" }));
       await act(async () => {});
       expect((screen.getByLabelText("출발지") as HTMLInputElement).value).toBe("");
-      await act(async () => vi.advanceTimersByTime(5000));
+      await act(async () => vi.advanceTimersByTime(3000));
       expect((screen.getByLabelText("출발지") as HTMLInputElement).value).toBe("현재 위치");
     } finally {
       vi.useRealTimers();
