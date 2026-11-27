@@ -212,6 +212,9 @@ export function coverCenters(
   return { centers: picked, partial: true };
 }
 
+/** 같은 길로 볼 방향 차이 한도 (cos 30°) */
+const ALONGSIDE_MIN_COS = Math.cos(Math.PI / 6);
+
 /**
  * path 의 선분마다, other 의 표시된 선분(spans) 중 같은 방향으로 withinM 안을 지나는 것이 있는지.
  * 한 경로에서만 알 수 있는 도로 정보(자동차전용도로 등)를 같은 길을 지나는 다른 경로에 옮길 때 쓴다 (평면 근사).
@@ -224,22 +227,26 @@ export function segmentsAlongside(path: LngLat[], other: LngLat[], spans: { from
   const ky = R * rad;
   const kx = Math.cos(path[0][1] * rad) * ky;
   const xy = ([lng, lat]: LngLat): [number, number] => [lng * kx, lat * ky];
-  // 다른 경로의 표시된 선분을 격자에 넣어 가까운 것만 본다
+  // 다른 경로의 표시된 선분을 격자에 넣어 가까운 것만 본다. 겹치는 구간이 와도 선분은 한 번만 넣는다
+  const flagged = new Uint8Array(Math.max(0, other.length - 1));
+  for (const { from, to } of spans) for (let i = Math.max(0, from); i < Math.min(to, flagged.length); i++) flagged[i] = 1;
   const cell = 200;
   const grid = new Map<string, [number, number, number, number][]>();
-  for (const { from, to } of spans) {
-    for (let i = Math.max(0, from); i < Math.min(to, other.length - 1); i++) {
-      const [ax, ay] = xy(other[i]);
-      const [bx, by] = xy(other[i + 1]);
-      const seg: [number, number, number, number] = [ax, ay, bx, by];
-      for (let gx = Math.floor(Math.min(ax, bx) / cell); gx <= Math.floor(Math.max(ax, bx) / cell); gx++) {
-        for (let gy = Math.floor(Math.min(ay, by) / cell); gy <= Math.floor(Math.max(ay, by) / cell); gy++) {
-          const k = `${gx},${gy}`;
-          const list = grid.get(k);
-          if (list) list.push(seg);
-          else grid.set(k, [seg]);
-        }
-      }
+  for (let i = 0; i < flagged.length; i++) {
+    if (!flagged[i]) continue;
+    const [ax, ay] = xy(other[i]);
+    const [bx, by] = xy(other[i + 1]);
+    const seg: [number, number, number, number] = [ax, ay, bx, by];
+    // 선분을 따라 반 칸 간격으로 지나는 칸에만 넣는다 (긴 대각선 선분이 바운딩 박스 전체를 채우지 않게)
+    const steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / (cell / 2)));
+    const cells = new Set<string>();
+    for (let k = 0; k <= steps; k++) {
+      cells.add(`${Math.floor((ax + ((bx - ax) * k) / steps) / cell)},${Math.floor((ay + ((by - ay) * k) / steps) / cell)}`);
+    }
+    for (const c of cells) {
+      const list = grid.get(c);
+      if (list) list.push(seg);
+      else grid.set(c, [seg]);
     }
   }
   for (let i = 0; i < path.length - 1; i++) {
@@ -256,7 +263,8 @@ export function segmentsAlongside(path: LngLat[], other: LngLat[], spans: { from
     out[i] = near.some(([sx, sy, ex, ey]) => {
       const ux = ex - sx;
       const uy = ey - sy;
-      if (ux * dx + uy * dy <= 0) return false; // 반대 방향
+      // 같은 길을 따라가는 것만: 방향이 거의 나란해야 한다 (비스듬히 가로지르는 일반도로는 아님)
+      if (ux * dx + uy * dy < ALONGSIDE_MIN_COS * Math.hypot(ux, uy) * Math.hypot(dx, dy)) return false;
       const len2 = ux * ux + uy * uy;
       const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((mx - sx) * ux + (my - sy) * uy) / len2));
       return Math.hypot(sx + t * ux - mx, sy + t * uy - my) <= withinM;

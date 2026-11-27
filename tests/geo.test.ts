@@ -7,6 +7,7 @@ import {
   positionOnRoute,
   roundCoord,
   samplePath,
+  segmentsAlongside,
   wgs84ToKatec,
 } from "@/lib/geo";
 import type { LngLat } from "@/lib/types";
@@ -221,5 +222,23 @@ describe("offsetPolyline / offsetLngLatPath (지도에서 경로 나란히 그�
     expect(out).toHaveLength(2);
     expect(out[0][0]).toBeCloseTo(127, 6);
     expect((37.5 - out[0][1]) * 111_320).toBeCloseTo(expectedM, 1);
+  });
+});
+
+describe("segmentsAlongside", () => {
+  const highway: [number, number][] = [[126.999, 37], [127.001, 37]];
+  it("같은 방향으로 나란히 지나면 같은 길", () => {
+    expect(segmentsAlongside([[126.9995, 37.0001], [127.0005, 37.0001]], highway, [{ from: 0, to: 1 }], 30)).toEqual([true]);
+  });
+  it("반대 방향이나 비스듬히 가로지르는 길은 아니다", () => {
+    expect(segmentsAlongside([[127.0005, 37.0001], [126.9995, 37.0001]], highway, [{ from: 0, to: 1 }], 30)).toEqual([false]);
+    expect(segmentsAlongside([[127, 36.9995], [127.0001, 37.0005]], highway, [{ from: 0, to: 1 }], 30)).toEqual([false]);
+  });
+  it("겹치는 구간이 많이 와도 선분은 한 번만 본다", () => {
+    const other: [number, number][] = Array.from({ length: 1000 }, (_, i) => [127 + i * 0.0001, 37]);
+    const spans = Array.from({ length: 1000 }, () => ({ from: 0, to: 999 }));
+    const t = Date.now();
+    expect(segmentsAlongside([[127.01, 37], [127.02, 37]], other, spans, 30)).toEqual([true]);
+    expect(Date.now() - t).toBeLessThan(1000);
   });
 });
