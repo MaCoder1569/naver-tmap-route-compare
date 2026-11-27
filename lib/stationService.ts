@@ -3,10 +3,9 @@
  * 두 경로를 함께 덮는 중심점마다 오피넷 반경 5km 조회 → ID 중복 제거 → 경로별로 가는 길(일반도로 150m·고속도로 휴게소 500m 안)만 남겨 경로상 위치 순 정렬.
  * 오피넷 하루 한도 때문에 중심점 수를 제한하고, 하루 호출 수를 세어 예산을 넘으면 부르지 않는다.
  */
-import { CACHE_TTL_MS, HIGHWAY, PROVIDER_TIMEOUT_MS, STATION_DETOUR, STATION_SEARCH, OPINET_DOWN_MESSAGE } from "@/lib/config";
-import { detourWindow, isOnTheWay, type DetourProbe } from "@/lib/detour";
+import { CACHE_TTL_MS, HIGHWAY, PROVIDER_TIMEOUT_MS, STATION_SEARCH, OPINET_DOWN_MESSAGE } from "@/lib/config";
 import { TtlCache, type Clock } from "@/lib/cache";
-import { coverCenters, pathLengthM, routeLocator, roundCoord, segmentPositions, segmentsAlongside, type RoutePosition } from "@/lib/geo";
+import { coverCenters, routeLocator, roundCoord, segmentPositions, segmentsAlongside, type RoutePosition } from "@/lib/geo";
 import { flagSpans, normalizeOpinetAround, type OpinetStation } from "@/lib/normalize";
 import { withTimeout } from "@/lib/routeService";
 import { isRestAreaStation } from "@/lib/stationName";
@@ -126,18 +125,7 @@ export function isHighwayStation(s: Pick<OpinetStation, "name" | "brand">): bool
  * - 고속도로 구간이면 같은 방향 휴게소 주유소만 (고속도로 옆 일반도로 주유소는 나가야 들를 수 있다)
  */
 export function stationsAlong(path: LngLat[], stations: OpinetStation[], fuel: FuelType, highways: PathSpan[] = []): GasStation[] {
-  return stationsAlongDetailed(path, stations, fuel, highways).map((c) => c.station);
-}
-
-export interface AlongCandidate {
-  station: GasStation;
-  /** 고속도로 구간의 같은 방향 휴게소 (길 확인을 묻지 않는다) */
-  restArea: boolean;
-}
-
-export function stationsAlongDetailed(path: LngLat[], stations: OpinetStation[], fuel: FuelType, highways: PathSpan[] = []): AlongCandidate[] {
-  const out: AlongCandidate[] = [];
-  const onHighwayAt = (pos: RoutePosition) => highways.some((h) => pos.segmentIndex >= h.from && pos.segmentIndex < h.to);
+  const out: GasStation[] = [];
   if (path.length < 2) return out;
   const locate = routeLocator(path, STATION_SEARCH.maxDistFromRouteM);
   for (const s of stations) {
@@ -145,7 +133,8 @@ export function stationsAlongDetailed(path: LngLat[], stations: OpinetStation[],
     if (!nearest) continue;
     const canStop = (pos: RoutePosition) => {
       if (pos.side === "left" && pos.distFromRouteM > STATION_SEARCH.sideToleranceM) return false;
-      if (onHighwayAt(pos)) return isHighwayStation(s);
+      const onHighway = highways.some((h) => pos.segmentIndex >= h.from && pos.segmentIndex < h.to);
+      if (onHighway) return isHighwayStation(s);
       return pos.distFromRouteM <= STATION_SEARCH.localMaxDistFromRouteM;
     };
     // 가장 가까운 선분에서 못 들르면, 같은 길을 반대로 지나는 다른 구간(경유지 왕복 등)에서 들를 수 있는지 본다
@@ -159,51 +148,17 @@ export function stationsAlongDetailed(path: LngLat[], stations: OpinetStation[],
     if (!pos) continue;
     const { distFromRouteM, distAlongRouteM } = pos;
     out.push({
-      station: {
-        id: s.id,
-        name: s.name,
-        brand: s.brand,
-        lng: s.lng,
-        lat: s.lat,
-        prices: Number.isFinite(s.price) ? { [fuel]: s.price } : {},
-        distFromRouteM: Math.round(distFromRouteM),
-        distAlongRouteM: Math.round(distAlongRouteM),
-      },
-      restArea: onHighwayAt(pos),
+      id: s.id,
+      name: s.name,
+      brand: s.brand,
+      lng: s.lng,
+      lat: s.lat,
+      prices: Number.isFinite(s.price) ? { [fuel]: s.price } : {},
+      distFromRouteM: Math.round(distFromRouteM),
+      distAlongRouteM: Math.round(distAlongRouteM),
     });
   }
-  return out.sort((a, b) => a.station.distAlongRouteM - b.station.distAlongRouteM);
-}
-
-/**
- * 길 확인 (STATION_DETOUR): 휴게소가 아닌 후보를 싼 순으로 maxChecksPerRoute 곳까지 공급사에 물어,
- * 주유소에 들렀다 가도 거의 더 가지 않는 곳만 남긴다. 확인 못 한 곳(한도 넘음·실패)은 뺀다.
- * 다만 모두 실패하면(공급사 장애) 확인 없이 거리·방향 판정 결과를 그대로 돌려준다 (장애 격리).
- */
-export async function keepOnTheWay(
-  provider: Provider,
-  path: LngLat[],
-  candidates: AlongCandidate[],
-  fuel: FuelType,
-  probe: DetourProbe,
-  cache: TtlCache<number>,
-  timeoutMs: number = PROVIDER_TIMEOUT_MS,
-): Promise<GasStation[]> {
-  const toCheck = candidates
-    .filter((c) => !c.restArea)
-    .sort((x, y) => (x.station.prices[fuel] ?? Infinity) - (y.station.prices[fuel] ?? Infinity))
-    .slice(0, STATION_DETOUR.maxChecksPerRoute);
-  if (toCheck.length === 0) return candidates.filter((c) => c.restArea).map((c) => c.station);
-  const total = pathLengthM(path);
-  const settled = await mapPool(toCheck, STATION_DETOUR.concurrency, (c) => {
-    const w = detourWindow(path, c.station.distAlongRouteM, total);
-    const via: LngLat = [c.station.lng, c.station.lat];
-    const key = [provider, c.station.id, ...roundCoord(w.a, 4), ...roundCoord(w.b, 4)].join(":");
-    return cache.getOrLoad(key, () => withTimeout((s) => probe(provider, w.a, via, w.b, s), timeoutMs)).then((viaM) => isOnTheWay(viaM, w.pathM));
-  });
-  if (settled.every((s) => s.status === "rejected")) return candidates.map((c) => c.station);
-  const ok = new Set(toCheck.filter((_, i) => settled[i].status === "fulfilled" && (settled[i] as PromiseFulfilledResult<boolean>).value).map((c) => c.station.id));
-  return candidates.filter((c) => c.restArea || ok.has(c.station.id)).map((c) => c.station);
+  return out.sort((a, b) => a.distAlongRouteM - b.distAlongRouteM);
 }
 
 export interface StationServiceOptions {
@@ -211,9 +166,6 @@ export interface StationServiceOptions {
   counter?: DailyCounter;
   timeoutMs?: number;
   now?: Clock;
-  /** 주유소를 경유지로 넣은 짧은 경로 길이를 묻는다 (없으면 확인하지 않음: 픽스처 모드·테스트) */
-  detour?: DetourProbe;
-  detourCache?: TtlCache<number>;
   /** 모든 조회 지점이 빈 목록일 때 오피넷이 살아 있는지 따로 확인. 없으면 빈 결과를 그대로 돌려준다 */
   isOpinetUp?: () => Promise<boolean>;
 }
@@ -223,7 +175,6 @@ export function createStationService(provider: OpinetProvider, opts: StationServ
   const cache = opts.cache ?? new TtlCache<OpinetStation[]>(CACHE_TTL_MS.stations, now);
   const counter = opts.counter ?? opinetCounter;
   const timeoutMs = opts.timeoutMs ?? PROVIDER_TIMEOUT_MS;
-  const detourCache = opts.detourCache ?? new TtlCache<number>(STATION_DETOUR.cacheTtlMs, now);
 
   return async function findStations(req: StationRequest): Promise<StationsResponse> {
     const { centers, partial } = coverCenters(req.routes.map((r) => r.path));
@@ -263,15 +214,8 @@ export function createStationService(provider: OpinetProvider, opts: StationServ
     for (const s of ok.flatMap((r) => r.value)) unique.set(s.id, s);
 
     const highways = shareHighways(req.routes);
-    const routes = await Promise.all(
-      req.routes.map(async (r, i) => {
-        const candidates = stationsAlongDetailed(r.path, [...unique.values()], req.fuel, highways[i]);
-        const stations = opts.detour ? await keepOnTheWay(r.provider, r.path, candidates, req.fuel, opts.detour, detourCache, timeoutMs) : candidates.map((c) => c.station);
-        return { provider: r.provider, stations };
-      }),
-    );
     return {
-      routes,
+      routes: req.routes.map((r, i) => ({ provider: r.provider, stations: stationsAlong(r.path, [...unique.values()], req.fuel, highways[i]) })),
       fuel: req.fuel,
       partial: partial || ok.length < settled.length,
       fetchedAt: new Date(now()).toISOString(),
