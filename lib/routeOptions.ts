@@ -80,3 +80,57 @@ export function groupOptionsByScope(options: readonly RouteOptionDef[] = ROUTE_O
 export function optionIdFromNaverCode(code: string): RouteOptionId | undefined {
   return ROUTE_OPTIONS.find((o) => o.naver === code)?.id;
 }
+
+/**
+ * 지금 보여 줄 경로: 공급사마다 옵션 하나 (없으면 그 공급사는 숨김).
+ * 공통 옵션을 누르면 두 회사를 같은 옵션으로, 한쪽 옵션은 켜고 끄는 토글이라
+ * "네이버 편한길 + TMAP 최단거리"처럼 서로 다른 옵션을 겹쳐 볼 수 있다 (2026-11-27 사용자).
+ */
+export type RouteSelection = Partial<Record<Provider, RouteOptionId>>;
+
+const PROVIDER_ORDER: readonly Provider[] = ["naver", "tmap"];
+
+export function selectionOf(option: RouteOptionId): RouteSelection {
+  const sel: RouteSelection = {};
+  for (const p of providersOf(getRouteOption(option))) sel[p] = option;
+  return sel;
+}
+
+export const DEFAULT_SELECTION: RouteSelection = selectionOf(DEFAULT_OPTION);
+
+/** 한쪽 옵션이 하나라도 켜져 있는지 (아니면 공통 옵션으로 같이 비교 중) */
+export function hasSingleOption(sel: RouteSelection): boolean {
+  return PROVIDER_ORDER.some((p) => sel[p] !== undefined && scopeOf(getRouteOption(sel[p]!)) !== "both");
+}
+
+/** 보여 주는 (공급사, 옵션) 목록. 네이버 → TMAP 순 */
+export function selectedPairs(sel: RouteSelection): { provider: Provider; option: RouteOptionId }[] {
+  return PROVIDER_ORDER.filter((p) => sel[p] !== undefined).map((p) => ({ provider: p, option: sel[p]! }));
+}
+
+/** 버튼이 눌린 상태인지: 공통 옵션은 두 회사 모두 그 옵션일 때, 한쪽 옵션은 그 회사가 그 옵션일 때 */
+export function isOptionOn(sel: RouteSelection, id: RouteOptionId): boolean {
+  const ps = providersOf(getRouteOption(id));
+  return ps.every((p) => sel[p] === id) && (ps.length === 1 || !hasSingleOption(sel));
+}
+
+/**
+ * 버튼을 눌렀을 때 다음 선택.
+ * - 공통 옵션(추천·무료·빠른길): 두 회사를 그 옵션으로 다시 같이 비교
+ * - 한쪽 옵션: 켜져 있으면 끈다(그 회사 경로 숨김). 꺼져 있으면 그 회사에 켠다 —
+ *   같이 비교 중이었다면 다른 회사는 숨기고, 이미 한쪽 옵션을 보고 있었다면 다른 회사 선택은 그대로 둔다.
+ * - 모두 꺼지면 기본(추천 같이 비교)으로 돌아간다.
+ */
+export function toggleOption(sel: RouteSelection, id: RouteOptionId): RouteSelection {
+  const def = getRouteOption(id);
+  if (scopeOf(def) === "both") return selectionOf(id);
+  const p = providersOf(def)[0];
+  let next: RouteSelection;
+  if (sel[p] === id) {
+    next = { ...sel };
+    delete next[p];
+  } else {
+    next = hasSingleOption(sel) ? { ...sel, [p]: id } : { [p]: id };
+  }
+  return selectedPairs(next).length === 0 ? DEFAULT_SELECTION : next;
+}

@@ -1,27 +1,29 @@
 "use client";
 /** 경로 옵션 버튼 줄 (DESIGN F2-1). lib/routeOptions.ts 에서 자동으로 만든다.
  * 첫 줄은 두 회사 공통 옵션(라벨 없음). 네이버·TMAP 한쪽 옵션 줄은 기본 접힘, 첫 줄 끝 펼침 버튼으로 연다 (2026-11-26 사용자).
- * 한쪽 옵션이 선택돼 있으면 접지 않는다. */
+ * 한쪽 옵션이 선택돼 있으면 접지 않는다.
+ * 공통 옵션은 하나만 눌린다. 한쪽 옵션은 토글이라 네이버·TMAP 줄에서 하나씩 같이 눌릴 수 있다 (2026-11-27 사용자). */
 import { useState } from "react";
 import { PROVIDER_COLORS } from "@/lib/config";
-import { ROUTE_OPTIONS, groupOptionsByScope, type OptionScope, type RouteOptionDef, type RouteOptionId } from "@/lib/routeOptions";
+import { ROUTE_OPTIONS, groupOptionsByScope, hasSingleOption, isOptionOn, type OptionScope, type RouteOptionDef, type RouteOptionId, type RouteSelection } from "@/lib/routeOptions";
 
 const ROW_LABEL: Record<Exclude<OptionScope, "both">, string> = { naver: "네이버", tmap: "TMAP" };
 const ROW_COLOR: Record<OptionScope, string> = { both: "#111827", naver: PROVIDER_COLORS.naver, tmap: PROVIDER_COLORS.tmap };
 
 export interface OptionButtonsProps {
-  selected: RouteOptionId;
+  /** 공급사마다 보여 주는 옵션 */
+  selection: RouteSelection;
   onSelect: (id: RouteOptionId) => void;
   /** 불러오는 중인 옵션 */
   loading?: (id: RouteOptionId) => boolean;
   options?: readonly RouteOptionDef[];
 }
 
-export default function OptionButtons({ selected, onSelect, loading = () => false, options = ROUTE_OPTIONS }: OptionButtonsProps) {
+export default function OptionButtons({ selection, onSelect, loading = () => false, options = ROUTE_OPTIONS }: OptionButtonsProps) {
   const groups = groupOptionsByScope(options);
   const [open, setOpen] = useState(false);
   const hasSingle = groups.naver.length + groups.tmap.length > 0;
-  const singleSelected = [...groups.naver, ...groups.tmap].some((o) => o.id === selected);
+  const singleSelected = hasSingleOption(selection);
   const expanded = open || singleSelected;
   return (
     <div className="flex flex-col gap-2" role="group" aria-label="경로 옵션">
@@ -37,7 +39,7 @@ export default function OptionButtons({ selected, onSelect, loading = () => fals
             )}
             <div className="-mx-1 flex min-w-0 flex-1 gap-1.5 overflow-x-auto px-1 py-0.5 [scrollbar-width:none]">
               {groups[scope].map((o) => {
-                const on = o.id === selected;
+                const on = isOptionOn(selection, o.id);
                 const busy = loading(o.id);
                 return (
                   <button
