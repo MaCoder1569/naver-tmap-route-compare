@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import AppLinks, { TMAP_NO_VIA_MESSAGE } from "@/components/AppLinks";
+import AppLinks, { TMAP_NO_VIA_LINES } from "@/components/AppLinks";
 import RouteForm, { moveItem } from "@/components/RouteForm";
 import { WAYPOINTS } from "@/lib/config";
 import { naverRouteUrl, naverStops, tmapDropsVias, tmapRouteUrl } from "@/lib/deeplink";
@@ -311,7 +311,7 @@ describe("TMAP 연결: 경유지가 있으면 확인 팝업", () => {
     const open = vi.fn();
     render(<AppLinks providers={["naver", "tmap"]} link={{ destination: dest, vias }} open={open} />);
     fireEvent.click(screen.getByRole("button", { name: "TMAP 열기" }));
-    expect(screen.getByRole("dialog").textContent).toContain(TMAP_NO_VIA_MESSAGE);
+    for (const line of TMAP_NO_VIA_LINES) expect(screen.getByRole("dialog").textContent).toContain(line);
     fireEvent.click(screen.getByRole("button", { name: "취소" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(open).not.toHaveBeenCalled();
