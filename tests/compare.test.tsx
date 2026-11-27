@@ -108,7 +108,7 @@ describe("MapView", () => {
     expect(adapter.fitBounds).toHaveBeenCalledTimes(1);
   });
 
-  it("TMAP 은 처음부터 서행·정체를 덧칠하고, 네이버는 칠하지 않고 '혼잡도 표시 제한'만 띄운다", async () => {
+  it("두 경로 모두 처음부터 서행·정체를 덧칠하고, 네이버가 있으면 '네이버 혼잡도 정확하지 않음' 안내를 띄운다", async () => {
     const { adapter, create } = mockAdapter();
     // 공통 모델(RouteResult) 수준의 혼잡 구간 — TMAP 픽스처에는 아직 traffic 이 없다
     const tmapJam: RouteResult = { ...tmap, traffic: [{ from: 0, to: 5, level: "jam" }, { from: 5, to: 9, level: "smooth" }] };
@@ -116,12 +116,13 @@ describe("MapView", () => {
     const { rerender } = render(<MapView {...props} highlight={null} />);
     const callsOf = (p: string) => adapter.drawRoute.mock.calls.filter((c) => String(c[0]).startsWith(`traffic:${p}:`));
     await waitFor(() => expect(callsOf("tmap")).toHaveLength(1));
-    expect(naver.traffic?.length).toBeGreaterThan(0);
-    expect(callsOf("naver")).toHaveLength(0);
+    const naverSlowJam = naver.traffic!.filter((t) => t.level !== "smooth");
+    expect(naverSlowJam.length).toBeGreaterThan(0);
+    expect(callsOf("naver")).toHaveLength(naverSlowJam.length);
     const [, path, style] = callsOf("tmap")[0];
     expect(path).toEqual(tmapJam.path.slice(0, 6));
     expect(style).toMatchObject({ color: TRAFFIC.colors.jam, zIndex: ROUTE_LINE.tmap.zIndex + 1, offsetPx: ROUTE_LINE.tmap.offsetPx });
-    expect(screen.getByTestId("traffic-note").textContent).toBe("네이버는 혼잡도 표시 제한");
+    expect(screen.getByTestId("traffic-note").textContent).toBe("네이버 혼잡도 정확하지 않음");
 
     rerender(<MapView {...props} highlight="naver" />);
     expect(adapter.removeRoute).toHaveBeenCalledWith("traffic:tmap:0");
@@ -155,8 +156,9 @@ describe("MapView", () => {
     await waitFor(() => expect(screen.getByText("인증 실패 간이 지도로 보여드려요.")).toBeDefined());
     expect(adapter.destroy).toHaveBeenCalled();
     const map = screen.getByTestId("map");
-    // 경로 2개 (네이버 혼잡도는 칠하지 않고, TMAP 픽스처에는 혼잡도가 없다)
-    await waitFor(() => expect(map.querySelectorAll("polyline").length).toBe(2));
+    // 경로 2개 + 네이버 서행·정체 덧칠 (TMAP 픽스처에는 혼잡도가 없다)
+    const naverSlowJam = naver.traffic!.filter((t) => t.level !== "smooth").length;
+    await waitFor(() => expect(map.querySelectorAll("polyline").length).toBe(2 + naverSlowJam));
   });
 
   it("두 번 마운트돼도(StrictMode) 먼저 만든 지도를 치울 때 새 지도를 지우지 않는다", async () => {
