@@ -249,7 +249,7 @@ describe("RouteCompareApp", () => {
     expect(screen.queryByRole("button", { name: /TMAP 열기/ })).toBeNull();
   });
 
-  it("장소를 바꾸면 비교 결과가 사라진다", async () => {
+  it("순서만 바꾸면(⇅) 결과가 남고, 장소를 바꾸면 사라진다", async () => {
     const { create } = mockAdapter();
     render(
       <RouteCompareApp
@@ -264,6 +264,10 @@ describe("RouteCompareApp", () => {
     fireEvent.click(screen.getByRole("button", { name: "검색" }));
     await screen.findByRole("button", { name: /네이버 경로/ });
     fireEvent.click(screen.getByRole("button", { name: "출발지와 도착지 바꾸기" }));
+    expect(screen.getByRole("button", { name: /네이버 경로/ })).toBeDefined();
+    fireEvent.keyDown(screen.getByRole("button", { name: "출발지 순서 바꾸기" }), { key: "ArrowDown" });
+    expect(screen.getByRole("button", { name: /네이버 경로/ })).toBeDefined();
+    fireEvent.change(screen.getByLabelText("출발지"), { target: { value: "역삼" } });
     expect(screen.queryByRole("button", { name: /네이버 경로/ })).toBeNull();
   });
 });

@@ -61,6 +61,21 @@ export function moveItem<T>(items: T[], from: number, to: number): T[] {
   return next;
 }
 
+/** 끄는 중인 칸(from)을 dy만큼 옮겼을 때 놓일 자리. 한 칸 높이(rowH)의 절반을 넘으면 다음 칸으로 */
+export function dropIndex(from: number, dy: number, rowH: number, count: number): number {
+  return Math.max(0, Math.min(count - 1, from + Math.round(dy / rowH)));
+}
+
+/**
+ * 끄는 동안 다른 칸이 비켜 줄 방향. from → to로 옮기면 그 사이 칸들이 한 칸씩 밀려난다.
+ * 아래로 끌면 사이 칸들이 위로(-1), 위로 끌면 아래로(+1). 상관없는 칸은 0.
+ */
+export function dragShift(i: number, from: number, to: number): -1 | 0 | 1 {
+  if (from < to && i > from && i <= to) return -1;
+  if (to < from && i >= to && i < from) return 1;
+  return 0;
+}
+
 export interface RouteFormProps {
   fetcher?: PlaceFetcher;
   locate?: Locate;
@@ -106,8 +121,10 @@ export default function RouteForm({
   }, [stops]);
   // 새로 추가한 경유지 칸은 생기자마자 입력할 수 있게 포커스
   const focusKey = useRef<string | null>(null);
-  const [drag, setDrag] = useState<{ key: string; dy: number } | null>(null);
-  const dragStart = useRef<{ key: string; y: number; index: number; rowH: number } | null>(null);
+  const [drag, setDrag] = useState<{ key: string; dy: number; from: number; to: number; rowH: number } | null>(
+    null,
+  );
+  const dragStart = useRef<{ key: string; y: number; index: number; rowH: number; to: number } | null>(null);
 
   const count = stops.length;
   const waypointCount = count - 2;
@@ -156,9 +173,9 @@ export default function RouteForm({
     setActive(null);
   }
 
+  // 순서만 바꾸는 것(⇅·끌기)은 아래 결과를 그대로 두고, 검색을 눌러야 바뀐다 (2026-11-27 사용자 요청)
   function swap() {
     setLocateError(null);
-    onPlacesChange?.();
     setStops((list) => [...list].reverse());
     setActive(null);
   }
@@ -182,30 +199,35 @@ export default function RouteForm({
     const next = moveItem(stops, from, to);
     if (next === stops) return;
     setLocateError(null);
-    if (stops.some((s) => s.place)) onPlacesChange?.();
     setStops(next);
   }
 
   function onHandleDown(e: PointerEvent<HTMLButtonElement>, key: string, index: number) {
     const row = (e.currentTarget as HTMLElement).closest("[data-stop-row]") as HTMLElement | null;
-    dragStart.current = { key, y: e.clientY, index, rowH: (row?.offsetHeight ?? 44) + 4 };
+    const rowH = (row?.offsetHeight || 40) + 4;
+    dragStart.current = { key, y: e.clientY, index, rowH, to: index };
     e.currentTarget.setPointerCapture?.(e.pointerId);
-    setDrag({ key, dy: 0 });
+    setDrag({ key, dy: 0, from: index, to: index, rowH });
   }
 
   function onHandleMove(e: PointerEvent<HTMLButtonElement>) {
     const d = dragStart.current;
     if (!d) return;
-    setDrag({ key: d.key, dy: e.clientY - d.y });
+    // 목록 밖으로 끌려 나가지 않게 첫 칸~마지막 칸 사이에서만 움직인다
+    const dy = Math.max(-d.index * d.rowH, Math.min((count - 1 - d.index) * d.rowH, e.clientY - d.y));
+    const to = dropIndex(d.index, dy, d.rowH, count);
+    // 놓일 자리가 바뀌는 순간 살짝 진동 (지원하는 폰만)
+    if (d.to !== to) navigator.vibrate?.(8);
+    d.to = to;
+    setDrag({ key: d.key, dy, from: d.index, to, rowH: d.rowH });
   }
 
-  function onHandleUp(e: PointerEvent<HTMLButtonElement>) {
+  function onHandleUp() {
     const d = dragStart.current;
     dragStart.current = null;
     setDrag(null);
     if (!d) return;
-    const to = Math.max(0, Math.min(count - 1, d.index + Math.round((e.clientY - d.y) / d.rowH)));
-    move(d.index, to);
+    move(d.index, d.to);
   }
 
   async function useCurrentLocation() {
@@ -258,15 +280,27 @@ export default function RouteForm({
         <div className="flex items-center gap-1 rounded-2xl bg-[#f3f4f6] p-2">
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             {stops.map((stop, i) => {
-              const role = roleAt(i, count);
-              const label = labelAt(i, count);
               const dragging = drag?.key === stop.key;
+              const shift = drag && !dragging ? dragShift(i, drag.from, drag.to) : 0;
+              // 끄는 동안에는 놓였을 때의 순서로 이름·번호를 미리 보여 준다
+              const at = !drag ? i : dragging ? drag.to : i + shift;
+              const role = roleAt(at, count);
+              const label = labelAt(at, count);
               return (
                 <div
                   key={stop.key}
                   data-stop-row
-                  className={`flex items-center gap-1 ${dragging ? "relative z-10" : ""}`}
-                  style={dragging ? { transform: `translateY(${drag.dy}px)` } : undefined}
+                  data-shift={shift || undefined}
+                  className={`flex items-center gap-1 ${
+                    dragging ? "relative z-10" : drag ? "transition-transform duration-200 ease-out" : ""
+                  }`}
+                  style={
+                    dragging
+                      ? { transform: `translateY(${drag.dy}px)` }
+                      : shift
+                        ? { transform: `translateY(${shift * drag!.rowH}px)` }
+                        : undefined
+                  }
                 >
                   <button
                     type="button"
@@ -279,6 +313,10 @@ export default function RouteForm({
                     onPointerCancel={() => {
                       dragStart.current = null;
                       setDrag(null);
+                    }}
+                    onLostPointerCapture={() => {
+                      // 캡처를 잃으면(브라우저가 스크롤로 가져가는 등) 놓은 것으로 본다
+                      if (dragStart.current) onHandleUp();
                     }}
                     onKeyDown={(e) => {
                       if (e.key === "ArrowUp") {
@@ -304,7 +342,7 @@ export default function RouteForm({
                         aria-hidden
                         className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#6b7280] text-[10px] font-bold leading-none text-white"
                       >
-                        {i}
+                        {at}
                       </span>
                     ) : (
                       <span
