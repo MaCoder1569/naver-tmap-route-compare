@@ -8,7 +8,7 @@ import { resolve } from "node:path";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import AppLinks, { TMAP_NO_VIA_LINES } from "@/components/AppLinks";
-import RouteForm, { moveItem } from "@/components/RouteForm";
+import RouteForm, { dragShift, dropIndex, moveItem } from "@/components/RouteForm";
 import { WAYPOINTS } from "@/lib/config";
 import { naverRouteUrl, naverStops, tmapDropsVias, tmapRouteUrl } from "@/lib/deeplink";
 import { segmentPositions, waypointAlongs } from "@/lib/geo";
@@ -263,6 +263,42 @@ describe("입력 화면: 경유지 칸", () => {
     expect((screen.getByLabelText("경유지 1") as HTMLInputElement).value).toBe("서울역");
     fireEvent.click(screen.getByRole("button", { name: "검색" }));
     expect(onCompare).toHaveBeenCalledWith(yongsan, gangnam, [seoul]);
+  });
+
+  it("끄는 동안 사이 칸이 비켜 주고, 놓으면 그 자리로 옮겨진다", async () => {
+    const onCompare = vi.fn();
+    render(<RouteForm fetcher={fetcher} onCompare={onCompare} />);
+    await pick("출발지", "서울역");
+    await pick("도착지", "강남역");
+    fireEvent.click(screen.getByRole("button", { name: "경유지 추가" }));
+    await pick("경유지 1", "용산역");
+    const handle = screen.getByRole("button", { name: "출발지 순서 바꾸기" });
+    // jsdom은 높이가 0이라 한 칸 = 40 + 4px로 본다. 한 칸 반 아래로 끌기
+    fireEvent.pointerDown(handle, { clientY: 100, pointerId: 1 });
+    fireEvent.pointerMove(handle, { clientY: 100 + 44 * 1.6, pointerId: 1 });
+    const rows = document.querySelectorAll<HTMLElement>("[data-stop-row]");
+    // 끄는 중: 사이 칸들(경유지·도착지)이 한 칸 위로, 이름은 놓였을 때 기준으로 미리 바뀜
+    expect(rows[1].dataset.shift).toBe("-1");
+    expect(rows[1].style.transform).toBe("translateY(-44px)");
+    expect(rows[2].dataset.shift).toBe("-1");
+    expect((screen.getByLabelText("출발지") as HTMLInputElement).value).toBe("용산역");
+    expect((screen.getByLabelText("도착지") as HTMLInputElement).value).toBe("서울역");
+    fireEvent.pointerUp(handle, { clientY: 100 + 44 * 1.6, pointerId: 1 });
+    expect(document.querySelectorAll("[data-shift]")).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "검색" }));
+    expect(onCompare).toHaveBeenCalledWith(yongsan, seoul, [gangnam]);
+  });
+
+  it("끌기 계산: 놓일 자리와 비켜 줄 방향", () => {
+    expect(dropIndex(0, 30, 44, 4)).toBe(1);
+    expect(dropIndex(0, 20, 44, 4)).toBe(0);
+    expect(dropIndex(1, -500, 44, 4)).toBe(0);
+    expect(dropIndex(1, 500, 44, 4)).toBe(3);
+    // 0 → 2: 1·2번이 위로
+    expect([0, 1, 2, 3].map((i) => dragShift(i, 0, 2))).toEqual([0, -1, -1, 0]);
+    // 3 → 1: 1·2번이 아래로
+    expect([0, 1, 2, 3].map((i) => dragShift(i, 3, 1))).toEqual([0, 1, 1, 0]);
+    expect([0, 1, 2].map((i) => dragShift(i, 1, 1))).toEqual([0, 0, 0]);
   });
 
   it("바꾸기 버튼은 경유지 순서까지 뒤집는다", async () => {
