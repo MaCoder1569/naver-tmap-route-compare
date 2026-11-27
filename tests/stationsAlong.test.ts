@@ -168,6 +168,12 @@ describe("TMAP 자동차전용도로 판정 규칙", () => {
     ).toEqual([false, true, false]);
   });
 
+  it("같은 길을 이어 가는 방향 안내에서는 판정이 끊기지 않는다", () => {
+    expect(
+      run([() => ln("경충대로", 5), pt({ name: "대원IC", turnType: 117, nextRoadName: "성남이천로" }), () => ln("성남이천로", 2), pt({ name: "", turnType: 117, nextRoadName: "성남이천로" }), () => ln("성남이천로", 2)]),
+    ).toEqual([false, true, true]);
+  });
+
   it("교차로 좌·우회전으로 들어간 국도는 일반도로", () => {
     expect(run([() => ln("A로", 6), pt({ name: "B사거리", turnType: 13, nextRoadName: "B로" }), () => ln("B로", 2)])).toEqual([false, false]);
   });

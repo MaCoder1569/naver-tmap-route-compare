@@ -194,6 +194,8 @@ class TmapRampTracker {
     const name = typeof p.name === "string" ? p.name.trim() : "";
     const turn = p.turnType;
     const next = typeof p.nextRoadName === "string" ? p.nextRoadName : undefined;
+    // 이미 자동차전용도로로 보고 있는 길을 그대로 이어 가는 방향 안내는 새 진입이 아니다
+    if (this.road !== undefined && next === this.road && !(typeof turn === "number" && HIGHWAY.tmapIntersectionTurnTypes.includes(turn))) return;
     if (typeof turn === "number" && HIGHWAY.tmapRampTurnTypes.includes(turn) && !HIGHWAY.tmapNotRampName.test(name)) {
       const junction = HIGHWAY.tmapJunctionName.test(name);
       this.road = junction || !this.prevHighway ? next : undefined;
