@@ -438,7 +438,7 @@ export default function RouteForm({
         ) : result ? (
           result
         ) : ready && origin && destination ? (
-          <ReadyHint origin={origin} destination={destination} waypoints={middle.filter((s) => s.place).length} />
+          <ReadyHint />
         ) : (
           <EmptyState loading={search.loading} />
         )}
@@ -526,13 +526,10 @@ function Legend() {
   );
 }
 
-function ReadyHint({ origin, destination, waypoints }: { origin: Place; destination: Place; waypoints: number }) {
+/** 검색 전 안내. 위 입력칸과 겹치는 "출발 → 도착" 줄은 뺐다 (2026-11-27 사용자). */
+function ReadyHint() {
   return (
     <div className="flex flex-col items-center gap-3 pt-1 text-center">
-      <p className="text-base font-semibold">
-        {origin.name} → {waypoints > 0 ? `경유 ${waypoints}곳 → ` : ""}
-        {destination.name}
-      </p>
       <p className="text-sm text-[#4b5563]">검색을 누르면 두 앱의 경로를 지도에 겹쳐 보여드려요</p>
       <Legend />
     </div>
