@@ -205,7 +205,7 @@ describe("주유소 화면", () => {
     expect(stationsFetcher).toHaveBeenCalledTimes(2);
   });
 
-  it("최저가 TOP5 가 먼저(경로별 싼 5곳), 전체는 가는 길의 모든 주유소 (다시 부르지 않음)", async () => {
+  it("최저가가 먼저(경로별 싼 5곳, 안내 문구), 전체는 처음 5곳 + 펼치기 (다시 부르지 않음)", async () => {
     const { adapter, create } = mockAdapter();
     const many: StationsResponse = {
       routes: [{ provider: "naver", stations: [1950, 1700, 1800, 1650, 1900, 1750, 1850].map((p, i) => st(`s${i}`, p, 500 + i * 1000, "diesel")) }],
@@ -230,9 +230,10 @@ describe("주유소 화면", () => {
     fireEvent.click(screen.getByRole("button", { name: "검색" }));
     fireEvent.click(await screen.findByRole("button", { name: "주유소 보기" }));
     await screen.findByRole("button", { name: "주유소 숨기기" });
-    // 최저가 TOP5 가 먼저, 기본 선택
-    const radios = screen.getAllByRole("radio").filter((r) => /TOP5|^전체$/.test(r.textContent!));
-    expect(radios.map((r) => r.textContent)).toEqual(["최저가 TOP5", "전체"]);
+    // 최저가가 먼저, 기본 선택 (탭 이름에 TOP5 없음)
+    const radios = screen.getAllByRole("radio").filter((r) => /^최저가$|^전체$/.test(r.textContent!));
+    expect(radios.map((r) => r.textContent)).toEqual(["최저가", "전체"]);
+    expect(screen.getByText("경로마다 가장 싼 5곳만 보여줘요")).toBeTruthy();
     expect(radios[0].getAttribute("aria-checked")).toBe("true");
     await waitFor(() => expect(stationMarkerIds(adapter.addMarker.mock.calls)).toHaveLength(5));
     expect(stationMarkerIds(adapter.addMarker.mock.calls)).not.toContain("station:s0");
@@ -240,11 +241,18 @@ describe("주유소 화면", () => {
       .getAllByRole("button")
       .map((b) => b.textContent!.match(/s\d 주유소/)![0]);
     expect(names).toEqual(["s3 주유소", "s1 주유소", "s5 주유소", "s2 주유소", "s6 주유소"]);
-    expect(screen.queryByRole("button", { name: /더 보기/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /곳 펼치기/ })).toBeNull();
 
     fireEvent.click(screen.getByRole("radio", { name: "전체" }));
     await waitFor(() => expect(stationMarkerIds(adapter.addMarker.mock.calls)).toHaveLength(7));
     expect(stationsFetcher).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("경로마다 가장 싼 5곳만 보여줘요")).toBeNull();
+    // 목록은 처음 5곳, 나머지는 펼치기
+    expect(within(screen.getByRole("list")).getAllByRole("button")).toHaveLength(5);
+    fireEvent.click(screen.getByRole("button", { name: /나머지 2곳 펼치기/ }));
+    expect(within(screen.getByRole("list")).getAllByRole("button")).toHaveLength(7);
+    fireEvent.click(screen.getByRole("button", { name: /^접기/ }));
+    expect(within(screen.getByRole("list")).getAllByRole("button")).toHaveLength(5);
   });
 
   it("한도 초과 등 에러를 보여준다", async () => {

@@ -223,7 +223,7 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
           onChange={(f) => {
             setFuel(f);
             // 보여 주는 중이거나 불러오는 중이면 새 유종으로 다시 (이전 요청은 취소, 받아 둔 유종은 재호출 없음).
-            // 주변 보기에서는 주변만 부르고, 경로 주유소는 TOP5·전체로 돌아갈 때 부른다 (오피넷 아끼기, 실패가 번지지 않게)
+            // 주변 보기에서는 주변만 부르고, 경로 주유소는 최저가·전체로 돌아갈 때 부른다 (오피넷 아끼기, 실패가 번지지 않게)
             if (stationView === "nearby") void loadNearby(f);
             else loadStations(f);
           }}
@@ -260,6 +260,7 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
                 </p>
               ) : nearby.state.data && nearbyAt && !nearby.state.loading ? (
                 <NearbySheet
+                  key={nearby.state.data.fetchedAt}
                   data={nearby.state.data}
                   source={nearbyAt.source}
                   selectedId={selectedStation}
@@ -277,6 +278,7 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
             </SectionBoundary>
           ) : (
             <StationSheet
+              key={`${data.fetchedAt}-${stationView}`}
               routes={data.routes}
               fuel={data.fuel}
               mode={stationView}

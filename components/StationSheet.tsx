@@ -2,13 +2,12 @@
 /** 경로별 주유소 목록. 기본: 전체(가격순 / 가까운 순), TOP: 경로별 최저가 몇 곳 가격순. */
 import { useState } from "react";
 import { BEST_STYLE } from "@/components/StationLayer";
+import ShowMoreButton, { LIST_PAGE } from "@/components/ShowMoreButton";
 import { PROVIDER_COLORS } from "@/lib/config";
 import { PROVIDER_LABEL, formatWon } from "@/lib/routeFormat";
 import { FUEL_LABEL, TOP_N, alongLabel, priceOf, sortStations, type StationSort, type StationViewMode } from "@/lib/stationView";
 import type { FuelType, Provider, RouteStations } from "@/lib/types";
 import { shortStationName } from "@/lib/stationName";
-
-const PAGE = 5;
 
 export interface StationSheetProps {
   routes: RouteStations[];
@@ -32,7 +31,7 @@ export default function StationSheet({ routes, fuel, mode = "all", cheapest, top
   const topOf = (r: RouteStations) =>
     (topIds[r.provider] ?? []).map((id) => r.stations.find((s) => s.id === id)).filter((s): s is NonNullable<typeof s> => Boolean(s));
   const list = top ? topOf(current) : sortStations(current.stations, sort, fuel);
-  const shown = top || expanded ? list : list.slice(0, PAGE);
+  const shown = expanded ? list : list.slice(0, LIST_PAGE);
   const countOf = (r: RouteStations) => (top ? topOf(r).length : r.stations.length);
 
   // 가는 길 최저가 요약 (경로별 1곳)
@@ -84,7 +83,7 @@ export default function StationSheet({ routes, fuel, mode = "all", cheapest, top
           </div>
         ) : (
           <p className="px-2 text-sm font-semibold">
-            {PROVIDER_LABEL[current.provider]} 경로 {top ? `최저가 TOP${TOP_N}` : `주유소 ${current.stations.length}`}
+            {PROVIDER_LABEL[current.provider]} 경로 {top ? "최저가" : `주유소 ${current.stations.length}`}
           </p>
         )}
         {top ? (
@@ -105,6 +104,7 @@ export default function StationSheet({ routes, fuel, mode = "all", cheapest, top
           </div>
         )}
       </div>
+      {top && list.length > 0 && <p className="border-b border-[#f3f4f6] px-4 py-1.5 text-[11px] text-[#9ca3af]">경로마다 가장 싼 {TOP_N}곳만 보여줘요</p>}
       {list.length === 0 ? (
         <p className="p-4 text-center text-sm text-[#4b5563]">
           {top && current.stations.length > 0 ? `${FUEL_LABEL[fuel]} 가격이 있는 주유소가 없어요` : "가는 길에 들를 주유소가 없어요"}
@@ -143,11 +143,7 @@ export default function StationSheet({ routes, fuel, mode = "all", cheapest, top
           })}
         </ul>
       )}
-      {!top && list.length > PAGE && (
-        <button type="button" onClick={() => setExpanded((e) => !e)} className="w-full border-t border-[#f3f4f6] py-2.5 text-sm text-[#4b5563]">
-          {expanded ? "접기" : `${list.length - PAGE}곳 더 보기`}
-        </button>
-      )}
+      {list.length > LIST_PAGE && <ShowMoreButton rest={list.length - LIST_PAGE} expanded={expanded} onToggle={() => setExpanded((e) => !e)} />}
     </section>
   );
 }

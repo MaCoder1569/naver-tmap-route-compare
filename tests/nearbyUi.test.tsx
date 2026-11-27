@@ -108,7 +108,7 @@ describe("주변 주유소", () => {
     nearbyFetcher.mockRejectedValueOnce(new Error("오늘 주유소 조회 한도가 다 찼어요."));
     fireEvent.click(screen.getByRole("radio", { name: "주변" }));
     expect(await screen.findByText("오늘 주유소 조회 한도가 다 찼어요.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("radio", { name: /최저가 TOP/ }));
+    fireEvent.click(screen.getByRole("radio", { name: "최저가" }));
     expect(screen.getByRole("region", { name: "경로별 주유소" })).toBeTruthy();
   });
 });
@@ -143,7 +143,7 @@ describe("주변 보기와 경로 주유소", () => {
     await waitFor(() => expect(nearbyFetcher).toHaveBeenCalledTimes(2));
     expect(stationsFetcher).toHaveBeenCalledTimes(1);
     const fits = adapter.fitBounds.mock.calls.length;
-    fireEvent.click(screen.getByRole("radio", { name: /최저가 TOP/ }));
+    fireEvent.click(screen.getByRole("radio", { name: "최저가" }));
     await waitFor(() => expect(stationsFetcher).toHaveBeenCalledTimes(2));
     expect(stationsFetcher.mock.calls[1][0].fuel).toBe("gasoline");
     expect(adapter.fitBounds.mock.calls.length).toBeGreaterThan(fits);

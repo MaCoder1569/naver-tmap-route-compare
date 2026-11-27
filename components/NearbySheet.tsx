@@ -1,6 +1,8 @@
 "use client";
 /** 주유소 보기 "주변": 반경 5km 최저가 목록. 1등은 배경·큰 글씨·"최저가"로 강조 (2026-11-26 사용자). */
+import { useState } from "react";
 import { BEST_STYLE } from "@/components/StationLayer";
+import ShowMoreButton, { LIST_PAGE } from "@/components/ShowMoreButton";
 import { formatWon } from "@/lib/routeFormat";
 import { FUEL_LABEL, distLabel } from "@/lib/stationView";
 import type { NearbyResponse } from "@/lib/nearbyService";
@@ -18,6 +20,8 @@ export interface NearbySheetProps {
 
 export default function NearbySheet({ data, source, selectedId, onSelect }: NearbySheetProps) {
   const { stations, fuel, radiusM } = data;
+  const [expanded, setExpanded] = useState(false);
+  const shown = expanded ? stations : stations.slice(0, LIST_PAGE);
   return (
     <section aria-label="주변 주유소" className="overflow-hidden rounded-2xl border border-[#e5e7eb] bg-white">
       <div className="flex items-center gap-1 border-b border-[#f3f4f6] px-4 py-2.5">
@@ -30,7 +34,7 @@ export default function NearbySheet({ data, source, selectedId, onSelect }: Near
         <p className="p-4 text-center text-sm text-[#4b5563]">반경 {radiusM / 1000}km 안에 {FUEL_LABEL[fuel]} 주유소가 없어요</p>
       ) : (
         <ul>
-          {stations.map((s, i) => {
+          {shown.map((s, i) => {
             const best = i === 0;
             const selected = selectedId === s.id;
             return (
@@ -60,6 +64,7 @@ export default function NearbySheet({ data, source, selectedId, onSelect }: Near
           })}
         </ul>
       )}
+      {stations.length > LIST_PAGE && <ShowMoreButton rest={stations.length - LIST_PAGE} expanded={expanded} onToggle={() => setExpanded((e) => !e)} />}
     </section>
   );
 }
