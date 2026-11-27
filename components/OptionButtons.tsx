@@ -1,7 +1,7 @@
 "use client";
 /** 경로 옵션 버튼 줄 (DESIGN F2-1). lib/routeOptions.ts 에서 자동으로 만든다.
  * 첫 줄은 두 회사 공통 옵션(라벨 없음). 네이버·TMAP 한쪽 옵션 줄은 기본 접힘, 첫 줄 끝 펼침 버튼으로 연다 (2026-11-26 사용자).
- * 한쪽 옵션이 선택돼 있으면 접지 않는다.
+ * 한쪽 옵션이 선택돼 있어도 펼침 버튼으로 접고 열 수 있다. 접어도 선택은 그대로 (2026-11-27 사용자).
  * 공통 옵션은 하나만 눌린다. 한쪽 옵션은 토글이라 네이버·TMAP 줄에서 하나씩 같이 눌릴 수 있다 (2026-11-27 사용자). */
 import { useState } from "react";
 import { PROVIDER_COLORS } from "@/lib/config";
@@ -21,10 +21,9 @@ export interface OptionButtonsProps {
 
 export default function OptionButtons({ selection, onSelect, loading = () => false, options = ROUTE_OPTIONS }: OptionButtonsProps) {
   const groups = groupOptionsByScope(options);
-  const [open, setOpen] = useState(false);
+  // 처음 그릴 때 한쪽 옵션이 켜져 있으면 펼쳐 둔다. 그 뒤로는 버튼으로만 접고 연다.
+  const [expanded, setExpanded] = useState(() => hasSingleOption(selection));
   const hasSingle = groups.naver.length + groups.tmap.length > 0;
-  const singleSelected = hasSingleOption(selection);
-  const expanded = open || singleSelected;
   return (
     <div className="flex flex-col gap-2" role="group" aria-label="경로 옵션">
       {(["both", "naver", "tmap"] as const)
@@ -68,9 +67,8 @@ export default function OptionButtons({ selection, onSelect, loading = () => fal
                 type="button"
                 aria-expanded={expanded}
                 aria-label={expanded ? "네이버·TMAP 옵션 접기" : "네이버·TMAP 옵션 펼치기"}
-                disabled={singleSelected}
-                onClick={() => setOpen(!expanded)}
-                className="ml-auto flex h-9 w-9 shrink-0 items-center justify-center text-[#374151] disabled:opacity-40"
+                onClick={() => setExpanded(!expanded)}
+                className="ml-auto flex h-9 w-9 shrink-0 items-center justify-center text-[#374151]"
               >
                 <svg aria-hidden viewBox="0 0 20 20" className={`h-4 w-4 transition-transform ${expanded ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M5 8l5 5 5-5" />

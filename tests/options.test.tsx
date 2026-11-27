@@ -35,9 +35,20 @@ describe("OptionButtons", () => {
     expect(screen.queryByRole("button", { name: "편한길" })).toBeNull();
   });
 
-  it("한쪽 옵션이 선택돼 있으면 펼친 채로 둔다", () => {
-    render(<OptionButtons selection={{ common: null, single: { tmap: "highway" } }} onSelect={() => {}} />);
+  it("한쪽 옵션이 선택돼 있으면 처음엔 펼쳐 두고, 화살표로 접고 열 수 있다 (선택은 그대로)", () => {
+    const onSelect = vi.fn();
+    const sel = { common: null, single: { tmap: "highway" } } as const;
+    const { rerender } = render(<OptionButtons selection={sel} onSelect={onSelect} />);
     expect(screen.getByRole("button", { name: "고속도로우선" }).getAttribute("aria-pressed")).toBe("true");
+    const close = screen.getByRole("button", { name: "네이버·TMAP 옵션 접기" });
+    expect(close.hasAttribute("disabled")).toBe(false);
+    fireEvent.click(close);
+    expect(screen.queryByRole("button", { name: "고속도로우선" })).toBeNull();
+    rerender(<OptionButtons selection={sel} onSelect={onSelect} />);
+    expect(screen.queryByRole("button", { name: "고속도로우선" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "네이버·TMAP 옵션 펼치기" }));
+    expect(screen.getByRole("button", { name: "고속도로우선" }).getAttribute("aria-pressed")).toBe("true");
+    expect(onSelect).not.toHaveBeenCalled();
   });
 
   it("routeOptions 에서 공통(라벨 없음) / 네이버 / TMAP 줄을 만든다", () => {
