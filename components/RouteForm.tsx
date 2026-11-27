@@ -83,8 +83,6 @@ export interface RouteFormProps {
   reverse?: ReverseLookup;
   /** 경유지는 순서대로, 비어 있는 경유지 칸은 빼고 넘긴다 */
   onCompare?: (origin: Place, destination: Place, waypoints: Place[]) => void;
-  /** 출발·도착·경유지 선택이 바뀔 때 (비교 결과를 지우는 용도) */
-  onPlacesChange?: () => void;
   /** 비교 결과 영역 (있으면 안내 문구 대신 보여준다) */
   result?: ReactNode;
 }
@@ -94,7 +92,6 @@ export default function RouteForm({
   locate = browserLocate,
   reverse = fetchReverse,
   onCompare,
-  onPlacesChange,
   result,
 }: RouteFormProps) {
   const nextKey = useRef(2);
@@ -148,6 +145,8 @@ export default function RouteForm({
   const update = (key: string, patch: Partial<Stop>) =>
     setStops((list) => list.map((s) => (s.key === key ? { ...s, ...patch } : s)));
 
+  // 입력·추가·빼기·순서 바꾸기는 아래 비교 결과를 그대로 두고, 검색을 눌러야 새 결과로 바뀐다 (2026-11-27 사용자 요청).
+  // 장소를 고르는 동안만 검색 목록이 결과 자리를 잠깐 차지한다.
   function edit(key: string, value: string) {
     // 장소를 직접 넣기 시작하면 현재 위치 오류 문구는 지운다 (2026-11-26 사용자 제보)
     setLocateError(null);
@@ -158,7 +157,6 @@ export default function RouteForm({
       update(key, { text: value });
       return;
     }
-    if (stop?.place) onPlacesChange?.();
     setStops((list) =>
       list.map((s) => (s.key !== key ? s : s.place && value === s.place.name ? { ...s, text: value } : { ...s, text: value, place: null })),
     );
@@ -168,12 +166,10 @@ export default function RouteForm({
   function select(key: string, place: Place) {
     setLocateError(null);
     setPickError(null);
-    onPlacesChange?.();
     update(key, { place, text: place.name });
     setActive(null);
   }
 
-  // 순서만 바꾸는 것(⇅·끌기)은 아래 결과를 그대로 두고, 검색을 눌러야 바뀐다 (2026-11-27 사용자 요청)
   function swap() {
     setLocateError(null);
     setStops((list) => [...list].reverse());
@@ -190,7 +186,6 @@ export default function RouteForm({
   }
 
   function removeWaypoint(key: string) {
-    if (stops.find((s) => s.key === key)?.place) onPlacesChange?.();
     setStops((list) => list.filter((s) => s.key !== key));
     if (active === key) setActive(null);
   }
