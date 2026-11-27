@@ -203,10 +203,10 @@ describe("RouteCompareApp", () => {
     fireEvent.click(await screen.findByRole("button", { name: new RegExp(place.name) }));
   }
 
-  it("비교하기 → /api/routes 결과를 카드와 지도에 보여준다", async () => {
+  it("비교하기 → 공급사마다 따로 요청해 먼저 온 쪽부터 카드와 지도에 보여준다", async () => {
     const { adapter, create } = mockAdapter();
-    let resolve!: (r: RoutesResponse) => void;
-    const routesFetcher = vi.fn<RoutesFetcher>(() => new Promise<RoutesResponse>((r) => (resolve = r)));
+    const resolvers: Partial<Record<string, (r: RoutesResponse) => void>> = {};
+    const routesFetcher = vi.fn<RoutesFetcher>((body) => new Promise<RoutesResponse>((r) => (resolvers[body.providers![0]] = r)));
     render(
       <RouteCompareApp
         avgFetcher={() => new Promise(() => {})}
@@ -219,14 +219,26 @@ describe("RouteCompareApp", () => {
     await pick("도착지", gangnam);
     fireEvent.click(screen.getByRole("button", { name: "검색" }));
 
-    expect(routesFetcher).toHaveBeenCalledTimes(1);
-    expect(routesFetcher.mock.calls[0][0]).toEqual({ origin: { lng: 126.9707, lat: 37.5547 }, destination: { lng: 127.028, lat: 37.498 } });
+    expect(routesFetcher).toHaveBeenCalledTimes(2);
+    const base = { origin: { lng: 126.9707, lat: 37.5547 }, destination: { lng: 127.028, lat: 37.498 } };
+    expect(routesFetcher.mock.calls.map((c) => c[0])).toEqual([
+      { ...base, providers: ["naver"] },
+      { ...base, providers: ["tmap"] },
+    ]);
     expect(document.querySelectorAll('div[aria-busy="true"]')).toHaveLength(2);
 
-    await act(async () => resolve({ results: [...naverAll, tmap], errors: [] }));
-    expect(screen.getByRole("button", { name: /네이버 경로/ })).toBeDefined();
+    // TMAP 이 먼저 오면 TMAP 부터 그리고, 네이버는 계속 불러오는 중
+    await act(async () => resolvers.tmap!({ results: [tmap], errors: [] }));
     expect(screen.getByRole("button", { name: /TMAP 경로/ })).toBeDefined();
-    await waitFor(() => expect(routeCalls(adapter)).toHaveLength(2));
+    expect(document.querySelectorAll('div[aria-busy="true"]')).toHaveLength(1);
+    await waitFor(() => expect(routeCalls(adapter)).toHaveLength(1));
+    // 아직 오는 경로가 있으면 주유소는 두 경로가 다 온 뒤에 함께 조회
+    expect(screen.getByRole("button", { name: "주유소 보기" }).hasAttribute("disabled")).toBe(true);
+
+    await act(async () => resolvers.naver!({ results: naverAll, errors: [] }));
+    expect(screen.getByRole("button", { name: /네이버 경로/ })).toBeDefined();
+    await waitFor(() => expect(new Set(routeCalls(adapter).map((c) => c[0]))).toEqual(new Set(["route:tmap", "route:naver"])));
+    expect(screen.getByRole("button", { name: "주유소 보기" }).hasAttribute("disabled")).toBe(false);
   });
 
   it("한쪽 공급사 실패 시 다른 쪽은 보이고 실패는 한 줄 안내", async () => {

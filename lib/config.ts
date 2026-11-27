@@ -68,6 +68,11 @@ export const CACHE_TTL_MS = {
 export const RATE_LIMIT = {
   windowMs: 60 * 1_000,
   maxRequests: 10,
+  /**
+   * /api/routes 는 화면이 공급사마다 따로 요청하므로(비교 1번 = 요청 2번) 분당 비교 10회 = 요청 20회.
+   * 외부 API 호출 수는 그대로다 (2026-11-27)
+   */
+  routesMaxRequests: 20,
 } as const;
 
 /**
@@ -128,7 +133,8 @@ export const STATION_SEARCH = {
   coverStepM: 500,
   /** 주유소 보기 1회에 부르는 최대 중심점 수 (두 경로 합계). 넘으면 고르게 골라 일부 구간만 조회 */
   maxCenters: 40,
-  concurrency: 5,
+  /** 오피넷 동시 호출 수. 호출 횟수(하루 한도)는 그대로고 기다리는 시간만 준다 (2026-11-27 5→10) */
+  concurrency: 10,
   /** 오피넷 일일 한도 (사용자 확인, 2026-11-25) */
   opinetDailyLimit: 300,
   /** 서버가 스스로 멈추는 하루 호출 수 (한도보다 조금 낮게, 수동 확인용 여유) */

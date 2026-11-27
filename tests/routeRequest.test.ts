@@ -8,6 +8,13 @@ describe("parseRouteRequest", () => {
     expect(parseRouteRequest(ok)).toEqual({ origin: [126.9707, 37.5547], destination: [127.0276, 37.4979] });
   });
 
+  it("providers 를 받고, 다른 값은 거부한다", () => {
+    expect(parseRouteRequest({ ...ok, providers: ["tmap"] }).providers).toEqual(["tmap"]);
+    expect(parseRouteRequest({ ...ok, providers: [] }).providers).toBeUndefined();
+    expect(() => parseRouteRequest({ ...ok, providers: ["kakao"] })).toThrow(BadRequestError);
+    expect(() => parseRouteRequest({ ...ok, providers: "naver" })).toThrow(BadRequestError);
+  });
+
   it("options 를 받는다", () => {
     expect(parseRouteRequest({ ...ok, options: ["free", "highway"] }).options).toEqual(["free", "highway"]);
   });

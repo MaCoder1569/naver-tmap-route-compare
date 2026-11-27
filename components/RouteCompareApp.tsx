@@ -193,7 +193,8 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
         {(!opinetDown || data) && (
           <button
             type="button"
-            disabled={shown.length === 0 || stations.state.loading}
+            // 공급사마다 따로 도착하므로, 아직 오는 경로가 있으면 다 온 뒤에 두 경로를 함께 조회한다
+            disabled={shown.length === 0 || entries.some((e) => e.loading) || stations.state.loading}
             onClick={() => {
               if (data) return clearStations();
               setFuel(DEFAULT_FUEL);

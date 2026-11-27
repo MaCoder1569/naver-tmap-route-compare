@@ -1,3 +1,4 @@
+import { RATE_LIMIT } from "@/lib/config";
 import { isFixtureMode } from "@/lib/env";
 import { fixtureNaverDirections, fixtureTmapRoute } from "@/lib/providers/fixtures";
 import { fetchNaverDirections } from "@/lib/providers/naver";
@@ -15,7 +16,7 @@ const getRoutes = createRouteService(
       }
     : { naver: fetchNaverDirections, tmap: fetchTmapRoute },
 );
-const limiter = new RateLimiter();
+const limiter = new RateLimiter(RATE_LIMIT.routesMaxRequests);
 
 export async function POST(request: Request) {
   const limit = limiter.check(clientIp(request));
@@ -35,7 +36,10 @@ export async function POST(request: Request) {
 
   try {
     const req = parseRouteRequest(body);
-    return Response.json(await getRoutes(req));
+    const started = performance.now();
+    const data = await getRoutes(req);
+    // 브라우저 개발자 도구(Network → Timing)에서 서버가 외부 API를 기다린 시간을 볼 수 있게
+    return Response.json(data, { headers: { "Server-Timing": `api;dur=${Math.round(performance.now() - started)}` } });
   } catch (e) {
     if (e instanceof BadRequestError) return Response.json({ error: e.message }, { status: 400 });
     const message = e instanceof Error ? e.message : "경로를 불러오지 못했습니다.";

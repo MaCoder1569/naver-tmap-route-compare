@@ -26,7 +26,10 @@ export async function POST(request: Request) {
     return Response.json({ error: "요청 본문이 JSON이 아닙니다." }, { status: 400 });
   }
   try {
-    return Response.json(await findStations(parseStationRequest(body)));
+    const started = performance.now();
+    const data = await findStations(parseStationRequest(body));
+    // 브라우저 개발자 도구(Network → Timing)에서 서버가 외부 API를 기다린 시간을 볼 수 있게
+    return Response.json(data, { headers: { "Server-Timing": `api;dur=${Math.round(performance.now() - started)}` } });
   } catch (e) {
     if (e instanceof BadRequestError) return Response.json({ error: e.message }, { status: 400 });
     if (e instanceof DailyBudgetError) return Response.json({ error: e.message }, { status: 429 });

@@ -28,6 +28,16 @@ describe("planTasks", () => {
     expect(tasks[1]).toMatchObject({ provider: "tmap", options: ["recommend"] });
   });
 
+  it("providers 를 주면 그 공급사만 부른다 (화면이 공급사마다 따로 요청)", () => {
+    const naverOnly = planTasks({ origin: ORIGIN, destination: DEST, providers: ["naver"] }, providers);
+    expect(naverOnly.tasks).toHaveLength(1);
+    expect(naverOnly.tasks[0]).toMatchObject({ provider: "naver", options: ["recommend", "free", "fast"] });
+    expect(naverOnly.wanted.every((w) => w.provider === "naver")).toBe(true);
+    const tmapOnly = planTasks({ origin: ORIGIN, destination: DEST, providers: ["tmap"], options: ["free"] }, providers);
+    expect(tmapOnly.tasks.map((t) => [t.provider, t.options])).toEqual([["tmap", ["free"]]]);
+    expect(planTasks({ origin: ORIGIN, destination: DEST, providers: ["tmap"], options: ["comfort"] }, providers).tasks).toEqual([]);
+  });
+
   it("옵션을 지정하면 그 옵션만 부른다", () => {
     const { tasks } = planTasks({ origin: ORIGIN, destination: DEST, options: ["free"] }, providers);
     expect(tasks.map((t) => t.provider)).toEqual(["naver", "tmap"]);

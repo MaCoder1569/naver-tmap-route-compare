@@ -22,6 +22,11 @@ export interface RouteRequest {
   waypoints?: LngLat[];
   /** 생략하면 첫 요청: 추천 (+ 네이버는 추천·시간·무료 묶음) */
   options?: RouteOptionId[];
+  /**
+   * 이 공급사만 부른다 (생략하면 둘 다). 화면은 공급사마다 따로 요청해 먼저 온 쪽부터 그린다
+   * (2026-11-27 속도 개선: 느린 쪽을 기다리지 않게)
+   */
+  providers?: Provider[];
 }
 
 export interface RouteError {
@@ -108,8 +113,9 @@ export function planTasks(
   const isFirst = !req.options || req.options.length === 0;
   const requested = isFirst ? [DEFAULT_OPTION] : [...new Set(req.options)];
 
-  const naverOptions = (isFirst ? [...NAVER_PREFETCH_OPTIONS] : requested).filter((id) => getRouteOption(id).naver);
-  const tmapOptions = requested.filter((id) => getRouteOption(id).tmap);
+  const allow = (p: Provider) => !req.providers?.length || req.providers.includes(p);
+  const naverOptions = allow("naver") ? (isFirst ? [...NAVER_PREFETCH_OPTIONS] : requested).filter((id) => getRouteOption(id).naver) : [];
+  const tmapOptions = allow("tmap") ? requested.filter((id) => getRouteOption(id).tmap) : [];
 
   const wanted = [
     ...naverOptions.map((option) => ({ provider: "naver" as const, option })),
