@@ -177,8 +177,9 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
           setSelection(next);
           setHighlight(null);
           clearStations();
-          // 새로 켠 옵션만 (없는 결과면) 부른다. 끄기만 했으면 호출 없음
-          for (const o of new Set(selectedPairs(next).map((x) => x.option))) loadOption(o);
+          // 새로 켠 옵션만 (없는 결과면) 부른다. 끄기만 했으면 호출 없음 (남은 쪽이 실패했어도 다시 부르지 않는다)
+          const added = selectedPairs(next).filter(({ provider, option }) => selection[provider] !== option);
+          for (const o of new Set(added.map((x) => x.option))) loadOption(o);
         }}
       />
       {/* 전국 평균가(경유·휘발유 두 줄) 옆에 주유소 보기. 누르면 유종(기본 경유)·목록이 나온다 (2026-11-27 사용자, B안) */}

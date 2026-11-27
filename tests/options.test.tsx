@@ -168,4 +168,18 @@ describe("옵션 전환", () => {
     expect(screen.getByRole("button", { name: "추천" }).getAttribute("aria-pressed")).toBe("true");
     expect(await screen.findByRole("button", { name: /TMAP 경로/ })).toBeDefined();
   });
+
+  it("한쪽을 끌 때 남은 쪽이 실패한 상태여도 다시 부르지 않는다", async () => {
+    const { fetcher } = await setup();
+    fetcher.mockImplementationOnce(async () => ({ results: [], errors: [{ provider: "naver", options: ["comfort"], message: "실패" }] }));
+    fireEvent.click(screen.getByRole("button", { name: "네이버·TMAP 옵션 펼치기" }));
+    fireEvent.click(screen.getByRole("button", { name: "편한길" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "편한길" }).getAttribute("aria-busy")).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "최단거리" }));
+    expect(await screen.findByRole("button", { name: /TMAP 경로/ })).toBeDefined();
+    const calls = fetcher.mock.calls.length;
+    fireEvent.click(screen.getByRole("button", { name: "최단거리" }));
+    expect(screen.getByRole("button", { name: "편한길" }).getAttribute("aria-pressed")).toBe("true");
+    expect(fetcher).toHaveBeenCalledTimes(calls);
+  });
 });
