@@ -109,71 +109,62 @@ describe("옵션 전환", () => {
     expect(fetcher.mock.calls[1][0].options).toEqual(["fast"]);
   });
 
-  it("네이버 편한길은 처음 누를 때 한 번 부르고 네이버 경로만 보인다", async () => {
+  it("네이버 편한길은 처음 누를 때 한 번 부르고 네이버만 바꾼다 (TMAP 추천은 그대로)", async () => {
     const { fetcher } = await setup();
     fireEvent.click(screen.getByRole("button", { name: "네이버·TMAP 옵션 펼치기" }));
     fireEvent.click(screen.getByRole("button", { name: "편한길" }));
     await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
     expect(fetcher.mock.calls[1][0].options).toEqual(["comfort"]);
-    await waitFor(() => expect(screen.queryByRole("button", { name: /^TMAP.* 경로/ })).toBeNull());
-    expect(await screen.findByRole("button", { name: /^네이버.* 경로/ })).toBeDefined();
-  });
-
-  it("한쪽 옵션은 그 경로 하나만 (카드 1장, 지도에서 다른 경로 제거)", async () => {
-    const { adapter } = await setup();
-    fireEvent.click(screen.getByRole("button", { name: "네이버·TMAP 옵션 펼치기" }));
-    fireEvent.click(screen.getByRole("button", { name: "고속도로우선" }));
-    await waitFor(() => expect(screen.queryByRole("button", { name: /^네이버.* 경로/ })).toBeNull());
-    expect(await screen.findByRole("button", { name: /^TMAP.* 경로/ })).toBeDefined();
-    await waitFor(() => expect(adapter.removeRoute).toHaveBeenCalledWith("route:naver"));
-  });
-
-  it("한쪽 옵션은 토글: 네이버 편한길 + TMAP 최단거리를 같이 보고, 다시 누르면 그 회사만 빠진다", async () => {
-    const { fetcher, adapter } = await setup();
-    fireEvent.click(screen.getByRole("button", { name: "네이버·TMAP 옵션 펼치기" }));
-    fireEvent.click(screen.getByRole("button", { name: "편한길" }));
-    await waitFor(() => expect(screen.queryByRole("button", { name: /^TMAP.* 경로/ })).toBeNull());
-    fireEvent.click(screen.getByRole("button", { name: "최단거리" }));
-    expect(await screen.findByRole("button", { name: /^TMAP.* 경로/ })).toBeDefined();
-    expect(await screen.findByRole("button", { name: /^네이버.* 경로/ })).toBeDefined();
-    expect(fetcher.mock.calls.map((c) => c[0].options)).toEqual([undefined, ["comfort"], ["shortest"]]);
-    for (const name of ["편한길", "최단거리"]) expect(screen.getByRole("button", { name }).getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByRole("button", { name: "추천" }).getAttribute("aria-pressed")).toBe("false");
-    // 같은 줄의 다른 옵션은 바꿔 끼운다
-    fireEvent.click(screen.getByRole("button", { name: "고속도로우선" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "고속도로우선" }).getAttribute("aria-pressed")).toBe("true"));
-    expect(screen.getByRole("button", { name: "최단거리" }).getAttribute("aria-pressed")).toBe("false");
-    // 다시 누르면 TMAP 만 빠진다 (호출 없음)
-    const calls = fetcher.mock.calls.length;
-    fireEvent.click(screen.getByRole("button", { name: "고속도로우선" }));
-    await waitFor(() => expect(screen.queryByRole("button", { name: /^TMAP.* 경로/ })).toBeNull());
-    expect(screen.getByRole("button", { name: /^네이버.* 경로/ })).toBeDefined();
-    await waitFor(() => expect(adapter.removeRoute).toHaveBeenCalledWith("route:tmap"));
-    expect(fetcher).toHaveBeenCalledTimes(calls);
-  });
-
-  it("한쪽 옵션을 켠 채 공통 옵션을 누르면 섞어 비교하고, 카드에 옵션 이름을 붙인다", async () => {
-    await setup();
-    expect(screen.getByRole("button", { name: /^네이버 경로/ })).toBeDefined(); // 같은 옵션이면 이름 없음
-    fireEvent.click(screen.getByRole("button", { name: "네이버·TMAP 옵션 펼치기" }));
-    fireEvent.click(screen.getByRole("button", { name: "편한길" }));
     expect(await screen.findByRole("button", { name: /^네이버 편한길 경로/ })).toBeDefined();
-    await waitFor(() => expect(screen.queryByRole("button", { name: /^TMAP.* 경로/ })).toBeNull());
-
-    fireEvent.click(screen.getByRole("button", { name: "추천" }));
-    expect(await screen.findByRole("button", { name: /^TMAP 추천 경로/ })).toBeDefined();
-    expect(screen.getByRole("button", { name: /^네이버 편한길 경로/ })).toBeDefined();
+    expect(screen.getByRole("button", { name: /^TMAP 추천 경로/ })).toBeDefined();
     for (const name of ["편한길", "추천"]) expect(screen.getByRole("button", { name }).getAttribute("aria-pressed")).toBe("true");
+  });
 
+  it("TMAP 옵션도 TMAP만 바꾸고, 공통 옵션을 바꾸면 네이버만 따라간다", async () => {
+    const { fetcher } = await setup();
+    fireEvent.click(screen.getByRole("button", { name: "네이버·TMAP 옵션 펼치기" }));
+    fireEvent.click(screen.getByRole("button", { name: "고속도로우선" }));
+    expect(await screen.findByRole("button", { name: /^TMAP 고속도로우선 경로/ })).toBeDefined();
+    expect(screen.getByRole("button", { name: /^네이버 추천 경로/ })).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: "무료" }));
-    expect(await screen.findByRole("button", { name: /^TMAP 무료 경로/ })).toBeDefined();
-    expect(screen.getByRole("button", { name: /^네이버 편한길 경로/ })).toBeDefined();
+    expect(await screen.findByRole("button", { name: /^네이버 무료 경로/ })).toBeDefined();
+    expect(screen.getByRole("button", { name: /^TMAP 고속도로우선 경로/ })).toBeDefined();
+    expect(fetcher.mock.calls.map((c) => c[0].options)).toEqual([undefined, ["highway"], ["free"]]);
+    // 고속도로우선을 끄면 둘 다 무료, 옵션 이름은 빠진다
+    fireEvent.click(screen.getByRole("button", { name: "고속도로우선" }));
+    expect(await screen.findByRole("button", { name: /^TMAP 경로/ })).toBeDefined();
+    expect(screen.getByRole("button", { name: /^네이버 경로/ })).toBeDefined();
+  });
 
-    // 편한길을 끄면 두 회사 모두 무료, 옵션 이름은 빠진다
+  it("네이버·TMAP 옵션이 둘 다 켜진 채 공통 옵션을 누르면 둘 다 꺼지고 그 옵션으로 같이 비교", async () => {
+    const { fetcher } = await setup();
+    fireEvent.click(screen.getByRole("button", { name: "네이버·TMAP 옵션 펼치기" }));
     fireEvent.click(screen.getByRole("button", { name: "편한길" }));
+    fireEvent.click(screen.getByRole("button", { name: "최단거리" }));
+    expect(await screen.findByRole("button", { name: /^TMAP 최단거리 경로/ })).toBeDefined();
+    expect(await screen.findByRole("button", { name: /^네이버 편한길 경로/ })).toBeDefined();
+    expect(screen.getByRole("button", { name: "추천" }).getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(screen.getByRole("button", { name: "무료" }));
     expect(await screen.findByRole("button", { name: /^네이버 경로/ })).toBeDefined();
-    expect(screen.getByRole("button", { name: /^TMAP 경로/ })).toBeDefined();
+    expect(await screen.findByRole("button", { name: /^TMAP 경로/ })).toBeDefined();
+    for (const name of ["편한길", "최단거리"]) expect(screen.getByRole("button", { name }).getAttribute("aria-pressed")).toBe("false");
     expect(screen.getByRole("button", { name: "무료" }).getAttribute("aria-pressed")).toBe("true");
+    expect(fetcher.mock.calls.map((c) => c[0].options)).toEqual([undefined, ["comfort"], ["shortest"], ["free"]]);
+  });
+
+  it("하나를 끄고 공통 옵션을 누르면 두 경로 모두: 켜 둔 쪽은 그대로, 다른 쪽은 그 옵션", async () => {
+    const { fetcher } = await setup();
+    fireEvent.click(screen.getByRole("button", { name: "네이버·TMAP 옵션 펼치기" }));
+    fireEvent.click(screen.getByRole("button", { name: "편한길" }));
+    fireEvent.click(screen.getByRole("button", { name: "최단거리" }));
+    expect(await screen.findByRole("button", { name: /^TMAP 최단거리 경로/ })).toBeDefined();
+    const calls = fetcher.mock.calls.length;
+    fireEvent.click(screen.getByRole("button", { name: "최단거리" }));
+    expect(await screen.findByRole("button", { name: /^TMAP 추천 경로/ })).toBeDefined();
+    expect(fetcher).toHaveBeenCalledTimes(calls); // 받아 둔 추천이라 호출 없음
+    fireEvent.click(screen.getByRole("button", { name: "빠른길" }));
+    expect(await screen.findByRole("button", { name: /^TMAP 빠른길 경로/ })).toBeDefined();
+    expect(screen.getByRole("button", { name: /^네이버 편한길 경로/ })).toBeDefined();
   });
 
   it("한쪽 옵션을 모두 끄면 추천 같이 비교로", async () => {

@@ -129,9 +129,14 @@ export function showsOptionLabel(sel: RouteSelection): boolean {
   return hasSingleOption(sel) || new Set(selectedPairs(sel).map((x) => x.option)).size > 1;
 }
 
-/** 버튼이 눌린 상태인지 */
+/** 두 회사 모두 한쪽 옵션이 켜져 있는지 (이때 공통 옵션은 아무 회사에도 쓰이지 않는다) */
+export function bothSingle(sel: RouteSelection): boolean {
+  return PROVIDER_ORDER.every((p) => sel.single[p] !== undefined);
+}
+
+/** 버튼이 눌린 상태인지 (공통 옵션은 실제로 보여 주는 회사가 있을 때만) */
 export function isOptionOn(sel: RouteSelection, id: RouteOptionId): boolean {
-  if (scopeOf(getRouteOption(id)) === "both") return sel.common === id;
+  if (scopeOf(getRouteOption(id)) === "both") return sel.common === id && !bothSingle(sel);
   return providersOf(getRouteOption(id)).every((p) => sel.single[p] === id);
 }
 
@@ -139,13 +144,15 @@ export function isOptionOn(sel: RouteSelection, id: RouteOptionId): boolean {
  * 버튼을 눌렀을 때 다음 선택.
  * - 공통 옵션: 공통 옵션만 바꾼다. 켜 둔 한쪽 옵션은 그대로라 "네이버 편한길 vs TMAP 추천"처럼 섞어 볼 수 있다.
  * - 한쪽 옵션: 켜져 있으면 끈다(그 회사는 공통 옵션으로 돌아가고, 공통 옵션이 없으면 숨김).
- *   꺼져 있으면 그 회사에 켠다(같은 회사의 다른 한쪽 옵션은 바꿔 끼움).
- *   공통 옵션으로 같이 비교하던 중이었다면 공통 옵션을 꺼서 누른 회사만 보이게 한다.
+ *   꺼져 있으면 그 회사에 켠다(같은 회사의 다른 한쪽 옵션은 바꿔 끼움). 다른 회사는 공통 옵션 그대로
+ *   (예: 추천 중 편한길 → 네이버 편한길 vs TMAP 추천, 2026-11-27 사용자).
+ * - 두 회사 모두 한쪽 옵션일 때 공통 옵션을 누르면 한쪽 옵션을 모두 끄고 두 회사를 그 옵션으로 같이 비교한다.
+ *   한쪽 옵션이 하나만 켜져 있으면 그 회사는 그대로, 다른 회사만 누른 공통 옵션으로 (2026-11-27 사용자).
  * - 아무것도 안 보이게 되면 기본(추천 같이 비교)으로.
  */
 export function toggleOption(sel: RouteSelection, id: RouteOptionId): RouteSelection {
   const def = getRouteOption(id);
-  if (scopeOf(def) === "both") return { common: id, single: { ...sel.single } };
+  if (scopeOf(def) === "both") return { common: id, single: bothSingle(sel) ? {} : { ...sel.single } };
   const p = providersOf(def)[0];
   let next: RouteSelection;
   if (sel.single[p] === id) {
@@ -153,7 +160,7 @@ export function toggleOption(sel: RouteSelection, id: RouteOptionId): RouteSelec
     delete single[p];
     next = { common: sel.common, single };
   } else {
-    next = hasSingleOption(sel) ? { common: sel.common, single: { ...sel.single, [p]: id } } : { common: null, single: { [p]: id } };
+    next = { common: sel.common, single: { ...sel.single, [p]: id } };
   }
   return selectedPairs(next).length === 0 ? DEFAULT_SELECTION : next;
 }
