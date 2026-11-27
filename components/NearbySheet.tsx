@@ -46,7 +46,7 @@ export default function NearbySheet({ data, source, selectedId, onSelect }: Near
                     {i + 1}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className={`block truncate text-sm ${best ? "font-bold" : "font-medium"}`}>{shortStationName(s.name)}</span>
+                    <span className={`block truncate text-sm ${best ? "font-bold" : "font-medium"}`}>{shortStationName(s.name, s.brand)}</span>
                     <span className="block text-xs text-[#4b5563]">
                       {s.brand} · {distLabel(s.distM)}
                     </span>

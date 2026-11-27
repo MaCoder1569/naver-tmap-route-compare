@@ -4,7 +4,7 @@
  * 경유지는 네이버지도 앱처럼 + 로 추가, − 로 빼기, 왼쪽 손잡이를 끌어 순서 바꾸기 (2026-11-26 사용자, 최대 WAYPOINTS.max).
  * 비교 결과(카드·지도)는 M5에서 이 자리에 붙인다.
  */
-import { useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { PROVIDER_COLORS, WAYPOINTS } from "@/lib/config";
 import BrandTitle from "./BrandTitle";
 import { fetchReverse, type ReverseLookup } from "@/lib/reverseGeocodeClient";
@@ -13,6 +13,19 @@ import type { Place } from "@/lib/types";
 
 export const CURRENT_LOCATION_ID = "current";
 export const CURRENT_LOCATION_NAME = "현재 위치";
+
+/** 현재 위치 이름 찾기를 기다리는 최대 시간. 넘으면 "현재 위치"로 */
+const REVERSE_WAIT_MS = 5000;
+
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T | null> {
+  return new Promise((resolve) => {
+    const t = setTimeout(() => resolve(null), ms);
+    p.then(
+      (v) => { clearTimeout(t); resolve(v); },
+      () => { clearTimeout(t); resolve(null); },
+    );
+  });
+}
 
 export type Locate = () => Promise<{ lng: number; lat: number }>;
 
@@ -91,6 +104,11 @@ export default function RouteForm({
   const [locateError, setLocateError] = useState<string | null>(null);
   // 현재 위치를 다시 누르면 앞서 보낸 이름 찾기 응답은 버린다
   const locateSeq = useRef(0);
+  // 비동기 응답 뒤에 최신 입력 칸을 보기 위해
+  const stopsRef = useRef(stops);
+  useEffect(() => {
+    stopsRef.current = stops;
+  }, [stops]);
   // 새로 추가한 경유지 칸은 생기자마자 입력할 수 있게 포커스
   const focusKey = useRef<string | null>(null);
   const [drag, setDrag] = useState<{ key: string; dy: number } | null>(null);
@@ -202,17 +220,15 @@ export default function RouteForm({
     setLocateError(null);
     try {
       const { lng, lat } = await locate();
-      const here: Place = { id: CURRENT_LOCATION_ID, name: CURRENT_LOCATION_NAME, address: "", lng, lat };
-      select(key, here);
-      setLocating(false);
-      // 바로 "현재 위치"로 채우고, 이름을 찾으면 바꿔 단다 (2026-11-26 사용자 요청). 그 사이 그 칸을 바꿨으면 두고,
-      // 못 찾으면 "현재 위치" 그대로 (장애 격리)
-      const found = await reverse(lng, lat);
-      if (!found || seq !== locateSeq.current) return;
-      const named: Place = { ...here, name: found.name, address: found.address };
-      setStops((list) =>
-        list.map((s) => (s.place === here && s.text === CURRENT_LOCATION_NAME ? { ...s, place: named, text: found.name } : s)),
-      );
+      // 이름(주소)을 찾을 때까지 "찾는 중…"으로 기다렸다 한 번에 채운다. 못 찾으면 "현재 위치" (2026-11-27 사용자 요청)
+      const found = await withTimeout(reverse(lng, lat), REVERSE_WAIT_MS);
+      if (seq !== locateSeq.current) return;
+      const here: Place = found
+        ? { id: CURRENT_LOCATION_ID, name: found.name, address: found.address, lng, lat }
+        : { id: CURRENT_LOCATION_ID, name: CURRENT_LOCATION_NAME, address: "", lng, lat };
+      // 기다리는 사이 출발 칸에 직접 입력했으면 건드리지 않는다
+      const now = stopsRef.current.find((s) => s.key === key);
+      if (now && !now.text) select(key, here);
     } catch (e) {
       setLocateError(e instanceof Error ? e.message : String(e));
     } finally {

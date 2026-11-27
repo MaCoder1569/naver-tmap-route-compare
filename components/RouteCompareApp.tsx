@@ -318,7 +318,7 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
                   providers={["naver", "tmap"]}
                   link={{
                     ...link,
-                    via: { name: shortStationName(item.station.name), lng: item.station.lng, lat: item.station.lat },
+                    via: { name: shortStationName(item.station.name, item.station.brand), lng: item.station.lng, lat: item.station.lat },
                     viaIndex: viaIndexOf(item),
                   }}
                 />
@@ -344,7 +344,7 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
                   providers={["naver", "tmap"]}
                   link={{
                     ...link,
-                    via: { name: shortStationName(item.station.name), lng: item.station.lng, lat: item.station.lat },
+                    via: { name: shortStationName(item.station.name, item.station.brand), lng: item.station.lng, lat: item.station.lat },
                     viaIndex: viaIndexOf(item),
                   }}
                 />
