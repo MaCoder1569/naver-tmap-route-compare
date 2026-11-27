@@ -1,8 +1,8 @@
 "use client";
-/** 주유소 보기 전환: 최저가 TOP5 / 전체(가는 길의 모든 주유소) / 주변(현재 위치 반경 5km, 따로 조회). */
-import { TOP_N, type StationViewMode } from "@/lib/stationView";
+/** 주유소 보기 전환: 최저가(경로별 싼 5곳, 2026-11-27 "TOP5" 뺌) / 전체(가는 길의 모든 주유소) / 주변(현재 위치 반경 5km, 따로 조회). */
+import { type StationViewMode } from "@/lib/stationView";
 
-const LABEL: Record<StationViewMode, string> = { all: "전체", top: `최저가 TOP${TOP_N}`, nearby: "주변" };
+const LABEL: Record<StationViewMode, string> = { all: "전체", top: "최저가", nearby: "주변" };
 
 export default function StationViewToggle({ value, onChange }: { value: StationViewMode; onChange: (m: StationViewMode) => void }) {
   return (

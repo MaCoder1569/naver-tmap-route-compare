@@ -168,7 +168,7 @@ export const STATION_NEARBY = {
   limit: 10,
 } as const;
 
-/** 주유소 보기 "최저가 TOP5": 경로별 가격이 낮은 순 몇 곳 (2026-11-26 사용자 요청) */
+/** 주유소 보기 "최저가": 경로별 가격이 낮은 순 몇 곳 (2026-11-26 사용자 요청, 탭 이름에서 TOP5는 11-27에 뺌) */
 export const STATION_MAP = {
   topPerRoute: 5,
 } as const;
