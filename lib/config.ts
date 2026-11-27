@@ -302,7 +302,7 @@ export const TRAFFIC = {
    */
   display: { naver: true, tmap: true },
   /** 이 공급사 경로가 지도에 있으면 지도 왼쪽 위에 띄우는 안내 (없는 공급사는 안내 없음) */
-  note: { naver: "네이버 혼잡도 정확하지 않음" } as Partial<Record<"naver" | "tmap", string>>,
+  note: { naver: "네이버지도 혼잡도는 정확하지 않음" } as Partial<Record<"naver" | "tmap", string>>,
   /** 원활은 경로 원래 색 그대로 둔다(네이버 초록과 겹치지 않게). 서행·정체만 덧칠 */
   colors: { slow: "#f59e0b", jam: "#ef4444" },
   /** 덧칠 선은 경로 선보다 이만큼 가늘게 그려 테두리에 경로 색이 남게 한다 */
