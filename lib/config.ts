@@ -269,6 +269,23 @@ export const HIGHWAY = {
   /** 네이버 guide 안내 문구. section 에 빠진 고속도로(예: 수도권제1순환)도 진입~출구로 잡는다 */
   naverGuideEnter: /고속도로 진입/,
   naverGuideExit: /고속도로 출구/,
+  /**
+   * 자동차전용도로(예: 성남이천로, 국도3호선 성남~장호원) 는 TMAP roadType 이 2(국도) 라 고속도로로 안 잡힌다.
+   * 일반도로에서 IC·JC 이름 지점의 "방향" 안내(turnType 117 오른쪽·118 왼쪽)로 올라탄 도로는, 이름이 바뀌거나
+   * 교차로 회전(11~19) 안내가 나올 때까지 고속도로처럼 본다 (2026-11-27 사용자: 태전 부근 S-OIL 이 길 위로 보였지만
+   * 실제로는 크게 돌아가야 했다). JC 는 고속도로에서 갈아타도 같다. turnType 뜻은 TMAP 문서 기준.
+   */
+  tmapRampEntryName: /(IC|JC|분기점|나들목)$/,
+  tmapJunctionName: /(JC|분기점)$/,
+  tmapRampTurnTypes: [117, 118] as readonly number[],
+  tmapIntersectionTurnTypes: [11, 12, 13, 14, 15, 16, 17, 18, 19] as readonly number[],
+  /** IC 로 올라탄 도로 중 이 roadType 까지만 (0 고속국도 ~ 4 지방도). 시내 주요도로(5~)는 IC 이름이어도 일반도로로 본다 */
+  tmapRampMaxRoadType: 4,
+  /**
+   * 한 경로에서 고속도로·자동차전용도로로 판정한 구간을 다른 경로가 같은 방향으로 지나면 그쪽도 같게 본다.
+   * 네이버 응답에는 자동차전용도로 표시가 없어서 TMAP 판정을 빌린다 (선분 가운데가 이 거리 안이면 같은 길)
+   */
+  shareWithinM: 30,
   stationName: /휴게소|방향\)/,
   stationBrands: ["고속도로알뜰"] as readonly string[],
 } as const;

@@ -5,8 +5,8 @@
  */
 import { CACHE_TTL_MS, HIGHWAY, PROVIDER_TIMEOUT_MS, STATION_SEARCH, OPINET_DOWN_MESSAGE } from "@/lib/config";
 import { TtlCache, type Clock } from "@/lib/cache";
-import { coverCenters, positionOnRoute, roundCoord, segmentPositions, type RoutePosition } from "@/lib/geo";
-import { normalizeOpinetAround, type OpinetStation } from "@/lib/normalize";
+import { coverCenters, positionOnRoute, roundCoord, segmentPositions, segmentsAlongside, type RoutePosition } from "@/lib/geo";
+import { flagSpans, normalizeOpinetAround, type OpinetStation } from "@/lib/normalize";
 import { withTimeout } from "@/lib/routeService";
 import type { FuelType, GasStation, LngLat, PathSpan, Provider, RouteStations } from "@/lib/types";
 
@@ -92,6 +92,24 @@ async function mapPool<T, R>(items: T[], limit: number, fn: (item: T) => Promise
   }
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
   return out;
+}
+
+/**
+ * 경로마다 고속도로 구간에, 다른 경로가 고속도로·자동차전용도로로 판정한 길을 같은 방향으로 지나는 구간을 더한다.
+ * 네이버 응답은 자동차전용도로(성남이천로 등)를 알려 주지 않아, 같은 길을 지나는 TMAP 판정을 빌린다 (HIGHWAY.shareWithinM).
+ */
+export function shareHighways(routes: { path: LngLat[]; highways?: PathSpan[] }[]): PathSpan[][] {
+  return routes.map((r, i) => {
+    const seg: boolean[] = new Array(Math.max(0, r.path.length - 1)).fill(false);
+    for (const h of r.highways ?? []) for (let k = Math.max(0, h.from); k < Math.min(h.to, seg.length); k++) seg[k] = true;
+    routes.forEach((o, j) => {
+      if (j === i || !o.highways?.length) return;
+      segmentsAlongside(r.path, o.path, o.highways, HIGHWAY.shareWithinM).forEach((f, k) => {
+        if (f) seg[k] = true;
+      });
+    });
+    return r.path.length < 2 ? (r.highways ?? []) : flagSpans(r.path, seg);
+  });
 }
 
 /** 고속도로에서 들를 수 있는 주유소 (휴게소·방향 표기·도로공사 알뜰) */
@@ -191,8 +209,9 @@ export function createStationService(provider: OpinetProvider, opts: StationServ
     const unique = new Map<string, OpinetStation>();
     for (const s of ok.flatMap((r) => r.value)) unique.set(s.id, s);
 
+    const highways = shareHighways(req.routes);
     return {
-      routes: req.routes.map((r) => ({ provider: r.provider, stations: stationsAlong(r.path, [...unique.values()], req.fuel, r.highways) })),
+      routes: req.routes.map((r, i) => ({ provider: r.provider, stations: stationsAlong(r.path, [...unique.values()], req.fuel, highways[i]) })),
       fuel: req.fuel,
       partial: partial || ok.length < settled.length,
       fetchedAt: new Date(now()).toISOString(),

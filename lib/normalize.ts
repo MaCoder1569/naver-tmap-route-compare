@@ -179,6 +179,42 @@ function naverHighwaySegments(section: unknown, guide: unknown, pointCount: numb
   return seg;
 }
 
+/**
+ * TMAP feature 를 순서대로 보며 선(LineString)이 고속도로·자동차전용도로인지 정한다 (HIGHWAY 주석).
+ * - roadType 0·1 이면 고속도로
+ * - IC·JC 이름 지점의 방향 안내(117·118)로 들어간 도로는, 그 이름이 이어지는 동안 자동차전용도로로 본다.
+ *   IC 는 일반도로에서 올라탈 때만 (고속도로를 나와 IC 에서 갈래 길로 내려가는 건 일반도로)
+ * - 다른 이름의 도로로 바뀌거나 교차로 회전 안내가 나오면 끝
+ */
+class TmapRampTracker {
+  private prevHighway = false;
+  private road: string | undefined;
+
+  point(p: Record<string, unknown>): void {
+    const name = typeof p.name === "string" ? p.name.trim() : "";
+    const turn = p.turnType;
+    const next = typeof p.nextRoadName === "string" ? p.nextRoadName : undefined;
+    if (typeof turn === "number" && HIGHWAY.tmapRampTurnTypes.includes(turn) && HIGHWAY.tmapRampEntryName.test(name)) {
+      const junction = HIGHWAY.tmapJunctionName.test(name);
+      this.road = junction || !this.prevHighway ? next : undefined;
+      return;
+    }
+    if (typeof turn === "number" && HIGHWAY.tmapIntersectionTurnTypes.includes(turn)) this.road = undefined;
+    else if (next !== undefined && next !== this.road) this.road = undefined;
+  }
+
+  line(p: Record<string, unknown>): boolean {
+    const roadType = p.roadType;
+    const name = typeof p.name === "string" ? p.name : undefined;
+    const isHighway = typeof roadType === "number" && HIGHWAY.tmapRoadTypes.includes(roadType);
+    if (this.road !== undefined && name !== this.road) this.road = undefined;
+    const controlled =
+      this.road !== undefined && typeof roadType === "number" && roadType <= HIGHWAY.tmapRampMaxRoadType;
+    this.prevHighway = isHighway || controlled;
+    return isHighway || controlled;
+  }
+}
+
 /** TMAP 자동차 경로 응답(GeoJSON) → RouteResult. 시간은 이미 초. */
 export function normalizeTmap(raw: unknown, option: RouteOptionId): RouteResult {
   if (!isRecord(raw) || !Array.isArray(raw.features) || raw.features.length === 0) {
@@ -194,7 +230,9 @@ export function normalizeTmap(raw: unknown, option: RouteOptionId): RouteResult 
   const coords: LngLat[] = [];
   const seg: (CongestionLevel | undefined)[] = [];
   const highway: boolean[] = [];
+  const ramp = new TmapRampTracker();
   for (const f of features) {
+    if (isRecord(f) && isRecord(f.geometry) && f.geometry.type === "Point" && isRecord(f.properties)) ramp.point(f.properties);
     if (!isRecord(f) || !isRecord(f.geometry) || f.geometry.type !== "LineString") continue;
     // 경유지가 있으면 도착(E) 뒤에 "경유지와 연결된 가상의 라인"(index 없음, 경유지 좌표 → 도로 위 점)이 붙어 온다.
     // 경로가 아니므로 뺀다 (2026-11-26 실응답 확인, 안 빼면 도착지에서 경유지로 직선이 그려졌다)
@@ -217,8 +255,7 @@ export function normalizeTmap(raw: unknown, option: RouteOptionId): RouteResult 
       }
     }
     seg.push(...lv);
-    const roadType = isRecord(f.properties) ? f.properties.roadType : undefined;
-    highway.push(...new Array(pts.length).fill(typeof roadType === "number" && HIGHWAY.tmapRoadTypes.includes(roadType)));
+    highway.push(...new Array(pts.length).fill(ramp.line(isRecord(f.properties) ? f.properties : {})));
   }
   if (coords.length < 2) throw new ProviderResponseError("TMAP 응답에 경로 좌표가 없습니다.");
   const built = buildPathWithTraffic(coords, seg);
