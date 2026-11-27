@@ -29,7 +29,8 @@ export interface AppLinksProps {
   size?: "md" | "sm";
 }
 
-export const TMAP_NO_VIA_MESSAGE = "TMAP 앱에는 경유지를 넘길 수 없어 도착지로만 안내돼요";
+// 한 줄씩 끊어 가운데 정렬로 보여 준다 (2026-11-27 사용자)
+export const TMAP_NO_VIA_LINES = ["TMAP 앱에는 경유지를 넘길 수 없어요.", "도착지로만 안내돼요."] as const;
 
 export default function AppLinks({ providers, link, open = browserOpenApp, size = "md" }: AppLinksProps) {
   const h = size === "md" ? "h-11 text-sm" : "h-9 text-[13px]";
@@ -53,7 +54,13 @@ export default function AppLinks({ providers, link, open = browserOpenApp, size 
               className="w-full max-w-xs rounded-2xl bg-white p-5 text-[#111827] shadow-xl"
               onClick={(e) => e.stopPropagation()}
             >
-              <p className="text-[15px] leading-relaxed break-keep">{TMAP_NO_VIA_MESSAGE}</p>
+              <p className="text-center text-[15px] leading-relaxed break-keep">
+                {TMAP_NO_VIA_LINES.map((line) => (
+                  <span key={line} className="block">
+                    {line}
+                  </span>
+                ))}
+              </p>
               <div className="mt-4 grid grid-cols-2 gap-2">
                 {/* 확인이 왼쪽, 취소가 오른쪽 (2026-11-26 사용자) */}
                 <button
