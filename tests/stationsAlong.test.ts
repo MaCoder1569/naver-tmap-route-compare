@@ -162,6 +162,22 @@ describe("TMAP 자동차전용도로 판정 규칙", () => {
     expect(run([() => ln("A로", 6), pt({ name: "남원주IC 앞", turnType: 118, nextRoadName: "B로" }), () => ln("B로", 2)])).toEqual([false, false]);
   });
 
+  it("IC 이름이 아닌 지점(교차로 등)의 방향 안내로 올라탄 국도도 (2026-11-27 광주제일 주유소)", () => {
+    expect(
+      run([() => ln("여수대로", 6), pt({ name: "여수교차로", turnType: 118, nextRoadName: "성남이천로" }), () => ln("성남이천로", 2), pt({ name: "교차로", turnType: 12, nextRoadName: "A로" }), () => ln("A로", 6)]),
+    ).toEqual([false, true, false]);
+  });
+
+  it("같은 길을 이어 가는 방향 안내에서는 판정이 끊기지 않는다", () => {
+    expect(
+      run([() => ln("경충대로", 5), pt({ name: "대원IC", turnType: 117, nextRoadName: "성남이천로" }), () => ln("성남이천로", 2), pt({ name: "", turnType: 117, nextRoadName: "성남이천로" }), () => ln("성남이천로", 2)]),
+    ).toEqual([false, true, true]);
+  });
+
+  it("교차로 좌·우회전으로 들어간 국도는 일반도로", () => {
+    expect(run([() => ln("A로", 6), pt({ name: "B사거리", turnType: 13, nextRoadName: "B로" }), () => ln("B로", 2)])).toEqual([false, false]);
+  });
+
   it("JC 는 고속도로에서 갈아타도 자동차전용도로", () => {
     expect(run([() => ln("A 고속도로", 0), pt({ name: "B JC", turnType: 117, nextRoadName: "B로" }), () => ln("B로", 3)])).toEqual([true, true]);
   });
