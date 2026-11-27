@@ -140,6 +140,66 @@ export function waypointAlongs(waypoints: LngLat[], path: LngLat[], toleranceM =
   });
 }
 
+/**
+ * 한 경로에 여러 점의 위치를 빠르게 잰다 (positionOnRoute 와 같은 값, 평면 근사 + 격자).
+ * 긴 경로(수천 점)에 주유소가 수백~수천 곳이면 turf 로 점마다 전체 경로를 훑는 데 10초가 넘게 걸려서
+ * (2026-11-27 사용자 "주유소 보기 10초 이상", 헬리오시티→안동역 실측 8초), 경로를 한 번 격자에 넣고
+ * 가까운 선분만 본다. withinM 보다 먼 점은 null. 500m 안 거리에서 turf 와의 차이는 1m 미만.
+ */
+export function routeLocator(path: LngLat[], withinM: number): (p: LngLat) => RoutePosition | null {
+  assertPath(path);
+  const rad = Math.PI / 180;
+  const ky = 6_371_008.8 * rad;
+  const kx = Math.cos(path[0][1] * rad) * ky;
+  // 근사 오차(경로가 길면 위도에 따라 kx 가 달라짐)를 덮도록 격자는 넉넉히 넣고, 거리는 점마다 그 위도로 다시 잰다
+  const reach = withinM * 1.2 + 50;
+  const cell = Math.max(reach, 500);
+  const startAlong: number[] = [0];
+  for (let i = 0; i < path.length - 1; i++) startAlong.push(startAlong[i] + distance(path[i], path[i + 1], { units: "meters" }));
+  const grid = new Map<string, number[]>();
+  const key = (cx: number, cy: number) => `${cx},${cy}`;
+  for (let i = 0; i < path.length - 1; i++) {
+    const ax = path[i][0] * kx, ay = path[i][1] * ky, bx = path[i + 1][0] * kx, by = path[i + 1][1] * ky;
+    for (let cx = Math.floor((Math.min(ax, bx) - reach) / cell); cx <= Math.floor((Math.max(ax, bx) + reach) / cell); cx++) {
+      for (let cy = Math.floor((Math.min(ay, by) - reach) / cell); cy <= Math.floor((Math.max(ay, by) + reach) / cell); cy++) {
+        const k = key(cx, cy);
+        const list = grid.get(k);
+        if (list) list.push(i);
+        else grid.set(k, [i]);
+      }
+    }
+  }
+  return (target: LngLat) => {
+    const segs = grid.get(key(Math.floor((target[0] * kx) / cell), Math.floor((target[1] * ky) / cell)));
+    if (!segs) return null;
+    // 점의 위도 기준 평면 (segmentPositions 와 같은 근사)
+    const lx = Math.cos(target[1] * rad) * ky;
+    let best = -1, bestD = Infinity, bestT = 0;
+    for (const i of segs) {
+      const a = path[i], b = path[i + 1];
+      const ax = (a[0] - target[0]) * lx, ay = (a[1] - target[1]) * ky;
+      const dx = (b[0] - a[0]) * lx, dy = (b[1] - a[1]) * ky;
+      const len2 = dx * dx + dy * dy;
+      const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len2));
+      const d = Math.hypot(ax + t * dx, ay + t * dy);
+      if (d < bestD || (d === bestD && i < best)) {
+        best = i;
+        bestD = d;
+        bestT = t;
+      }
+    }
+    if (best < 0 || bestD > withinM) return null;
+    const a = path[best], b = path[best + 1];
+    const onLine: LngLat = [a[0] + (b[0] - a[0]) * bestT, a[1] + (b[1] - a[1]) * bestT];
+    return {
+      distFromRouteM: bestD,
+      distAlongRouteM: startAlong[best] + distance(a, onLine, { units: "meters" }),
+      segmentIndex: best,
+      side: sideOf(target, a, b),
+    };
+  };
+}
+
 /** a→b 진행 방향 기준으로 p 가 어느 쪽인지 (짧은 거리라 평면 근사) */
 export function sideOf(p: LngLat, a: LngLat, b: LngLat): "left" | "right" {
   const kx = Math.cos((a[1] * Math.PI) / 180);

@@ -5,7 +5,7 @@
  */
 import { CACHE_TTL_MS, HIGHWAY, PROVIDER_TIMEOUT_MS, STATION_SEARCH, OPINET_DOWN_MESSAGE } from "@/lib/config";
 import { TtlCache, type Clock } from "@/lib/cache";
-import { coverCenters, positionOnRoute, roundCoord, segmentPositions, segmentsAlongside, type RoutePosition } from "@/lib/geo";
+import { coverCenters, routeLocator, roundCoord, segmentPositions, segmentsAlongside, type RoutePosition } from "@/lib/geo";
 import { flagSpans, normalizeOpinetAround, type OpinetStation } from "@/lib/normalize";
 import { withTimeout } from "@/lib/routeService";
 import type { FuelType, GasStation, LngLat, PathSpan, Provider, RouteStations } from "@/lib/types";
@@ -125,9 +125,11 @@ export function isHighwayStation(s: Pick<OpinetStation, "name" | "brand">): bool
  */
 export function stationsAlong(path: LngLat[], stations: OpinetStation[], fuel: FuelType, highways: PathSpan[] = []): GasStation[] {
   const out: GasStation[] = [];
+  if (path.length < 2) return out;
+  const locate = routeLocator(path, STATION_SEARCH.maxDistFromRouteM);
   for (const s of stations) {
-    const nearest = positionOnRoute([s.lng, s.lat], path);
-    if (nearest.distFromRouteM > STATION_SEARCH.maxDistFromRouteM) continue;
+    const nearest = locate([s.lng, s.lat]);
+    if (!nearest) continue;
     const canStop = (pos: RoutePosition) => {
       if (pos.side === "left" && pos.distFromRouteM > STATION_SEARCH.sideToleranceM) return false;
       const onHighway = highways.some((h) => pos.segmentIndex >= h.from && pos.segmentIndex < h.to);
