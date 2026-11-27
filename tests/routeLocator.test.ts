@@ -42,4 +42,12 @@ describe("routeLocator", () => {
     for (let k = 0; k < 5000; k++) locate([path[k % path.length][0] + 0.003, path[k % path.length][1]]);
     expect(performance.now() - t0).toBeLessThan(1000);
   });
+
+  it("점이 드문 긴 대각선 경로도 격자가 커지지 않는다 (2026-11-27 Codex 리뷰)", () => {
+    const t0 = performance.now();
+    const far = routeLocator([[124, 33], [132, 39]], 500);
+    expect(far([128, 36])).not.toBeNull();
+    expect(far([128, 37])).toBeNull();
+    expect(performance.now() - t0).toBeLessThan(500);
+  });
 });

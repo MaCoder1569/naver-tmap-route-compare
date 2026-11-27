@@ -156,22 +156,38 @@ export function routeLocator(path: LngLat[], withinM: number): (p: LngLat) => Ro
   const cell = Math.max(reach, 500);
   const startAlong: number[] = [0];
   for (let i = 0; i < path.length - 1; i++) startAlong.push(startAlong[i] + distance(path[i], path[i + 1], { units: "meters" }));
-  const grid = new Map<string, number[]>();
   const key = (cx: number, cy: number) => `${cx},${cy}`;
-  for (let i = 0; i < path.length - 1; i++) {
-    const ax = path[i][0] * kx, ay = path[i][1] * ky, bx = path[i + 1][0] * kx, by = path[i + 1][1] * ky;
-    for (let cx = Math.floor((Math.min(ax, bx) - reach) / cell); cx <= Math.floor((Math.max(ax, bx) + reach) / cell); cx++) {
-      for (let cy = Math.floor((Math.min(ay, by) - reach) / cell); cy <= Math.floor((Math.max(ay, by) + reach) / cell); cy++) {
-        const k = key(cx, cy);
-        const list = grid.get(k);
-        if (list) list.push(i);
-        else grid.set(k, [i]);
+  // 격자는 처음 잴 때 만든다 (주유소가 없으면 만들지 않음)
+  let grid: Map<string, number[]> | null = null;
+  const build = () => {
+    const g = new Map<string, number[]>();
+    for (let i = 0; i < path.length - 1; i++) {
+      const ax = path[i][0] * kx, ay = path[i][1] * ky, bx = path[i + 1][0] * kx, by = path[i + 1][1] * ky;
+      // 선분을 따라 반 칸 간격으로 지나는 칸과 그 둘레 한 칸에만 넣는다. 바운딩 박스를 통째로 채우면
+      // 긴 대각선 선분 하나로 칸이 수백만 개가 된다 (2026-11-27 Codex 리뷰). 찾을 때도 둘레 한 칸까지 본다
+      const steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / (cell / 2)));
+      for (let k = 0; k <= steps; k++) {
+        const cx = Math.floor((ax + ((bx - ax) * k) / steps) / cell);
+        const cy = Math.floor((ay + ((by - ay) * k) / steps) / cell);
+        for (let ox = -1; ox <= 1; ox++) {
+          for (let oy = -1; oy <= 1; oy++) {
+            const c = key(cx + ox, cy + oy);
+            const list = g.get(c);
+            if (!list) g.set(c, [i]);
+            else if (list[list.length - 1] !== i) list.push(i);
+          }
+        }
       }
     }
-  }
+    return g;
+  };
   return (target: LngLat) => {
-    const segs = grid.get(key(Math.floor((target[0] * kx) / cell), Math.floor((target[1] * ky) / cell)));
-    if (!segs) return null;
+    grid ??= build();
+    const px = Math.floor((target[0] * kx) / cell);
+    const py = Math.floor((target[1] * ky) / cell);
+    const segs = new Set<number>();
+    for (let ox = -1; ox <= 1; ox++) for (let oy = -1; oy <= 1; oy++) for (const i of grid.get(key(px + ox, py + oy)) ?? []) segs.add(i);
+    if (segs.size === 0) return null;
     // 점의 위도 기준 평면 (segmentPositions 와 같은 근사)
     const lx = Math.cos(target[1] * rad) * ky;
     let best = -1, bestD = Infinity, bestT = 0;
