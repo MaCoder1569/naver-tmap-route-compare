@@ -4,7 +4,7 @@
  * 첫 비교는 옵션 없이(서버가 네이버 3옵션 묶음), 옵션 버튼은 아직 없는 결과만 lazy 로 부른다.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getRouteOption, providersOf, type RouteOptionId } from "@/lib/routeOptions";
+import { getRouteOption, providersOf, selectedPairs, type RouteOptionId, type RouteSelection } from "@/lib/routeOptions";
 import type { RoutesResponse } from "@/lib/routeService";
 import type { Place, Provider, RouteResult } from "@/lib/types";
 
@@ -50,6 +50,11 @@ const EMPTY: CompareState = { trip: null, results: {}, errors: {}, pending: {} }
 
 export function keysFor(option: RouteOptionId): RouteKey[] {
   return providersOf(getRouteOption(option)).map((p) => routeKey(p, option));
+}
+
+/** 선택(공급사마다 옵션 하나)으로 보여 줄 결과 키. 네이버 → TMAP 순 */
+export function keysForSelection(sel: RouteSelection): RouteKey[] {
+  return selectedPairs(sel).map(({ provider, option }) => routeKey(provider, option));
 }
 
 export function useRouteCompare(fetcher: RoutesFetcher = fetchRoutes) {

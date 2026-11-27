@@ -19,12 +19,12 @@ import StationViewToggle from "@/components/StationViewToggle";
 import type { RouteLink } from "@/lib/deeplink";
 import { positionOnRoute, waypointAlongs } from "@/lib/geo";
 import { OPINET_DOWN_MESSAGE } from "@/lib/config";
-import { DEFAULT_OPTION, type RouteOptionId } from "@/lib/routeOptions";
+import { DEFAULT_SELECTION, getRouteOption, isOptionOn, scopeOf, selectedPairs, toggleOption, type RouteSelection } from "@/lib/routeOptions";
 import { DEFAULT_FUEL, TOP_N, cheapestIds, mergeStations, type StationItem, type StationViewMode } from "@/lib/stationView";
 import type { FuelType, LngLat, Provider, RouteResult } from "@/lib/types";
 import type { PlaceFetcher } from "@/lib/usePlaceSearch";
 import type { ReverseLookup } from "@/lib/reverseGeocodeClient";
-import { keysFor, useRouteCompare, type RoutesFetcher } from "@/lib/useRouteCompare";
+import { keysFor, keysForSelection, useRouteCompare, type RoutesFetcher } from "@/lib/useRouteCompare";
 import { useNationalAvg, type AvgPriceFetcher } from "@/lib/useNationalAvg";
 import { useNearbyStations, type NearbyFetcher } from "@/lib/useNearbyStations";
 import { useStations, type StationsFetcher } from "@/lib/useStations";
@@ -50,7 +50,7 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
   const [nearbyAt, setNearbyAt] = useState<{ center: LngLat; source: NearbySource } | null>(null);
   const locateSeq = useRef(0);
   const { avg, failed: avgFailed } = useNationalAvg(avgFetcher);
-  const [option, setOption] = useState<RouteOptionId>(DEFAULT_OPTION);
+  const [selection, setSelection] = useState<RouteSelection>(DEFAULT_SELECTION);
   const [highlight, setHighlight] = useState<Provider | null>(null);
   const [fuel, setFuel] = useState<FuelType>(DEFAULT_FUEL);
   const [stationView, setStationView] = useState<StationViewMode>("top");
@@ -63,7 +63,7 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
     if (!createAdapter) preloadDefaultMap();
   }, [createAdapter]);
 
-  const entries: CompareEntry[] = keysFor(option).map((key) => ({
+  const entries: CompareEntry[] = keysForSelection(selection).map((key) => ({
     provider: key.split(":")[0] as Provider,
     result: state.results[key],
     error: state.errors[key],
@@ -72,8 +72,8 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
   const { results, trip } = state;
   // 렌더마다 새 배열이 생기면 지도가 매번 다시 그려지므로 고정한다
   const shown = useMemo(
-    () => keysFor(option).map((k) => results[k]).filter((r): r is RouteResult => Boolean(r)),
-    [results, option],
+    () => keysForSelection(selection).map((k) => results[k]).filter((r): r is RouteResult => Boolean(r)),
+    [results, selection],
   );
   const origin = useMemo<LngLat | null>(() => (trip ? [trip.origin.lng, trip.origin.lat] : null), [trip]);
   const destination = useMemo<LngLat | null>(() => (trip ? [trip.destination.lng, trip.destination.lat] : null), [trip]);
@@ -168,14 +168,18 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
       <CompareBar entries={entries} highlight={highlight} onHighlight={setHighlight} />
       {link && shown.length > 0 && <AppLinks providers={shown.map((r) => r.provider)} link={link} open={openApp} />}
       <OptionButtons
-        selected={option}
+        selection={selection}
         loading={(id) => keysFor(id).some((k) => state.pending[k])}
         onSelect={(id) => {
-          if (id === option) return;
-          setOption(id);
+          // 같이 비교 중인 공통 옵션을 다시 누르면 그대로 (한쪽 옵션은 다시 누르면 끈다)
+          if (scopeOf(getRouteOption(id)) === "both" && isOptionOn(selection, id)) return;
+          const next = toggleOption(selection, id);
+          setSelection(next);
           setHighlight(null);
           clearStations();
-          loadOption(id);
+          // 새로 켠 옵션만 (없는 결과면) 부른다. 끄기만 했으면 호출 없음 (남은 쪽이 실패했어도 다시 부르지 않는다)
+          const added = selectedPairs(next).filter(({ provider, option }) => selection[provider] !== option);
+          for (const o of new Set(added.map((x) => x.option))) loadOption(o);
         }}
       />
       {/* 전국 평균가(경유·휘발유 두 줄) 옆에 주유소 보기. 누르면 유종(기본 경유)·목록이 나온다 (2026-11-27 사용자, B안) */}
@@ -363,7 +367,7 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
       reverse={reverse}
       result={result}
       onCompare={(origin, destination, waypoints) => {
-        setOption(DEFAULT_OPTION);
+        setSelection(DEFAULT_SELECTION);
         setHighlight(null);
         forgetStations();
         compare({ origin, destination, waypoints });

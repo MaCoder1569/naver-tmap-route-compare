@@ -8,6 +8,9 @@ import {
   isRouteOptionId,
   optionIdFromNaverCode,
   scopeOf,
+  DEFAULT_SELECTION,
+  isOptionOn,
+  toggleOption,
 } from "@/lib/routeOptions";
 
 describe("lib/routeOptions", () => {
@@ -59,5 +62,37 @@ describe("lib/routeOptions", () => {
     expect(DEFAULT_OPTION).toBe("recommend");
     expect(NAVER_PREFETCH_OPTIONS).toEqual(["recommend", "free", "fast"]);
     for (const id of NAVER_PREFETCH_OPTIONS) expect(getRouteOption(id).naver).toBeDefined();
+  });
+
+  describe("toggleOption (2026-11-27 사용자)", () => {
+    it("공통 옵션은 두 회사를 같은 옵션으로", () => {
+      expect(toggleOption({ naver: "comfort", tmap: "shortest" }, "free")).toEqual({ naver: "free", tmap: "free" });
+      expect(DEFAULT_SELECTION).toEqual({ naver: "recommend", tmap: "recommend" });
+    });
+
+    it("같이 비교 중 한쪽 옵션을 켜면 그 회사만", () => {
+      expect(toggleOption(DEFAULT_SELECTION, "comfort")).toEqual({ naver: "comfort" });
+      expect(toggleOption({ naver: "fast", tmap: "fast" }, "shortest")).toEqual({ tmap: "shortest" });
+    });
+
+    it("한쪽 옵션끼리는 겹치고, 다시 누르면 그 회사만 빠진다", () => {
+      const both = toggleOption({ naver: "comfort" }, "shortest");
+      expect(both).toEqual({ naver: "comfort", tmap: "shortest" });
+      expect(toggleOption(both, "shortest")).toEqual({ naver: "comfort" });
+      expect(toggleOption(both, "comfort")).toEqual({ tmap: "shortest" });
+      expect(toggleOption(both, "highway")).toEqual({ naver: "comfort", tmap: "highway" });
+    });
+
+    it("모두 끄면 추천 같이 비교로", () => {
+      expect(toggleOption({ naver: "comfort" }, "comfort")).toEqual(DEFAULT_SELECTION);
+    });
+
+    it("눌린 버튼: 공통은 한쪽 옵션이 없을 때만", () => {
+      expect(isOptionOn(DEFAULT_SELECTION, "recommend")).toBe(true);
+      expect(isOptionOn({ naver: "comfort", tmap: "shortest" }, "comfort")).toBe(true);
+      expect(isOptionOn({ naver: "comfort", tmap: "shortest" }, "shortest")).toBe(true);
+      expect(isOptionOn({ naver: "comfort", tmap: "shortest" }, "recommend")).toBe(false);
+      expect(isOptionOn({ naver: "comfort" }, "highway")).toBe(false);
+    });
   });
 });
