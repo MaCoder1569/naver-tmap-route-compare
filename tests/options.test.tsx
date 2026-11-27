@@ -129,6 +129,12 @@ describe("옵션 전환", () => {
     expect(await screen.findByRole("button", { name: /^네이버 편한길 경로/ })).toBeDefined();
     expect(screen.getByRole("button", { name: /^TMAP 추천 경로/ })).toBeDefined();
     for (const name of ["편한길", "추천"]) expect(screen.getByRole("button", { name }).getAttribute("aria-pressed")).toBe("true");
+    // 눌린 추천을 다시 누르면 편한길이 꺼지고 두 회사 추천만 (새로 부르지 않음, 2026-11-27 사용자)
+    fireEvent.click(screen.getByRole("button", { name: "추천" }));
+    expect(await screen.findByRole("button", { name: /^네이버 경로/ })).toBeDefined();
+    expect(screen.getByRole("button", { name: "편한길" }).getAttribute("aria-pressed")).toBe("false");
+    expect(screen.getByRole("button", { name: "추천" }).getAttribute("aria-pressed")).toBe("true");
+    expect(fetcher).toHaveBeenCalledTimes(2);
   });
 
   it("TMAP 옵션도 TMAP만 바꾸고, 공통 옵션을 바꾸면 네이버만 따라간다", async () => {
