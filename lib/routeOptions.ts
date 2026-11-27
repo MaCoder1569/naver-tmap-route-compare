@@ -148,11 +148,17 @@ export function isOptionOn(sel: RouteSelection, id: RouteOptionId): boolean {
  *   (예: 추천 중 편한길 → 네이버 편한길 vs TMAP 추천, 2026-11-27 사용자).
  * - 두 회사 모두 한쪽 옵션일 때 공통 옵션을 누르면 한쪽 옵션을 모두 끄고 두 회사를 그 옵션으로 같이 비교한다.
  *   한쪽 옵션이 하나만 켜져 있으면 그 회사는 그대로, 다른 회사만 누른 공통 옵션으로 (2026-11-27 사용자).
+ * - 이미 눌린 공통 옵션을 다시 누르면 켜 둔 한쪽 옵션을 모두 끄고 두 회사를 그 옵션으로 같이 비교한다
+ *   (예: 추천 + 편한길에서 추천 → 네이버 추천 vs TMAP 추천, 2026-11-27 사용자).
  * - 아무것도 안 보이게 되면 기본(추천 같이 비교)으로.
  */
 export function toggleOption(sel: RouteSelection, id: RouteOptionId): RouteSelection {
   const def = getRouteOption(id);
-  if (scopeOf(def) === "both") return { common: id, single: bothSingle(sel) ? {} : { ...sel.single } };
+  if (scopeOf(def) === "both") {
+    // 이미 눌린 공통 옵션을 다시 누르면 한쪽 옵션을 모두 끄고 두 회사를 그 옵션으로 (2026-11-27 사용자)
+    const clear = bothSingle(sel) || isOptionOn(sel, id);
+    return { common: id, single: clear ? {} : { ...sel.single } };
+  }
   const p = providersOf(def)[0];
   let next: RouteSelection;
   if (sel.single[p] === id) {

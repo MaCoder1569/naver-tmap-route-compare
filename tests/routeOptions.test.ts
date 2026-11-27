@@ -107,6 +107,12 @@ describe("lib/routeOptions", () => {
       expect(pairs(toggleOption(both, "highway"))).toEqual(["naver:comfort", "tmap:highway"]);
     });
 
+    it("이미 눌린 공통 옵션을 다시 누르면 한쪽 옵션을 끄고 그 옵션으로 같이 비교", () => {
+      expect(toggleOption(sel("recommend", { naver: "comfort" }), "recommend")).toEqual(sel("recommend"));
+      expect(toggleOption(sel("free", { tmap: "highway" }), "free")).toEqual(sel("free"));
+      expect(toggleOption(sel("recommend"), "recommend")).toEqual(sel("recommend"));
+    });
+
     it("카드 옵션 이름은 한쪽 옵션이 켜져 있을 때만", () => {
       expect(showsOptionLabel(sel("recommend"))).toBe(false);
       expect(showsOptionLabel(sel("recommend", { naver: "comfort" }))).toBe(true);

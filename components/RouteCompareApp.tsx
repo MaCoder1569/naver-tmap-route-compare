@@ -19,7 +19,7 @@ import StationViewToggle from "@/components/StationViewToggle";
 import type { RouteLink } from "@/lib/deeplink";
 import { positionOnRoute, waypointAlongs } from "@/lib/geo";
 import { OPINET_DOWN_MESSAGE } from "@/lib/config";
-import { DEFAULT_SELECTION, effectiveOptions, getRouteOption, isOptionOn, scopeOf, selectedPairs, showsOptionLabel, toggleOption, type RouteOptionId, type RouteSelection } from "@/lib/routeOptions";
+import { DEFAULT_SELECTION, effectiveOptions, getRouteOption, selectedPairs, showsOptionLabel, toggleOption, type RouteOptionId, type RouteSelection } from "@/lib/routeOptions";
 import { DEFAULT_FUEL, TOP_N, cheapestIds, mergeStations, type StationItem, type StationViewMode } from "@/lib/stationView";
 import type { FuelType, LngLat, Provider, RouteResult } from "@/lib/types";
 import type { PlaceFetcher } from "@/lib/usePlaceSearch";
@@ -174,9 +174,9 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
         selection={selection}
         loading={(id) => keysFor(id).some((k) => state.pending[k])}
         onSelect={(id) => {
-          // 같이 비교 중인 공통 옵션을 다시 누르면 그대로 (한쪽 옵션은 다시 누르면 끈다)
-          if (scopeOf(getRouteOption(id)) === "both" && isOptionOn(selection, id)) return;
+          // 같이 비교 중인 공통 옵션을 다시 누르면 그대로. 한쪽 옵션이 켜져 있으면 그것들만 끈다 (2026-11-27 사용자)
           const next = toggleOption(selection, id);
+          if (JSON.stringify(next) === JSON.stringify(selection)) return;
           setSelection(next);
           setHighlight(null);
           clearStations();
