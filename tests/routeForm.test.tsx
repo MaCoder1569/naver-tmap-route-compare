@@ -82,13 +82,14 @@ describe("RouteForm", () => {
     expect(await screen.findByText("검색 결과가 없어요")).toBeDefined();
   });
 
-  it("출발·도착을 고르면 비교 버튼이 켜지고 고른 구간을 보여준다", async () => {
+  it("출발·도착을 고르면 비교 버튼이 켜지고 안내만 보여준다(출발 → 도착 줄 없음)", async () => {
     render(<RouteForm fetcher={fakeFetcher()} />);
     await pick("출발지", "서울역", "서울역");
     expect(compareButton().disabled).toBe(true);
     await pick("도착지", "강남역", "강남역");
     expect(compareButton().disabled).toBe(false);
-    expect(screen.getByText("서울역 → 강남역")).toBeDefined();
+    expect(screen.queryByText("서울역 → 강남역")).toBeNull();
+    expect(screen.getByText("검색을 누르면 두 앱의 경로를 지도에 겹쳐 보여드려요")).toBeDefined();
     expect(screen.queryByText(/126\.97/)).toBeNull();
   });
 
@@ -99,7 +100,6 @@ describe("RouteForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "출발지와 도착지 바꾸기" }));
     expect((screen.getByLabelText("출발지") as HTMLInputElement).value).toBe("강남역");
     expect((screen.getByLabelText("도착지") as HTMLInputElement).value).toBe("서울역");
-    expect(screen.getByText("강남역 → 서울역")).toBeDefined();
   });
 
   it("글자를 고치면 선택이 풀려, 검색을 누르면 장소를 고르라고 알려 준다", async () => {
