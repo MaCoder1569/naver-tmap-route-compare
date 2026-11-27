@@ -36,11 +36,11 @@ describe("normalizeOpinetAround", () => {
 describe("stationsAlong", () => {
   const stations = normalizeOpinetAround(around5k);
 
-  it("경로에서 500m 넘는 주유소는 빼고 경로상 위치 순으로 정렬", () => {
-    const along = stationsAlong(tmapPath, stations, "gasoline");
+  it("경로에서 멀리 있는 주유소는 빼고 경로상 위치 순으로 정렬", () => {
+    const along = stationsAlong(naverPath, stations, "gasoline");
     expect(along.length).toBeGreaterThan(0);
     expect(along.length).toBeLessThan(stations.length);
-    for (const s of along) expect(positionOnRoute([s.lng, s.lat], tmapPath).distFromRouteM).toBeLessThanOrEqual(500);
+    for (const s of along) expect(positionOnRoute([s.lng, s.lat], naverPath).distFromRouteM).toBeLessThanOrEqual(STATION_SEARCH.localMaxDistFromRouteM);
     const dists = along.map((s) => s.distAlongRouteM);
     expect(dists).toEqual([...dists].sort((a, b) => a - b));
     expect(along[0].prices.gasoline).toBeGreaterThan(1000);

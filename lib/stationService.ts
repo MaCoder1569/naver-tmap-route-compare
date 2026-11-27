@@ -1,6 +1,6 @@
 /**
  * 경로 주변 주유소 (DESIGN 3.3, M7 재설계).
- * 두 경로를 함께 덮는 중심점마다 오피넷 반경 5km 조회 → ID 중복 제거 → 경로별로 500m 안만 남겨 경로상 위치 순 정렬.
+ * 두 경로를 함께 덮는 중심점마다 오피넷 반경 5km 조회 → ID 중복 제거 → 경로별로 가는 길(일반도로 60m·고속도로 휴게소 500m 안)만 남겨 경로상 위치 순 정렬.
  * 오피넷 하루 한도 때문에 중심점 수를 제한하고, 하루 호출 수를 세어 예산을 넘으면 부르지 않는다.
  */
 import { CACHE_TTL_MS, HIGHWAY, PROVIDER_TIMEOUT_MS, STATION_SEARCH, OPINET_DOWN_MESSAGE } from "@/lib/config";
@@ -120,7 +120,7 @@ export function isHighwayStation(s: Pick<OpinetStation, "name" | "brand">): bool
 
 /**
  * 경로에서 "가는 길에" 들를 수 있는 주유소만 (2026-11-26 사용자: TMAP 처럼 반대쪽·근처일 뿐인 곳은 빼기).
- * - 경로 500m 안
+ * - 경로 500m 안 (일반도로 구간은 60m 안: 길가 주유소만)
  * - 진행 방향 오른쪽 (우측통행이라 왼쪽은 차를 돌려야 한다). 경로 바로 위(sideToleranceM 안)는 방향을 따지지 않는다
  * - 고속도로 구간이면 같은 방향 휴게소 주유소만 (고속도로 옆 일반도로 주유소는 나가야 들를 수 있다)
  */
@@ -134,7 +134,8 @@ export function stationsAlong(path: LngLat[], stations: OpinetStation[], fuel: F
     const canStop = (pos: RoutePosition) => {
       if (pos.side === "left" && pos.distFromRouteM > STATION_SEARCH.sideToleranceM) return false;
       const onHighway = highways.some((h) => pos.segmentIndex >= h.from && pos.segmentIndex < h.to);
-      return !onHighway || isHighwayStation(s);
+      if (onHighway) return isHighwayStation(s);
+      return pos.distFromRouteM <= STATION_SEARCH.localMaxDistFromRouteM;
     };
     // 가장 가까운 선분에서 못 들르면, 같은 길을 반대로 지나는 다른 구간(경유지 왕복 등)에서 들를 수 있는지 본다
     const pos = canStop(nearest)

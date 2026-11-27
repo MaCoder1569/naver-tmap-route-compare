@@ -144,14 +144,14 @@ describe("앱 연결: 경유지", () => {
 });
 
 describe("가는 길 주유소: 경유지에 들렀다 같은 길로 돌아올 때", () => {
-  // 동쪽으로 갔다가(경유지) 같은 길로 서쪽으로 돌아오는 경로. 주유소는 길 북쪽 100m
+  // 동쪽으로 갔다가(경유지) 같은 길로 서쪽으로 돌아오는 경로. 주유소는 길 북쪽 약 33m
   const out: LngLat[] = [
     [127.0, 37.5],
     [127.01, 37.5],
   ];
   const path: LngLat[] = [...out, [127.0, 37.5]];
-  const north = { id: "n", name: "북쪽주유소", brand: "SK에너지", lng: 127.005, lat: 37.5009, price: 1700 };
-  const south = { id: "s", name: "남쪽주유소", brand: "SK에너지", lng: 127.005, lat: 37.4991, price: 1700 };
+  const north = { id: "n", name: "북쪽주유소", brand: "SK에너지", lng: 127.005, lat: 37.5003, price: 1700 };
+  const south = { id: "s", name: "남쪽주유소", brand: "SK에너지", lng: 127.005, lat: 37.4997, price: 1700 };
 
   it("북쪽은 가는 길(동쪽) 왼쪽이지만 돌아오는 길(서쪽) 오른쪽이라 남는다", () => {
     const kept = stationsAlong(path, [north, south], "diesel");

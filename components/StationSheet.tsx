@@ -107,7 +107,7 @@ export default function StationSheet({ routes, fuel, mode = "all", cheapest, top
       </div>
       {list.length === 0 ? (
         <p className="p-4 text-center text-sm text-[#4b5563]">
-          {top && current.stations.length > 0 ? `${FUEL_LABEL[fuel]} 가격이 있는 주유소가 없어요` : "경로 500m 안에 주유소가 없어요"}
+          {top && current.stations.length > 0 ? `${FUEL_LABEL[fuel]} 가격이 있는 주유소가 없어요` : "가는 길에 들를 주유소가 없어요"}
         </p>
       ) : (
         <ul>
