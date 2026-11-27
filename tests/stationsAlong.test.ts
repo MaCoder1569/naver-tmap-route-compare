@@ -7,7 +7,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { sideOf } from "@/lib/geo";
 import { normalizeNaver, normalizeTmap } from "@/lib/normalize";
-import { isHighwayStation, stationsAlong } from "@/lib/stationService";
+import { isHighwayStation, shareHighways, stationsAlong } from "@/lib/stationService";
 
 const read = (p: string) => JSON.parse(readFileSync(resolve("fixtures", p), "utf8"));
 const tmap = normalizeTmap(read("tmap/route_helio-andong_opt0.json"), "recommend");
@@ -75,5 +75,92 @@ describe("stationsAlong: 가는 길에 들를 수 있는 곳만", () => {
     expect(isHighwayStation({ name: "이케이에너지㈜ 단양팔경(부산)주유소/충전소", brand: "고속도로알뜰" })).toBe(true);
     expect(isHighwayStation({ name: "여주휴게소 주유소", brand: "GS칼텍스" })).toBe(true);
     expect(isHighwayStation({ name: "내산주유소", brand: "GS칼텍스" })).toBe(false);
+  });
+});
+
+describe("자동차전용도로: IC 로 올라탄 국도도 고속도로처럼 (2026-11-27 사용자 캡처, 광주 태전 부근)", () => {
+  // 헬리오시티→원주→단양→안동: TMAP 은 대원IC(117 오른쪽 방향)에서 성남이천로(roadType 2 국도, 자동차전용도로)로 올라타
+  // 초월IC 까지 간다. 네이버도 같은 길이지만 section·guide 에 표시가 없다.
+  const tmapW = normalizeTmap(read("tmap/route_helio-wonju-danyang-andong_opt0.json"), "recommend");
+  const [naverW] = normalizeNaver(read("naver/helio-wonju-danyang-andong_traoptimal.json"));
+  const inSpans = (r: { path: [number, number][]; highways?: { from: number; to: number }[] }, lng: number) => {
+    const i = r.path.findIndex((p) => p[0] >= lng);
+    return (r.highways ?? []).some((h) => i >= h.from && i < h.to);
+  };
+  /** 경로에서 lng 를 지나는 곳의 진행 방향 오른쪽 offsetM 지점 (길 옆 일반 주유소 자리) */
+  const rightOf = (path: [number, number][], lng: number, offsetM: number): [number, number] => {
+    const i = path.findIndex((p) => p[0] >= lng);
+    const [a, b] = [path[i - 1], path[i]];
+    const kx = Math.cos((a[1] * Math.PI) / 180) * 111_195;
+    const dx = (b[0] - a[0]) * kx;
+    const dy = (b[1] - a[1]) * 111_195;
+    const len = Math.hypot(dx, dy);
+    return [a[0] + ((dy / len) * offsetM) / kx, a[1] + ((-dx / len) * offsetM) / 111_195];
+  };
+  const TAEJEON = 127.255; // 태전IC 부근
+  const local = (path: [number, number][]) => {
+    const [lng, lat] = rightOf(path, TAEJEON, 150);
+    return { id: "X1", name: "광주태전 일반주유소", brand: "S-OIL", lng, lat, price: 1807 };
+  };
+
+  it("TMAP: 대원IC 에서 올라탄 성남이천로는 고속도로 구간, 그 앞 경충대로는 아니다", () => {
+    expect(inSpans(tmapW, TAEJEON)).toBe(true);
+    expect(inSpans(tmapW, 127.135)).toBe(false); // 경충대로 (성남IC~대원IC)
+  });
+
+  it("TMAP: 성남이천로 옆 일반 주유소는 뺀다 (구간 정보가 없던 예전에는 남았다)", () => {
+    const s = local(tmapW.path);
+    expect(stationsAlong(tmapW.path, [s], "diesel")).toHaveLength(1);
+    expect(stationsAlong(tmapW.path, [s], "diesel", tmapW.highways)).toHaveLength(0);
+  });
+
+  it("네이버: 표시가 없어도 같은 길의 TMAP 판정을 빌려 뺀다", () => {
+    expect(inSpans(naverW, TAEJEON)).toBe(false);
+    const [, shared] = shareHighways([tmapW, naverW]);
+    const s = local(naverW.path);
+    expect(stationsAlong(naverW.path, [s], "diesel", naverW.highways)).toHaveLength(1);
+    expect(stationsAlong(naverW.path, [s], "diesel", shared)).toHaveLength(0);
+  });
+
+  it("빌려 와도 원래 고속도로 구간은 그대로, 다른 길(시내)은 늘지 않는다", () => {
+    const [, shared] = shareHighways([tmapW, naverW]);
+    for (const h of naverW.highways!) expect(shared.some((s) => s.from <= h.from && s.to >= h.to)).toBe(true);
+    expect(inSpans({ path: naverW.path, highways: shared }, 127.12)).toBe(false); // 분당 시내
+  });
+});
+
+describe("TMAP 자동차전용도로 판정 규칙", () => {
+  const pt = (props: Record<string, unknown>) => ({ type: "Feature", geometry: { type: "Point", coordinates: [127, 37] }, properties: props });
+  let x = 127;
+  const ln = (name: string, roadType: number) => {
+    const a = x;
+    x += 0.01;
+    return { type: "Feature", geometry: { type: "LineString", coordinates: [[a, 37], [x, 37]] }, properties: { index: 1, name, roadType } };
+  };
+  const run = (features: unknown[]) => {
+    x = 127;
+    const built = features.map((f) => (typeof f === "function" ? f() : f));
+    const r = normalizeTmap({ features: [pt({ totalTime: 1, totalDistance: 1, totalFare: 0 }), ...built] }, "recommend");
+    return r.path.slice(0, -1).map((_, i) => (r.highways ?? []).some((h) => i >= h.from && i < h.to));
+  };
+
+  it("IC 방향 안내로 올라탄 국도는 이름이 이어지는 동안만", () => {
+    expect(
+      run([() => ln("경충대로", 5), pt({ name: "대원IC", turnType: 117, nextRoadName: "성남이천로" }), () => ln("성남이천로", 2), pt({ name: "중원터널", turnType: 121, nextRoadName: "성남이천로" }), () => ln("성남이천로", 2), pt({ name: "교차로", turnType: 13, nextRoadName: "경충대로" }), () => ln("경충대로", 5)]),
+    ).toEqual([false, true, true, false]);
+  });
+
+  it("교차로 회전 안내가 나오면 같은 이름이어도 끝", () => {
+    expect(run([() => ln("A로", 5), pt({ name: "B IC", turnType: 117, nextRoadName: "B로" }), () => ln("B로", 2), pt({ name: "교차로", turnType: 11, nextRoadName: "B로" }), () => ln("B로", 2)])).toEqual([false, true, false]);
+  });
+
+  it("고속도로에서 나와 IC 에서 갈라지는 길, 시내 주요도로, IC 앞은 일반도로", () => {
+    expect(run([() => ln("중앙 고속도로", 0), pt({ name: "남원주IC", turnType: 117, nextRoadName: "북원로" }), () => ln("북원로", 2)])).toEqual([true, false]);
+    expect(run([() => ln("A로", 6), pt({ name: "판교IC", turnType: 118, nextRoadName: "판교로" }), () => ln("판교로", 5)])).toEqual([false, false]);
+    expect(run([() => ln("A로", 6), pt({ name: "남원주IC 앞", turnType: 118, nextRoadName: "B로" }), () => ln("B로", 2)])).toEqual([false, false]);
+  });
+
+  it("JC 는 고속도로에서 갈아타도 자동차전용도로", () => {
+    expect(run([() => ln("A 고속도로", 0), pt({ name: "B JC", turnType: 117, nextRoadName: "B로" }), () => ln("B로", 3)])).toEqual([true, true]);
   });
 });

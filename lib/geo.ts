@@ -211,3 +211,56 @@ export function coverCenters(
   const picked = Array.from({ length: maxCenters }, (_, i) => centers[Math.round((i * (centers.length - 1)) / (maxCenters - 1))]);
   return { centers: picked, partial: true };
 }
+
+/**
+ * path 의 선분마다, other 의 표시된 선분(spans) 중 같은 방향으로 withinM 안을 지나는 것이 있는지.
+ * 한 경로에서만 알 수 있는 도로 정보(자동차전용도로 등)를 같은 길을 지나는 다른 경로에 옮길 때 쓴다 (평면 근사).
+ */
+export function segmentsAlongside(path: LngLat[], other: LngLat[], spans: { from: number; to: number }[], withinM: number): boolean[] {
+  const out: boolean[] = new Array(Math.max(0, path.length - 1)).fill(false);
+  if (path.length < 2 || spans.length === 0) return out;
+  const R = 6_371_008.8;
+  const rad = Math.PI / 180;
+  const ky = R * rad;
+  const kx = Math.cos(path[0][1] * rad) * ky;
+  const xy = ([lng, lat]: LngLat): [number, number] => [lng * kx, lat * ky];
+  // 다른 경로의 표시된 선분을 격자에 넣어 가까운 것만 본다
+  const cell = 200;
+  const grid = new Map<string, [number, number, number, number][]>();
+  for (const { from, to } of spans) {
+    for (let i = Math.max(0, from); i < Math.min(to, other.length - 1); i++) {
+      const [ax, ay] = xy(other[i]);
+      const [bx, by] = xy(other[i + 1]);
+      const seg: [number, number, number, number] = [ax, ay, bx, by];
+      for (let gx = Math.floor(Math.min(ax, bx) / cell); gx <= Math.floor(Math.max(ax, bx) / cell); gx++) {
+        for (let gy = Math.floor(Math.min(ay, by) / cell); gy <= Math.floor(Math.max(ay, by) / cell); gy++) {
+          const k = `${gx},${gy}`;
+          const list = grid.get(k);
+          if (list) list.push(seg);
+          else grid.set(k, [seg]);
+        }
+      }
+    }
+  }
+  for (let i = 0; i < path.length - 1; i++) {
+    const [ax, ay] = xy(path[i]);
+    const [bx, by] = xy(path[i + 1]);
+    const mx = (ax + bx) / 2;
+    const my = (ay + by) / 2;
+    const dx = bx - ax;
+    const dy = by - ay;
+    if (dx === 0 && dy === 0) continue;
+    const cx = Math.floor(mx / cell);
+    const cy = Math.floor(my / cell);
+    const near = [-1, 0, 1].flatMap((ox) => [-1, 0, 1].flatMap((oy) => grid.get(`${cx + ox},${cy + oy}`) ?? []));
+    out[i] = near.some(([sx, sy, ex, ey]) => {
+      const ux = ex - sx;
+      const uy = ey - sy;
+      if (ux * dx + uy * dy <= 0) return false; // 반대 방향
+      const len2 = ux * ux + uy * uy;
+      const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((mx - sx) * ux + (my - sy) * uy) / len2));
+      return Math.hypot(sx + t * ux - mx, sy + t * uy - my) <= withinM;
+    });
+  }
+  return out;
+}
