@@ -30,7 +30,7 @@ export interface AppLinksProps {
 }
 
 // 한 줄씩 끊어 가운데 정렬로 보여 준다 (2026-11-27 사용자)
-export const TMAP_NO_VIA_LINES = ["TMAP 앱에는 경유지를 넘길 수 없어요.", "도착지로만 안내돼요."] as const;
+export const TMAP_NO_VIA_LINES = ["TMAP 앱에는 경유지를 넘길 수 없어요.", "도착지로만 안내됩니다."] as const;
 
 export default function AppLinks({ providers, link, open = browserOpenApp, size = "md" }: AppLinksProps) {
   const h = size === "md" ? "h-11 text-sm" : "h-9 text-[13px]";
