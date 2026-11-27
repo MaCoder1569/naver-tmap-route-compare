@@ -43,7 +43,7 @@ export interface RouteCompareAppProps {
 }
 
 export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsFetcher, nearbyFetcher, avgFetcher, locate, reverse, createAdapter, openApp }: RouteCompareAppProps) {
-  const { state, compare, loadOption, reset } = useRouteCompare(routesFetcher);
+  const { state, compare, loadOption } = useRouteCompare(routesFetcher);
   const stations = useStations(stationsFetcher);
   const nearby = useNearbyStations(nearbyFetcher);
   // 주변 보기 조회 지점: 현재 위치, 못 찾으면 출발지 (지금 검색 동안 한 번만 찾는다)
@@ -362,11 +362,6 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
       locate={locate}
       reverse={reverse}
       result={result}
-      onPlacesChange={() => {
-        reset();
-        setHighlight(null);
-        forgetStations();
-      }}
       onCompare={(origin, destination, waypoints) => {
         setOption(DEFAULT_OPTION);
         setHighlight(null);

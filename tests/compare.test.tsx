@@ -249,7 +249,7 @@ describe("RouteCompareApp", () => {
     expect(screen.queryByRole("button", { name: /TMAP 열기/ })).toBeNull();
   });
 
-  it("순서만 바꾸면(⇅) 결과가 남고, 장소를 바꾸면 사라진다", async () => {
+  it("검색을 누르기 전까지는 순서·입력·추가를 바꿔도 결과가 남는다", async () => {
     const { create } = mockAdapter();
     render(
       <RouteCompareApp
@@ -267,7 +267,13 @@ describe("RouteCompareApp", () => {
     expect(screen.getByRole("button", { name: /네이버 경로/ })).toBeDefined();
     fireEvent.keyDown(screen.getByRole("button", { name: "출발지 순서 바꾸기" }), { key: "ArrowDown" });
     expect(screen.getByRole("button", { name: /네이버 경로/ })).toBeDefined();
-    fireEvent.change(screen.getByLabelText("출발지"), { target: { value: "역삼" } });
-    expect(screen.queryByRole("button", { name: /네이버 경로/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "경유지 추가" }));
+    expect(screen.getByRole("button", { name: /네이버 경로/ })).toBeDefined();
+    // 글자를 지우면(검색 목록 없음) 결과가 그대로 보인다
+    fireEvent.change(screen.getByLabelText("출발지"), { target: { value: "" } });
+    expect(screen.getByRole("button", { name: /네이버 경로/ })).toBeDefined();
+    // 장소를 새로 고르면 결과가 다시 보이고, 검색을 눌러야 바뀐다
+    await pick("출발지", seoul);
+    expect(screen.getByRole("button", { name: /네이버 경로/ })).toBeDefined();
   });
 });
