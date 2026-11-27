@@ -100,7 +100,7 @@ interface RouteStations { provider: Provider; stations: GasStation[] }
 
 ### 3.3 경로 주변 주유소 찾기 알고리즘 (`/api/stations`, M7에서 하루 300회 한도에 맞춰 재설계)
 1. 화면에 보이는 경로(1~2개)를 **한 요청으로** 받는다. 두 경로를 함께 덮는 **조회 중심점**을 만든다(`lib/geo.ts` `coverCenters`): 경로를 500m 간격으로 걸으며 아직 덮이지 않은 샘플을 만나면 그 앞 경로 위에 중심점을 둔다. 샘플을 덮는 반경은 **4.25km**(반경 5km − 경로 허용 500m − 샘플 간격의 절반 250m): 샘플 사이의 점도 가까운 샘플에서 250m 안이라, 경로 위 모든 점이 중심점 4.5km 안에 들고 경로 500m 안 주유소는 모두 5km 조회 안에 든다(2026-11-25 사용자 재현: 샘플 간격만큼 빈틈이 있어 490m 주유소가 빠지던 문제 수정). 중심점은 캐시 키와 같은 소수 3자리 반올림 좌표로 조회하고, 반올림으로 움직이는 거리(최대 약 71m)만큼 안쪽에 둔다. 중심점 간격은 약 8.4km, 두 경로가 겹치는 구간은 중심점을 함께 쓴다.
-2. 각 중심점을 KATEC으로 변환 → 오피넷 `aroundAll.do`(반경 **5km**, 유종 지정) 호출, 동시성 5개로 제한.
+2. 각 중심점을 KATEC으로 변환 → 오피넷 `aroundAll.do`(반경 **5km**, 유종 지정) 호출, 동시성 10개로 제한(2026-11-27 5→10: 긴 경로 40곳을 4번에 나눠 부름. 호출 수는 같고 기다리는 시간만 준다).
 3. 결과를 주유소 ID로 중복 제거 → WGS84로 변환.
 4. turf `pointToLineDistance`로 경로별 거리 계산, **500m 초과 제외**, `distAlongRouteM` 순 정렬. 그리고 **가는 길에 들를 수 있는 곳만** 남긴다(2026-11-26 사용자: TMAP 앱과 결과가 다름 → 헬리오시티→안동역 실제 응답으로 원인 확인, `stationsAlong`):
    - 진행 방향 **오른쪽**만(우측통행이라 왼쪽은 차를 돌려야 함). 경로에서 15m 안은 좌표 오차로 보고 방향을 따지지 않는다.
@@ -125,11 +125,12 @@ interface RouteStations { provider: Provider; stations: GasStation[] }
 ### 3.4 서버 API
 - `GET /api/places?q=` → `{places: [{id,name,address,lng,lat}]}` (실패 시 `{places: [], error}`, 300ms 디바운스, 2글자 이상)
 - `GET /api/reverse?lng=&lat=` → `{place: {name, address} | null}` (TMAP 리버스 지오코딩, 현재 위치 버튼을 누를 때 한 번, 좌표 소수 4자리 기준 10분 캐시, IP당 분당 10회. 실패해도 화면은 "현재 위치" 그대로)
-- `POST /api/routes` `{origin, destination}` → `{results: RouteResult[], errors}` (`Promise.allSettled`, 타임아웃 5s, 60s 캐시)
+- `POST /api/routes` `{origin, destination}` → `{results: RouteResult[], errors}` (`Promise.allSettled`, 타임아웃 5s, 60s 캐시). 두 경로는 함께 보여 준다(2026-11-27 사용자: 서버를 서울로 옮겼으니 먼저 온 쪽을 따로 보여 줄 필요 없음). 응답에 `Server-Timing: api;dur=…`(서버가 외부 API를 기다린 ms)를 붙인다(`/api/stations`도 같음).
 - `GET /api/prices` → `{date, prices: {diesel|gasoline|lpg|premium: {price, diff}}, fetchedAt}` (전국 평균가, 1시간 캐시)
 - `POST /api/stations` `{routes: [{provider, path}], fuel}` → `{routes: RouteStations[], fuel, partial, fetchedAt}` (두 경로가 조회 중심점을 함께 쓰도록 한 요청으로, IP당 분당 5회)
 - `POST /api/stations/nearby` `{center: [lng, lat], fuel}` → `{center, fuel, radiusM, stations: NearbyStation[], fetchedAt}` (주변 보기, 오피넷 1회, 가격 싼 순 최대 10곳, IP당 분당 5회)
 - IP 기준 레이트리밋(분당 10회 비교)으로 유료 과금 폭주 방지
+- 서버 리전(2026-11-27): 외부 API(네이버·TMAP·오피넷)가 모두 국내라 Vercel 함수는 서울(`icn1`)에서 돈다(`vercel.json` `regions`). 기본값(미국 동부 `iad1`)이면 브라우저→서버, 서버→각 API가 모두 태평양을 건너 왕복마다 0.2초 가까이 더 걸린다.
 - 장애 격리(2026-11-26 사용자: "하나 때문에 장애가 번지지 않게, 되는 것만 나오게"): 외부 API마다 실패를 따로 받아 그 부분만 뺀다.
   - 경로: 한쪽만 실패하면 된 쪽 카드만 크게 두고 실패는 카드 아래 한 줄 안내. 둘 다 실패하면 실패 카드. 앱 안내 버튼·지도도 된 경로만.
   - 장소 검색 실패는 자동완성 칸 안내만, 주유소 실패는 버튼 아래 안내만, 전국 평균가·오피넷 실패는 가격 자리에 "오피넷 연결 실패" 한 줄, 주유소 보기 숨김. 지도 SDK 실패는 간이 지도로.
