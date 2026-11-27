@@ -10,7 +10,11 @@ import {
   scopeOf,
   DEFAULT_SELECTION,
   isOptionOn,
+  selectedPairs,
+  showsOptionLabel,
   toggleOption,
+  type RouteOptionId,
+  type RouteSelection,
 } from "@/lib/routeOptions";
 
 describe("lib/routeOptions", () => {
@@ -65,34 +69,53 @@ describe("lib/routeOptions", () => {
   });
 
   describe("toggleOption (2026-11-27 사용자)", () => {
-    it("공통 옵션은 두 회사를 같은 옵션으로", () => {
-      expect(toggleOption({ naver: "comfort", tmap: "shortest" }, "free")).toEqual({ naver: "free", tmap: "free" });
-      expect(DEFAULT_SELECTION).toEqual({ naver: "recommend", tmap: "recommend" });
+    const sel = (common: RouteOptionId | null, single: RouteSelection["single"] = {}): RouteSelection => ({ common, single });
+
+    it("공통 옵션만 있으면 두 회사를 같은 옵션으로", () => {
+      expect(DEFAULT_SELECTION).toEqual(sel("recommend"));
+      expect(toggleOption(DEFAULT_SELECTION, "free")).toEqual(sel("free"));
+      expect(selectedPairs(sel("free"))).toEqual([{ provider: "naver", option: "free" }, { provider: "tmap", option: "free" }]);
     });
 
     it("같이 비교 중 한쪽 옵션을 켜면 그 회사만", () => {
-      expect(toggleOption(DEFAULT_SELECTION, "comfort")).toEqual({ naver: "comfort" });
-      expect(toggleOption({ naver: "fast", tmap: "fast" }, "shortest")).toEqual({ tmap: "shortest" });
+      const next = toggleOption(DEFAULT_SELECTION, "comfort");
+      expect(next).toEqual(sel(null, { naver: "comfort" }));
+      expect(selectedPairs(next)).toEqual([{ provider: "naver", option: "comfort" }]);
+    });
+
+    it("한쪽 옵션 + 공통 옵션: 네이버 편한길 vs TMAP 추천, 편한길 끄면 둘 다 추천", () => {
+      const mixed = toggleOption(sel(null, { naver: "comfort" }), "recommend");
+      expect(selectedPairs(mixed)).toEqual([{ provider: "naver", option: "comfort" }, { provider: "tmap", option: "recommend" }]);
+      const off = toggleOption(mixed, "comfort");
+      expect(selectedPairs(off)).toEqual([{ provider: "naver", option: "recommend" }, { provider: "tmap", option: "recommend" }]);
+      // 공통 옵션을 바꿔도 켜 둔 한쪽 옵션은 그대로
+      expect(selectedPairs(toggleOption(mixed, "free"))).toEqual([{ provider: "naver", option: "comfort" }, { provider: "tmap", option: "free" }]);
     });
 
     it("한쪽 옵션끼리는 겹치고, 다시 누르면 그 회사만 빠진다", () => {
-      const both = toggleOption({ naver: "comfort" }, "shortest");
-      expect(both).toEqual({ naver: "comfort", tmap: "shortest" });
-      expect(toggleOption(both, "shortest")).toEqual({ naver: "comfort" });
-      expect(toggleOption(both, "comfort")).toEqual({ tmap: "shortest" });
-      expect(toggleOption(both, "highway")).toEqual({ naver: "comfort", tmap: "highway" });
+      const both = toggleOption(sel(null, { naver: "comfort" }), "shortest");
+      expect(both).toEqual(sel(null, { naver: "comfort", tmap: "shortest" }));
+      expect(toggleOption(both, "shortest")).toEqual(sel(null, { naver: "comfort" }));
+      expect(toggleOption(both, "highway")).toEqual(sel(null, { naver: "comfort", tmap: "highway" }));
     });
 
-    it("모두 끄면 추천 같이 비교로", () => {
-      expect(toggleOption({ naver: "comfort" }, "comfort")).toEqual(DEFAULT_SELECTION);
+    it("아무것도 안 보이게 되면 추천 같이 비교로", () => {
+      expect(toggleOption(sel(null, { naver: "comfort" }), "comfort")).toEqual(DEFAULT_SELECTION);
     });
 
-    it("눌린 버튼: 공통은 한쪽 옵션이 없을 때만", () => {
+    it("카드 옵션 이름은 두 회사가 다르거나 한쪽 옵션일 때만", () => {
+      expect(showsOptionLabel(sel("recommend"))).toBe(false);
+      expect(showsOptionLabel(sel("recommend", { naver: "comfort" }))).toBe(true);
+      expect(showsOptionLabel(sel(null, { tmap: "shortest" }))).toBe(true);
+    });
+
+    it("눌린 버튼", () => {
       expect(isOptionOn(DEFAULT_SELECTION, "recommend")).toBe(true);
-      expect(isOptionOn({ naver: "comfort", tmap: "shortest" }, "comfort")).toBe(true);
-      expect(isOptionOn({ naver: "comfort", tmap: "shortest" }, "shortest")).toBe(true);
-      expect(isOptionOn({ naver: "comfort", tmap: "shortest" }, "recommend")).toBe(false);
-      expect(isOptionOn({ naver: "comfort" }, "highway")).toBe(false);
+      const mixed = sel("recommend", { naver: "comfort" });
+      expect(isOptionOn(mixed, "recommend")).toBe(true);
+      expect(isOptionOn(mixed, "comfort")).toBe(true);
+      expect(isOptionOn(mixed, "free")).toBe(false);
+      expect(isOptionOn(sel(null, { naver: "comfort" }), "recommend")).toBe(false);
     });
   });
 });
