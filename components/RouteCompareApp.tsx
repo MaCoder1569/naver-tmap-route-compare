@@ -19,7 +19,7 @@ import StationViewToggle from "@/components/StationViewToggle";
 import type { RouteLink } from "@/lib/deeplink";
 import { positionOnRoute, waypointAlongs } from "@/lib/geo";
 import { OPINET_DOWN_MESSAGE } from "@/lib/config";
-import { DEFAULT_SELECTION, getRouteOption, isOptionOn, scopeOf, selectedPairs, toggleOption, type RouteSelection } from "@/lib/routeOptions";
+import { DEFAULT_SELECTION, effectiveOptions, getRouteOption, isOptionOn, scopeOf, selectedPairs, showsOptionLabel, toggleOption, type RouteOptionId, type RouteSelection } from "@/lib/routeOptions";
 import { DEFAULT_FUEL, TOP_N, cheapestIds, mergeStations, type StationItem, type StationViewMode } from "@/lib/stationView";
 import type { FuelType, LngLat, Provider, RouteResult } from "@/lib/types";
 import type { PlaceFetcher } from "@/lib/usePlaceSearch";
@@ -63,8 +63,11 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
     if (!createAdapter) preloadDefaultMap();
   }, [createAdapter]);
 
+  // 두 회사 옵션이 다르면 카드에 옵션 이름도 (2026-11-27 사용자: "네이버  편한길", 같은 옵션이면 뺀다)
+  const withOptionLabel = showsOptionLabel(selection);
   const entries: CompareEntry[] = keysForSelection(selection).map((key) => ({
     provider: key.split(":")[0] as Provider,
+    ...(withOptionLabel ? { optionLabel: getRouteOption(key.split(":")[1] as RouteOptionId).label } : {}),
     result: state.results[key],
     error: state.errors[key],
     loading: Boolean(state.pending[key]),
@@ -178,7 +181,8 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
           setHighlight(null);
           clearStations();
           // 새로 켠 옵션만 (없는 결과면) 부른다. 끄기만 했으면 호출 없음 (남은 쪽이 실패했어도 다시 부르지 않는다)
-          const added = selectedPairs(next).filter(({ provider, option }) => selection[provider] !== option);
+          const before = effectiveOptions(selection);
+          const added = selectedPairs(next).filter(({ provider, option }) => before[provider] !== option);
           for (const o of new Set(added.map((x) => x.option))) loadOption(o);
         }}
       />

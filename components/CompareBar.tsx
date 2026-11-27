@@ -8,6 +8,8 @@ export interface CompareEntry {
   result?: RouteResult;
   error?: string;
   loading?: boolean;
+  /** 두 회사 옵션이 다를 때 회사 이름 옆에 붙이는 옵션 이름 */
+  optionLabel?: string;
 }
 
 export interface CompareBarProps {

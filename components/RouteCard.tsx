@@ -8,6 +8,8 @@ export interface RouteCardProps {
   result?: RouteResult;
   error?: string;
   loading?: boolean;
+  /** 회사 이름 옆 옵션 이름 (두 회사 옵션이 다를 때만) */
+  optionLabel?: string;
   /** 더 빠를 때 "N분 빠름" */
   fasterBy?: number;
   highlighted?: boolean;
@@ -16,7 +18,7 @@ export interface RouteCardProps {
   now?: Date;
 }
 
-export default function RouteCard({ provider, result, error, loading, fasterBy, highlighted, dimmed, onSelect, now }: RouteCardProps) {
+export default function RouteCard({ provider, result, error, loading, optionLabel, fasterBy, highlighted, dimmed, onSelect, now }: RouteCardProps) {
   const color = PROVIDER_COLORS[provider];
   const label = PROVIDER_LABEL[provider];
 
@@ -24,6 +26,7 @@ export default function RouteCard({ provider, result, error, loading, fasterBy, 
     <span className="flex items-center gap-1.5 text-sm font-semibold">
       <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: color }} aria-hidden />
       {label}
+      {optionLabel && <span className="ml-1 min-w-0 truncate font-medium" style={{ color }}>{optionLabel}</span>}
       {fasterBy ? (
         <span className="ml-auto rounded-full px-2 py-0.5 text-xs font-semibold text-white" style={{ backgroundColor: color }}>
           {fasterBy}분 빠름
@@ -56,7 +59,7 @@ export default function RouteCard({ provider, result, error, loading, fasterBy, 
     <button
       type="button"
       aria-pressed={Boolean(highlighted)}
-      aria-label={`${label} 경로 ${formatDuration(result.durationSec)}`}
+      aria-label={`${label}${optionLabel ? ` ${optionLabel}` : ""} 경로 ${formatDuration(result.durationSec)}`}
       onClick={onSelect}
       className={`flex min-h-28 w-full flex-col gap-1 rounded-2xl border-2 bg-white p-3 text-left transition-opacity ${
         dimmed ? "opacity-50" : ""
