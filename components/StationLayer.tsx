@@ -7,6 +7,7 @@ import StationPopup from "@/components/StationPopup";
 import { BRAND_BADGE, PROVIDER_COLORS } from "@/lib/config";
 import { FUEL_SHORT, mapStations, priceOf, type StationItem, type StationViewMode } from "@/lib/stationView";
 import type { FuelType, Provider } from "@/lib/types";
+import { shortStationName } from "@/lib/stationName";
 
 /** 주변 보기 마커 테두리 (특정 경로 소속이 아니라 중립색) */
 export const NEARBY_COLOR = "#111827";
@@ -89,7 +90,7 @@ export default function StationLayer({ adapter, items, fuel, cheapest, mode, top
         html: markerHtml(item, fuel, isCheap, item.station.id === selectedId),
         anchor: [0, 0],
         zIndex: item.station.id === selectedId ? 900 : isCheap ? 700 : 500,
-        title: item.station.name,
+        title: shortStationName(item.station.name),
         onClick: () => onSelect(item.station.id),
       });
       next.add(id);

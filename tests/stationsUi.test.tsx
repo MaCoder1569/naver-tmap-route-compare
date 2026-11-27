@@ -93,7 +93,7 @@ describe("주유소 화면", () => {
     act(() => call[2].onClick!());
     await waitFor(() => expect(adapter.openPopup).toHaveBeenCalled());
     const el = adapter.openPopup.mock.calls.at(-1)![1] as HTMLElement;
-    await waitFor(() => expect(el.textContent).toContain("나주유소"));
+    await waitFor(() => expect(el.textContent).toContain("나 주유소"));
     expect(el.textContent).toContain("1,700원");
     expect(el.textContent).toContain("네이버 경로 출발 후 3.0km");
     expect(el.textContent).toContain("TMAP 경로 출발 후 3.5km");
@@ -238,8 +238,8 @@ describe("주유소 화면", () => {
     expect(stationMarkerIds(adapter.addMarker.mock.calls)).not.toContain("station:s0");
     const names = within(screen.getByRole("list"))
       .getAllByRole("button")
-      .map((b) => b.textContent!.match(/s\d주유소/)![0]);
-    expect(names).toEqual(["s3주유소", "s1주유소", "s5주유소", "s2주유소", "s6주유소"]);
+      .map((b) => b.textContent!.match(/s\d 주유소/)![0]);
+    expect(names).toEqual(["s3 주유소", "s1 주유소", "s5 주유소", "s2 주유소", "s6 주유소"]);
     expect(screen.queryByRole("button", { name: /더 보기/ })).toBeNull();
 
     fireEvent.click(screen.getByRole("radio", { name: "전체" }));
@@ -285,12 +285,12 @@ describe("StationSheet", () => {
   it("경로 탭, 가격순 / 가까운 순 정렬", () => {
     const res = response("gasoline");
     render(<StationSheet routes={res.routes} fuel="gasoline" cheapest={{ naver: ["나"] }} selectedId={null} onSelect={() => {}} />);
-    const names = () => within(screen.getByRole("list")).getAllByRole("button").map((b) => b.textContent!.slice(0, 4));
-    expect(names()).toEqual(["나주유소", "가주유소"]);
+    const names = () => within(screen.getByRole("list")).getAllByRole("button").map((b) => b.textContent!.slice(0, 5));
+    expect(names()).toEqual(["나 주유소", "가 주유소"]);
     fireEvent.click(screen.getByRole("button", { name: "가까운 순" }));
-    expect(names()).toEqual(["가주유소", "나주유소"]);
+    expect(names()).toEqual(["가 주유소", "나 주유소"]);
     fireEvent.click(screen.getByRole("tab", { name: /TMAP/ }));
-    expect(names()).toEqual(["다주유소", "나주유소"]);
+    expect(names()).toEqual(["다 주유소", "나 주유소"]);
   });
 });
 

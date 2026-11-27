@@ -4,6 +4,7 @@ import { PROVIDER_COLORS } from "@/lib/config";
 import { PROVIDER_LABEL, formatWon } from "@/lib/routeFormat";
 import { FUEL_LABEL, alongLabel, priceOf, type StationItem } from "@/lib/stationView";
 import type { FuelType } from "@/lib/types";
+import { shortStationName } from "@/lib/stationName";
 
 export interface StationPopupProps {
   item: StationItem;
@@ -19,10 +20,10 @@ export default function StationPopup({ item, fuel, note, onClose, actions }: Sta
   const { station } = item;
   const price = priceOf(station, fuel);
   return (
-    <div className="w-64 max-w-[80vw] rounded-2xl bg-white p-3 text-left text-[#111827] shadow-lg ring-1 ring-black/5" role="dialog" aria-label={station.name}>
+    <div className="w-64 max-w-[80vw] rounded-2xl bg-white p-3 text-left text-[#111827] shadow-lg ring-1 ring-black/5" role="dialog" aria-label={shortStationName(station.name)}>
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold">{station.name}</p>
+          <p className="truncate text-sm font-semibold">{shortStationName(station.name)}</p>
           <p className="text-xs text-[#4b5563]">{station.brand}</p>
         </div>
         {onClose && (
