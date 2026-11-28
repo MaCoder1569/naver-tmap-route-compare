@@ -102,6 +102,7 @@ describe("GL(소수 줌) 지도", () => {
     const a = new NaverMapAdapter(mapsWith((o) => seen.push(o)), document.createElement("div"));
     expect(seen).toHaveLength(1);
     expect(seen[0].gl).toBe(true);
+    expect(seen[0].zoom).toBe(12); // 래스터 13과 같은 축척
     expect(a.getZoom()).toBe(13.4);
   });
 
@@ -117,6 +118,7 @@ describe("GL(소수 줌) 지도", () => {
       document.createElement("div"),
     );
     expect(seen.map((o) => o.gl)).toEqual([true, undefined]);
+    expect(seen.map((o) => o.zoom)).toEqual([12, 13]);
     warn.mockRestore();
   });
 
@@ -146,5 +148,28 @@ describe("GL(소수 줌) 지도", () => {
     frames[0](0);
     expect(polylineUpdates).toBe(1);
     vi.unstubAllGlobals();
+  });
+
+  it("GL 줌은 래스터보다 1 작으니 경로를 옆으로 옮길 때 래스터 줌으로 바꿔 계산한다", async () => {
+    const { NaverMapAdapter } = await import("@/components/map/NaverMapAdapter");
+    const { offsetLngLatPath } = await import("@/components/map/MapAdapter");
+    let drawn: unknown[] = [];
+    const maps = {
+      ...mapsWith(() => {}),
+      LatLng: function (this: Record<string, unknown>, lat: number, lng: number) {
+        this.lat = lat;
+        this.lng = lng;
+      },
+      Polyline: function (this: Record<string, unknown>, o: { path: unknown[] }) {
+        drawn = o.path;
+        this.setOptions = () => {};
+        this.setMap = () => {};
+      },
+    };
+    const a = new NaverMapAdapter(maps, document.createElement("div"));
+    const path: [number, number][] = [[127, 37], [127.01, 37.01]];
+    a.drawRoute("r", path, { color: "#000", width: 4, opacity: 1, zIndex: 1, offsetPx: 3 });
+    const want = offsetLngLatPath(path, 3, 14.4).map(([lng, lat]) => ({ lat, lng }));
+    expect(drawn).toEqual(want);
   });
 });

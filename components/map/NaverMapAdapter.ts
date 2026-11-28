@@ -113,32 +113,44 @@ export class NaverMapAdapter implements MapAdapter {
     this.maps = maps;
     const options = {
       center: this.latLng(center),
-      zoom: 13,
+      zoom: 13, // 래스터 줌 기준
       scaleControl: false,
       mapDataControl: false,
       logoControlOptions: { position: maps.Position.BOTTOM_LEFT },
       zoomControl: false,
     };
-    this.map = NaverMapAdapter.createMap(maps, container, options);
+    const { map, gl } = NaverMapAdapter.createMap(maps, container, options);
+    this.map = map;
+    this.zoomShift = gl ? 1 : 0;
     // px 간격이 줌과 상관없이 유지되게 다시 그린다.
     // GL 지도는 손가락을 움직이는 동안 소수 줌으로 계속 바뀌므로 화면 한 프레임에 한 번만 다시 그린다.
     this.stopZoomRedraw = this.onZoomChange(() => this.scheduleOffsetRedraw());
   }
 
   /** GL(소수 줌) 지도로 만들고, 안 되면 예전 래스터 지도로 만든다 */
-  private static createMap(maps: NaverMaps, container: HTMLElement, options: Record<string, unknown>): NaverMaps {
+  private static createMap(
+    maps: NaverMaps,
+    container: HTMLElement,
+    options: { zoom: number } & Record<string, unknown>,
+  ): { map: NaverMaps; gl: boolean } {
     if (NAVER_MAP_SDK.gl) {
       try {
-        return new maps.Map(container, { ...options, gl: true });
+        // GL 줌은 같은 축척의 래스터 줌보다 1 작다
+        return { map: new maps.Map(container, { ...options, zoom: options.zoom - 1, gl: true }), gl: true };
       } catch (e) {
         console.warn("[NaverMapAdapter] GL 지도를 만들지 못해 일반 지도로 바꿉니다.", e);
         container.replaceChildren();
       }
     }
-    return new maps.Map(container, options);
+    return { map: new maps.Map(container, options), gl: false };
   }
 
   private redrawFrame: number | null = null;
+  /**
+   * GL 지도의 줌은 같은 축척의 래스터 줌보다 1 작다(512px 타일, 네이버 GL 안내).
+   * 경로를 옆으로 옮기는 px→m 계산(`metersPerPixel`)은 256px 래스터 줌 기준이라 GL이면 1을 더한다.
+   */
+  private zoomShift = 0;
 
   private scheduleOffsetRedraw(): void {
     if (this.redrawFrame !== null) return;
@@ -179,7 +191,7 @@ export class NaverMapAdapter implements MapAdapter {
   drawRoute(id: string, path: LngLat[], style: RouteStyle): void {
     if (this.broken) return;
     this.routeInput.set(id, { path, style });
-    const shown = style.offsetPx ? offsetLngLatPath(path, style.offsetPx, this.getZoom()) : path;
+    const shown = style.offsetPx ? offsetLngLatPath(path, style.offsetPx, this.getZoom() + this.zoomShift) : path;
     const opts = {
       path: this.guard(() => shown.map((p) => this.latLng(p)), []),
       strokeColor: style.color,
