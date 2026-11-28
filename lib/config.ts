@@ -208,6 +208,13 @@ export const OPINET_BRANDS: Record<string, string> = {
 export const NAVER_MAP_SDK = {
   url: "https://oapi.map.naver.com/openapi/v3/maps.js",
   keyParam: "ncpKeyId",
+  /**
+   * GL(벡터) 지도: 두 손가락 확대·축소가 정수 단계로 끊기지 않고 소수 줌으로 부드럽게 바뀐다
+   * (2026-11-28 사용자 요청, 네이버 문서 tutorial-1-GL: `submodules=gl` + 지도 옵션 `gl: true`).
+   * 하드웨어 가속이 꺼진 기기는 SDK가 알아서 래스터 타일로 보여 준다. GL로 지도를 못 만들면 래스터로 다시 만든다.
+   * 문제가 생기면 false 로 끄면 예전(정수 줌 래스터) 지도로 돌아간다. 실기기 확인 전(가정).
+   */
+  gl: true,
   loadTimeoutMs: 8_000,
   verified: false,
 } as const;
