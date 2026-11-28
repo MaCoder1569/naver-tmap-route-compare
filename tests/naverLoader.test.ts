@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { loadNaverMaps, onNaverAuthFailure, resetNaverMapsLoader } from "@/components/map/NaverMapAdapter";
+import { loadNaverMaps, naverMapsScriptUrl, onNaverAuthFailure, resetNaverMapsLoader } from "@/components/map/NaverMapAdapter";
 
 afterEach(() => {
   resetNaverMapsLoader();
@@ -75,5 +75,76 @@ describe("NaverMapAdapter", () => {
     expect(() => a.fitBounds([[127, 37], [127.1, 37.1]])).not.toThrow();
     expect(() => a.destroy()).not.toThrow();
     expect(cb).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("GL(소수 줌) 지도", () => {
+  it("스크립트 주소에 GL 서브모듈을 붙인다", () => {
+    expect(naverMapsScriptUrl("a b")).toBe("https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=a%20b&submodules=gl");
+    expect(naverMapsScriptUrl("id", false)).toBe("https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=id");
+    loadNaverMaps("id");
+    expect(lastScript().src).toContain("submodules=gl");
+  });
+
+  const mapsWith = (MapCtor: (opts: Record<string, unknown>) => void) => ({
+    Map: function (this: Record<string, unknown>, _el: HTMLElement, opts: Record<string, unknown>) {
+      MapCtor(opts);
+      this.getZoom = () => 13.4;
+    },
+    LatLng: function () {},
+    Position: { BOTTOM_LEFT: 1 },
+    Event: { addListener: () => ({}), removeListener: () => {} },
+  });
+
+  it("지도를 gl: true 로 만든다", async () => {
+    const { NaverMapAdapter } = await import("@/components/map/NaverMapAdapter");
+    const seen: Record<string, unknown>[] = [];
+    const a = new NaverMapAdapter(mapsWith((o) => seen.push(o)), document.createElement("div"));
+    expect(seen).toHaveLength(1);
+    expect(seen[0].gl).toBe(true);
+    expect(a.getZoom()).toBe(13.4);
+  });
+
+  it("GL 지도를 못 만들면 일반 지도로 다시 만든다", async () => {
+    const { NaverMapAdapter } = await import("@/components/map/NaverMapAdapter");
+    const seen: Record<string, unknown>[] = [];
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    new NaverMapAdapter(
+      mapsWith((o) => {
+        seen.push(o);
+        if (o.gl) throw new Error("no gl");
+      }),
+      document.createElement("div"),
+    );
+    expect(seen.map((o) => o.gl)).toEqual([true, undefined]);
+    warn.mockRestore();
+  });
+
+  it("줌이 연속으로 바뀌어도 옆으로 옮긴 경로는 한 프레임에 한 번만 다시 그린다", async () => {
+    const { NaverMapAdapter } = await import("@/components/map/NaverMapAdapter");
+    let zoomCb: () => void = () => {};
+    let polylineUpdates = 0;
+    const maps = {
+      ...mapsWith(() => {}),
+      Event: {
+        addListener: (_t: unknown, _n: string, cb: () => void) => ((zoomCb = cb), {}),
+        removeListener: () => {},
+      },
+      Polyline: function (this: Record<string, unknown>) {
+        this.setOptions = () => polylineUpdates++;
+        this.setMap = () => {};
+      },
+    };
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => frames.push(cb));
+    const a = new NaverMapAdapter(maps, document.createElement("div"));
+    a.drawRoute("r", [[127, 37], [127.01, 37.01]], { color: "#000", width: 4, opacity: 1, zIndex: 1, offsetPx: 3 });
+    zoomCb();
+    zoomCb();
+    zoomCb();
+    expect(frames).toHaveLength(1);
+    frames[0](0);
+    expect(polylineUpdates).toBe(1);
+    vi.unstubAllGlobals();
   });
 });

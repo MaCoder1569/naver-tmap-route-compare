@@ -53,6 +53,12 @@ export function resetNaverMapsLoader(): void {
   authFailureListeners.clear();
 }
 
+/** SDK 스크립트 주소. GL 지도를 쓰면 `submodules=gl` 을 붙인다 */
+export function naverMapsScriptUrl(clientId: string, gl: boolean = NAVER_MAP_SDK.gl): string {
+  const base = `${NAVER_MAP_SDK.url}?${NAVER_MAP_SDK.keyParam}=${encodeURIComponent(clientId)}`;
+  return gl ? `${base}&submodules=gl` : base;
+}
+
 /** SDK 스크립트를 한 번만 불러온다. 인증 실패·시간 초과면 reject */
 export function loadNaverMaps(clientId: string): Promise<NaverMaps> {
   if (typeof window === "undefined") return Promise.reject(new Error("브라우저에서만 지도를 불러올 수 있어요."));
@@ -75,7 +81,7 @@ export function loadNaverMaps(clientId: string): Promise<NaverMaps> {
       reportNaverBroken(NAVER_AUTH_FAILED_MESSAGE);
     };
     const script = document.createElement("script");
-    script.src = `${NAVER_MAP_SDK.url}?${NAVER_MAP_SDK.keyParam}=${encodeURIComponent(clientId)}`;
+    script.src = naverMapsScriptUrl(clientId);
     script.async = true;
     script.onload = () => {
       clearTimeout(timer);
@@ -105,18 +111,44 @@ export class NaverMapAdapter implements MapAdapter {
 
   constructor(maps: NaverMaps, container: HTMLElement, center: LngLat = [126.978, 37.5665]) {
     this.maps = maps;
-    this.map = new maps.Map(container, {
+    const options = {
       center: this.latLng(center),
       zoom: 13,
       scaleControl: false,
       mapDataControl: false,
       logoControlOptions: { position: maps.Position.BOTTOM_LEFT },
       zoomControl: false,
-    });
-    // px 간격이 줌과 상관없이 유지되게 다시 그린다
-    this.stopZoomRedraw = this.onZoomChange(() => {
+    };
+    this.map = NaverMapAdapter.createMap(maps, container, options);
+    // px 간격이 줌과 상관없이 유지되게 다시 그린다.
+    // GL 지도는 손가락을 움직이는 동안 소수 줌으로 계속 바뀌므로 화면 한 프레임에 한 번만 다시 그린다.
+    this.stopZoomRedraw = this.onZoomChange(() => this.scheduleOffsetRedraw());
+  }
+
+  /** GL(소수 줌) 지도로 만들고, 안 되면 예전 래스터 지도로 만든다 */
+  private static createMap(maps: NaverMaps, container: HTMLElement, options: Record<string, unknown>): NaverMaps {
+    if (NAVER_MAP_SDK.gl) {
+      try {
+        return new maps.Map(container, { ...options, gl: true });
+      } catch (e) {
+        console.warn("[NaverMapAdapter] GL 지도를 만들지 못해 일반 지도로 바꿉니다.", e);
+        container.replaceChildren();
+      }
+    }
+    return new maps.Map(container, options);
+  }
+
+  private redrawFrame: number | null = null;
+
+  private scheduleOffsetRedraw(): void {
+    if (this.redrawFrame !== null) return;
+    const run = () => {
+      this.redrawFrame = null;
+      if (this.broken) return;
       for (const [id, r] of this.routeInput) if (r.style.offsetPx) this.drawRoute(id, r.path, r.style);
-    });
+    };
+    if (typeof requestAnimationFrame === "function") this.redrawFrame = requestAnimationFrame(run);
+    else run();
   }
 
   /** 한 번이라도 SDK 호출이 터지면 이 지도는 더 쓰지 않는다 (인증 실패한 지도는 호출마다 오류가 날 수 있다) */
@@ -242,6 +274,8 @@ export class NaverMapAdapter implements MapAdapter {
   destroy(): void {
     this.destroying = true;
     this.stopZoomRedraw();
+    if (this.redrawFrame !== null && typeof cancelAnimationFrame === "function") cancelAnimationFrame(this.redrawFrame);
+    this.redrawFrame = null;
     this.closePopup();
     for (const id of [...this.markers.keys()]) this.removeMarker(id);
     for (const id of [...this.routes.keys()]) this.removeRoute(id);
