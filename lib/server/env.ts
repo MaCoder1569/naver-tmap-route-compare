@@ -29,11 +29,6 @@ export function getServerEnv(key: ServerEnvKey, source: EnvSource = process.env)
   return value;
 }
 
-/** 설정되지 않은 서버 키 목록 (헬스체크·개발 안내용) */
-export function missingServerEnv(source: EnvSource = process.env): ServerEnvKey[] {
-  return SERVER_ENV_KEYS.filter((key) => !source[key]?.trim());
-}
-
 /** 키 대신 저장된 픽스처를 쓰는 모드 (M3에서 사용) */
 export function isFixtureMode(source: EnvSource = process.env): boolean {
   return source.USE_FIXTURES === "1";

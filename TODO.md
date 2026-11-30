@@ -61,7 +61,7 @@
   - [x] KATEC ↔ WGS84 변환 (proj4, 정의는 `lib/shared/config.ts`의 `KATEC_PROJ` — M1에서 실제 좌표로 검증)
   - [x] 경로 샘플링 `samplePath`: 약 3km 간격, 최대 40점 (turf `along`)
   - [x] 경로까지 수직거리·경로상 위치 `positionOnRoute` (`pointToLineDistance`, `nearestPointOnLine`)
-  - [x] 겹치는 구간 오프셋용 `offsetPath` (turf `lineOffset`), 캐시 키용 `roundCoord`
+  - [x] 겹치는 구간 오프셋용 `offsetPath` (turf `lineOffset`, 이후 화면 픽셀 기준 `components/map/MapAdapter.ts` `offsetPolyline`으로 바뀌어 삭제), 캐시 키용 `roundCoord`
 - [x] `lib/server/cache.ts`(TTL 메모리 캐시, 동시 요청 공유), `lib/server/rateLimit.ts`(IP 기준 분당 N회)
 
 **완료 기준**

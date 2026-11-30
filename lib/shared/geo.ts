@@ -2,7 +2,7 @@
  * 좌표 변환 · 경로 샘플링 · 거리 계산.
  * 내부 좌표는 항상 WGS84 [lng, lat]. KATEC 변환은 이 파일에서만 한다.
  */
-import { along, distance, length, lineOffset, lineString, nearestPointOnLine, point, pointToLineDistance } from "@turf/turf";
+import { along, distance, length, lineString, nearestPointOnLine, point, pointToLineDistance } from "@turf/turf";
 import proj4 from "proj4";
 import { KATEC_PROJ, STATION_SEARCH } from "@/lib/shared/config";
 import type { LngLat } from "@/lib/shared/types";
@@ -221,16 +221,6 @@ export function sideOf(p: LngLat, a: LngLat, b: LngLat): "left" | "right" {
   const kx = Math.cos((a[1] * Math.PI) / 180);
   const cross = (b[0] - a[0]) * kx * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) * kx;
   return cross > 0 ? "left" : "right";
-}
-
-/**
- * 경로를 진행 방향 기준으로 옆으로 평행 이동한다 (양수 = 오른쪽).
- * 두 경로가 겹치는 구간을 둘 다 보이게 그릴 때 사용.
- */
-export function offsetPath(path: LngLat[], offsetM: number): LngLat[] {
-  assertPath(path);
-  if (offsetM === 0) return path.map(([lng, lat]) => [lng, lat]);
-  return lineOffset(lineString(path), offsetM, { units: "meters" }).geometry.coordinates as LngLat[];
 }
 
 /** 캐시 키용 좌표 반올림 (DESIGN 3.3: 소수 3자리) */

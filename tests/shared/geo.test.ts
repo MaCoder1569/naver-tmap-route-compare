@@ -2,7 +2,6 @@ import { distance, point } from "@turf/turf";
 import { describe, expect, it } from "vitest";
 import {
   katecToWgs84,
-  offsetPath,
   pathLengthM,
   positionOnRoute,
   roundCoord,
@@ -110,23 +109,6 @@ describe("positionOnRoute", () => {
     const first = meters(bent[0], bent[1]);
     const { distAlongRouteM } = positionOnRoute([127.1, 37.55], bent);
     expect(distAlongRouteM).toBeCloseTo(first + meters(bent[1], [127.1, 37.55]), -1);
-  });
-});
-
-describe("offsetPath", () => {
-  it("동쪽으로 가는 경로를 오른쪽(+)으로 밀면 남쪽으로 약 N m 이동", () => {
-    const shifted = offsetPath(EAST_LINE, 20);
-    expect(shifted).toHaveLength(EAST_LINE.length);
-    for (let i = 0; i < shifted.length; i++) {
-      expect(shifted[i][1]).toBeLessThan(EAST_LINE[i][1]);
-      expect(meters(shifted[i], EAST_LINE[i])).toBeCloseTo(20, 0);
-    }
-  });
-
-  it("0이면 원래 좌표 복사본", () => {
-    const same = offsetPath(EAST_LINE, 0);
-    expect(same).toEqual(EAST_LINE);
-    expect(same).not.toBe(EAST_LINE);
   });
 });
 

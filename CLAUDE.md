@@ -41,7 +41,7 @@ app/
   page.tsx, layout.tsx
   api/{places,reverse,routes,stations,stations/nearby,prices}/route.ts
 lib/
-  shared/    # 화면·서버 공통: types(공통 모델), config(검증 전 상수), brand, geo(KATEC 변환·샘플링·거리), pathPoint
+  shared/    # 화면·서버 공통: types(공통 모델), config(검증 전 상수), brand, geo(KATEC 변환·샘플링·거리)
   server/    # 서버 전용: env(키), cache, rateLimit, normalize(공급사 응답 → 공통 모델)
     providers/   # 외부 API 클라이언트: naver, tmap, tmapPois, tmapReverse, opinet, http, fixtures
   route/     # 경로: routeOptions(옵션 매핑, 유일한 출처), routeRequest, routeService, routeFormat, deeplink, useRouteCompare

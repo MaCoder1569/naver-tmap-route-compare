@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { MissingEnvError, SERVER_ENV_KEYS, getServerEnv, missingServerEnv, isFixtureMode } from "@/lib/server/env";
+import { MissingEnvError, SERVER_ENV_KEYS, getServerEnv, isFixtureMode } from "@/lib/server/env";
 
 describe("lib/server/env", () => {
   it("설정된 키를 앞뒤 공백 없이 반환한다", () => {
@@ -10,11 +10,6 @@ describe("lib/server/env", () => {
   it("비어 있거나 없는 키는 MissingEnvError", () => {
     expect(() => getServerEnv("OPINET_KEY", {})).toThrow(MissingEnvError);
     expect(() => getServerEnv("OPINET_KEY", { OPINET_KEY: " " })).toThrow(/OPINET_KEY/);
-  });
-
-  it("누락된 키 목록을 알려준다", () => {
-    expect(missingServerEnv({ NAVER_MAPS_KEY_ID: "x", NAVER_MAPS_KEY: "y" })).toEqual(["TMAP_APP_KEY", "OPINET_KEY"]);
-    expect(missingServerEnv(Object.fromEntries(SERVER_ENV_KEYS.map((k) => [k, "v"])))).toEqual([]);
   });
 
   it("USE_FIXTURES=1 일 때만 픽스처 모드", () => {

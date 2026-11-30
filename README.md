@@ -90,7 +90,7 @@
 - **프레임워크**: Next.js 16 (App Router), React 19, TypeScript
 - **스타일**: Tailwind CSS 4
 - **지리 계산**: proj4 (오피넷 KATEC ↔ WGS84 좌표 변환), Turf.js (경로 샘플링 · 경로까지 거리)
-- **테스트**: Vitest + Testing Library (테스트 파일 36개, 테스트 383개)
+- **테스트**: Vitest + Testing Library (테스트 파일 35개, 테스트 378개)
 - **CI**: GitHub Actions (lint · typecheck · test · build)
 - **배포**: Vercel (서울 리전)
 
@@ -109,7 +109,7 @@ app/
   page.tsx, layout.tsx
   api/{places,reverse,routes,stations,stations/nearby,prices}/route.ts
 lib/
-  shared/    # 화면·서버 공통: types(공통 모델), config(검증 전 상수), brand, geo(KATEC 변환·샘플링·거리), pathPoint
+  shared/    # 화면·서버 공통: types(공통 모델), config(검증 전 상수), brand, geo(KATEC 변환·샘플링·거리)
   server/    # 서버 전용: env(키), cache, rateLimit, normalize(공급사 응답 → 공통 모델)
     providers/   # 외부 API 클라이언트: naver, tmap, tmapPois, tmapReverse, opinet, http, fixtures
   route/     # 경로: routeOptions(옵션 매핑, 유일한 출처), routeRequest, routeService, routeFormat, deeplink, useRouteCompare

@@ -96,13 +96,6 @@ const PROVIDER_ORDER: readonly Provider[] = ["naver", "tmap"];
 
 export const DEFAULT_SELECTION: RouteSelection = { common: DEFAULT_OPTION, single: {} };
 
-/** 공통 옵션 하나로 같이 비교하는 선택 */
-export function selectionOf(option: RouteOptionId): RouteSelection {
-  return scopeOf(getRouteOption(option)) === "both"
-    ? { common: option, single: {} }
-    : { common: null, single: Object.fromEntries(providersOf(getRouteOption(option)).map((p) => [p, option])) };
-}
-
 /** 한쪽 옵션이 하나라도 켜져 있는지 */
 export function hasSingleOption(sel: RouteSelection): boolean {
   return PROVIDER_ORDER.some((p) => sel.single[p] !== undefined);
