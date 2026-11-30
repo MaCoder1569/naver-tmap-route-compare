@@ -2,7 +2,7 @@
  * 네이버 지도를 쓸 수 없을 때(키 없음, 도메인 미등록, 네트워크 차단) 쓰는 간이 지도.
  * 배경 지도 없이 경로·마커·팝업만 SVG/HTML 로 그린다. 이동·확대는 지원하지 않는다.
  */
-import type { LngLat } from "@/lib/types";
+import type { LngLat } from "@/lib/shared/types";
 import { boundsOf, offsetPolyline, type MapAdapter, type MarkerOptions, type RouteStyle } from "./MapAdapter";
 
 const SVG_NS = "http://www.w3.org/2000/svg";

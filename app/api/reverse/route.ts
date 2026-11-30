@@ -1,9 +1,9 @@
-import { REVERSE_GEOCODE } from "@/lib/config";
-import { isFixtureMode } from "@/lib/env";
-import { fetchTmapReverseGeocode } from "@/lib/providers/tmapReverse";
-import { RateLimiter, clientIp } from "@/lib/rateLimit";
-import { BadRequestError } from "@/lib/routeRequest";
-import { createReverseService, parseReverseQuery } from "@/lib/reverseService";
+import { REVERSE_GEOCODE } from "@/lib/shared/config";
+import { isFixtureMode } from "@/lib/server/env";
+import { fetchTmapReverseGeocode } from "@/lib/server/providers/tmapReverse";
+import { RateLimiter, clientIp } from "@/lib/server/rateLimit";
+import { BadRequestError } from "@/lib/route/routeRequest";
+import { createReverseService, parseReverseQuery } from "@/lib/place/reverseService";
 
 // 픽스처 모드엔 실제 응답 픽스처가 없어 이름 없이 둔다 (화면은 "현재 위치")
 const reverseGeocode = createReverseService(isFixtureMode() ? async () => null : fetchTmapReverseGeocode);

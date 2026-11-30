@@ -1,11 +1,11 @@
-import { isFixtureMode } from "@/lib/env";
-import { fetchOpinetAround } from "@/lib/providers/opinet";
-import { fixtureOpinetAround } from "@/lib/providers/fixtures";
-import { isOpinetUp } from "@/lib/nationalAvg";
-import { RateLimiter, clientIp } from "@/lib/rateLimit";
-import { BadRequestError } from "@/lib/routeRequest";
-import { parseStationRequest } from "@/lib/stationRequest";
-import { DailyBudgetError, createStationService } from "@/lib/stationService";
+import { isFixtureMode } from "@/lib/server/env";
+import { fetchOpinetAround } from "@/lib/server/providers/opinet";
+import { fixtureOpinetAround } from "@/lib/server/providers/fixtures";
+import { isOpinetUp } from "@/lib/price/nationalAvg";
+import { RateLimiter, clientIp } from "@/lib/server/rateLimit";
+import { BadRequestError } from "@/lib/route/routeRequest";
+import { parseStationRequest } from "@/lib/station/stationRequest";
+import { DailyBudgetError, createStationService } from "@/lib/station/stationService";
 
 const findStations = createStationService(isFixtureMode() ? () => fixtureOpinetAround() : fetchOpinetAround, { isOpinetUp });
 // 주유소 보기는 버튼을 눌렀을 때만 부르므로 비교보다 적게

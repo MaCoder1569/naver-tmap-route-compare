@@ -2,8 +2,8 @@
  * 네이버 Dynamic Map(Web) JS SDK 구현. SDK를 직접 부르는 곳은 이 파일뿐이다.
  * 필요한 SDK 기능만 최소 타입으로 선언한다.
  */
-import { NAVER_MAP_SDK } from "@/lib/config";
-import type { LngLat } from "@/lib/types";
+import { NAVER_MAP_SDK } from "@/lib/shared/config";
+import type { LngLat } from "@/lib/shared/types";
 import { boundsOf, offsetLngLatPath, type MapAdapter, type MarkerOptions, type RouteStyle } from "./MapAdapter";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */

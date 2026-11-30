@@ -1,8 +1,8 @@
-import { isFixtureMode } from "@/lib/env";
-import { createPlaceService } from "@/lib/placeService";
-import { fixtureTmapPois } from "@/lib/providers/fixtures";
-import { fetchTmapPois } from "@/lib/providers/tmapPois";
-import { RateLimiter, clientIp } from "@/lib/rateLimit";
+import { isFixtureMode } from "@/lib/server/env";
+import { createPlaceService } from "@/lib/place/placeService";
+import { fixtureTmapPois } from "@/lib/server/providers/fixtures";
+import { fetchTmapPois } from "@/lib/server/providers/tmapPois";
+import { RateLimiter, clientIp } from "@/lib/server/rateLimit";
 
 const searchPlaces = createPlaceService(isFixtureMode() ? () => fixtureTmapPois() : fetchTmapPois);
 // 자동완성은 타이핑마다 부르므로 경로 비교보다 넉넉하게

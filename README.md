@@ -90,7 +90,7 @@
 - **프레임워크**: Next.js 16 (App Router), React 19, TypeScript
 - **스타일**: Tailwind CSS 4
 - **지리 계산**: proj4 (오피넷 KATEC ↔ WGS84 좌표 변환), Turf.js (경로 샘플링 · 경로까지 거리)
-- **테스트**: Vitest + Testing Library (테스트 파일 35개, 테스트 약 300개)
+- **테스트**: Vitest + Testing Library (테스트 파일 36개, 테스트 383개)
 - **CI**: GitHub Actions (lint · typecheck · test · build)
 - **배포**: Vercel (서울 리전)
 
@@ -106,22 +106,27 @@
 
 ```
 app/
-  page.tsx                  # 메인 화면
-  api/{places,reverse,routes,stations,prices}/route.ts
-components/                 # 입력 폼, 비교 카드, 옵션 버튼, 지도, 주유소 팝업·목록 등
-  map/                      # 지도 SDK 추상화 (MapAdapter / NaverMapAdapter / SvgMapAdapter)
+  page.tsx, layout.tsx
+  api/{places,reverse,routes,stations,stations/nearby,prices}/route.ts
 lib/
-  providers/                # 외부 API 클라이언트 (서버 전용)
-  normalize.ts              # 공급사 응답 → 공통 모델 (RouteResult, GasStation)
-  routeOptions.ts           # 옵션 버튼 ↔ 네이버/TMAP 옵션 매핑 (유일한 출처)
-  geo.ts                    # 좌표 변환, 경로 샘플링, 경로까지 거리
-  config.ts                 # 엔드포인트, 타임아웃, 캐시, 주유소 검색 상수
-  deeplink.ts               # 네이버지도 / TMAP 앱 딥링크
-  cache.ts, rateLimit.ts    # 서버 캐시, IP 레이트리밋
-fixtures/                   # 실제 API 응답 (테스트 · 키 없는 개발용)
-scripts/                    # API 동작 확인, 키 노출 검사, 배포 스모크 테스트
-tests/                      # Vitest 테스트
+  shared/    # 화면·서버 공통: types(공통 모델), config(검증 전 상수), brand, geo(KATEC 변환·샘플링·거리), pathPoint
+  server/    # 서버 전용: env(키), cache, rateLimit, normalize(공급사 응답 → 공통 모델)
+    providers/   # 외부 API 클라이언트: naver, tmap, tmapPois, tmapReverse, opinet, http, fixtures
+  route/     # 경로: routeOptions(옵션 매핑, 유일한 출처), routeRequest, routeService, routeFormat, deeplink, useRouteCompare
+  station/   # 주유소: stationService, stationRequest, stationView, stationName, nearbyService, useStations, useNearbyStations
+  place/     # 장소: placeService, reverseService, reverseGeocodeClient, location, usePlaceSearch
+  price/     # 전국 평균 유가: avgPriceService, nationalAvg, useNationalAvg
+components/
+  RouteCompareApp.tsx   # 화면 전체를 묶는 최상위 컴포넌트
+  common/    # BrandTitle, SectionBoundary, ShowMoreButton
+  route/     # RouteForm, CompareBar, RouteCard, OptionButtons, AppLinks
+  station/   # StationLayer, StationPopup, StationSheet, StationViewToggle, FuelToggle, NearbyLayer, NearbySheet
+  price/     # NationalAvgBar
+  map/       # MapView, MapAdapter(지도 SDK 추상화), NaverMapAdapter, SvgMapAdapter, MapErrorBoundary
+tests/       # lib·components 와 같은 이름의 폴더로 나눔 (shared, server, route, station, place, price, map, app), helpers/
 ```
+
+규칙: 기능(경로·주유소·장소·유가)별로 폴더를 나누고, 여러 기능이 같이 쓰는 것은 `shared/`, API 키를 쓰거나 서버에서만 도는 것은 `server/`에 둔다. 각 기능 폴더 안에서 `*Service`·`*Request`는 Route Handler에서 쓰는 서버 쪽, `use*`·`*Client`·`*View`·`*Format`은 화면 쪽이다.
 
 ### 설계 포인트
 - **한쪽이 실패해도 동작**: 두 회사 경로는 `Promise.allSettled` + 5초 타임아웃으로 병렬 호출합니다. 한쪽이 실패하면 나머지 결과만 보여줍니다.
@@ -164,7 +169,7 @@ USE_FIXTURES=1 npm run dev
 ### 검사
 ```bash
 npm test                     # 전체 테스트
-npx vitest run tests/geo.test.ts   # 파일 하나만
+npx vitest run tests/shared/geo.test.ts   # 파일 하나만
 npm run lint && npm run typecheck && npm run build
 ```
 
@@ -191,7 +196,7 @@ bash scripts/check-opinet.sh
 
 ## API 키 보안
 - 키는 소스 코드 · git · 빌드 결과물에 넣지 않습니다. 로컬은 `.env.local`(gitignore), 배포는 Vercel 환경 변수에만 둡니다.
-- 키를 읽는 코드(`lib/env.ts`, `lib/providers/*`)는 `server-only`로 표시해, 실수로 브라우저 코드에서 불러오면 빌드가 실패합니다. 키는 응답이나 에러 메시지에도 담지 않습니다.
+- 키를 읽는 코드(`lib/server/env.ts`, `lib/server/providers/*`)는 `server-only`로 표시해, 실수로 브라우저 코드에서 불러오면 빌드가 실패합니다. 키는 응답이나 에러 메시지에도 담지 않습니다.
 - 브라우저에 보이는 값은 지도용 `NEXT_PUBLIC_NAVER_MAP_CLIENT_ID` 하나뿐입니다. 네이버가 공개용으로 만든 ID이고 NCP 콘솔에서 사용 도메인을 제한하며, 이 ID만으로는 경로 API를 부를 수 없습니다.
 - 키가 샜다고 의심되면 각 콘솔(NCP, SK open API, 오피넷)에서 재발급하고 Vercel 환경 변수만 바꾸면 됩니다.
 - 노출 검사: `npm run build && bash scripts/check-secrets.sh` (git 추적 파일 · git 기록 · 빌드 결과물에서 키 값을 찾고, 키 값은 출력하지 않습니다)

@@ -1,13 +1,13 @@
 /** 주유소 보기 "주변": 한 지점 반경 5km 최저가 몇 곳 (오피넷 1회). */
-import { isFixtureMode } from "@/lib/env";
-import { fetchOpinetAround } from "@/lib/providers/opinet";
-import { fixtureOpinetAround } from "@/lib/providers/fixtures";
-import { isOpinetUp } from "@/lib/nationalAvg";
-import { createNearbyService } from "@/lib/nearbyService";
-import { RateLimiter, clientIp } from "@/lib/rateLimit";
-import { BadRequestError } from "@/lib/routeRequest";
-import { parseNearbyRequest } from "@/lib/stationRequest";
-import { DailyBudgetError } from "@/lib/stationService";
+import { isFixtureMode } from "@/lib/server/env";
+import { fetchOpinetAround } from "@/lib/server/providers/opinet";
+import { fixtureOpinetAround } from "@/lib/server/providers/fixtures";
+import { isOpinetUp } from "@/lib/price/nationalAvg";
+import { createNearbyService } from "@/lib/station/nearbyService";
+import { RateLimiter, clientIp } from "@/lib/server/rateLimit";
+import { BadRequestError } from "@/lib/route/routeRequest";
+import { parseNearbyRequest } from "@/lib/station/stationRequest";
+import { DailyBudgetError } from "@/lib/station/stationService";
 
 const findNearby = createNearbyService(isFixtureMode() ? () => fixtureOpinetAround() : fetchOpinetAround, { isOpinetUp });
 const limiter = new RateLimiter(5, 60_000);
