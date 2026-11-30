@@ -2,7 +2,7 @@
  * 지도 SDK 추상화 (DESIGN 3.2). 컴포넌트는 이 인터페이스만 쓰고 SDK를 직접 부르지 않는다.
  * 약관 문제 등으로 지도 엔진을 바꿀 때는 구현체만 교체한다.
  */
-import type { LngLat } from "@/lib/types";
+import type { LngLat } from "@/lib/shared/types";
 
 export interface RouteStyle {
   color: string;

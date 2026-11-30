@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { NAVER_PREFETCH_OPTIONS, getRouteOption } from "@/lib/routeOptions";
+import { NAVER_PREFETCH_OPTIONS, getRouteOption } from "@/lib/route/routeOptions";
 
 const FILES = ["naver/seoul-gangnam_default3.json", "naver/seoul-gangnam_comfort-avoidcaronly.json"];
 

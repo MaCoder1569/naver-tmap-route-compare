@@ -6,7 +6,7 @@
 ## 진행 원칙
 - 마일스톤 하나 = 브랜치/PR 하나. "완료 기준"을 모두 통과하면 체크하고 `README.md` 진행 상황도 갱신한다.
 - `DESIGN.md` 8장 항목은 **검증 전 가정**이다. 관련 값(엔드포인트, `searchOption`, 오피넷 파라미터, URL Scheme)은
-  `lib/config.ts`·`lib/routeOptions.ts`에만 두고, 확인되면 `DESIGN.md`에 반영한다.
+  `lib/shared/config.ts`·`lib/route/routeOptions.ts`에만 두고, 확인되면 `DESIGN.md`에 반영한다.
 - 테스트용 응답 픽스처는 **실제 API 호출로 받은 응답만** 쓴다(키·개인정보 제거). 응답 형태를 지어내지 않는다.
 - 키가 없어도 UI를 돌려볼 수 있도록 `USE_FIXTURES=1`이면 서버가 외부 API 대신 저장된 픽스처를 반환한다(M3에서 도입).
 
@@ -19,15 +19,15 @@
 - [x] 테스트 러너 Vitest 설정 (`tests/`, 컴포넌트 테스트는 jsdom)
 - [x] `proj4`, `@turf/turf` 설치 (스모크 테스트 포함)
 - [x] `.env.example`에 키 이름 기록 (`NAVER_MAPS_KEY_ID`, `NAVER_MAPS_KEY`, `TMAP_APP_KEY`, `OPINET_KEY`, `NEXT_PUBLIC_NAVER_MAP_CLIENT_ID`, `USE_FIXTURES`)
-- [x] `lib/config.ts`: 엔드포인트·타임아웃·캐시 TTL 등 검증 전 상수를 한 곳에 (`verified: false` 표시)
-- [x] `lib/env.ts`: 서버 키 읽기, 누락 키 안내, 픽스처 모드 판별
+- [x] `lib/shared/config.ts`: 엔드포인트·타임아웃·캐시 TTL 등 검증 전 상수를 한 곳에 (`verified: false` 표시)
+- [x] `lib/server/env.ts`: 서버 키 읽기, 누락 키 안내, 픽스처 모드 판별
 - [x] GitHub Actions: `lint` + `typecheck` + `test` + `build`
 
 **완료 기준**
 - [x] `npm run dev` → 홈 페이지 표시
 - [x] `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` 모두 통과 (CI는 푸시 후 확인)
 
-**명령어**: `npm test` (전체), `npx vitest run tests/env.test.ts` (파일 하나), `npx vitest run -t "키워드"` (테스트 이름으로)
+**명령어**: `npm test` (전체), `npx vitest run tests/server/env.test.ts` (파일 하나), `npx vitest run -t "키워드"` (테스트 이름으로)
 
 ---
 
@@ -56,13 +56,13 @@
 ## M2. 공통 모델 · 지리 유틸 (순수 함수) ✅
 > 목표: 외부 호출 없이 단위 테스트로 검증되는 핵심 로직. (키 불필요, M1과 병행 가능)
 
-- [x] `lib/types.ts`: `Provider`, `RouteResult`, `GasStation`, `RouteStations` (DESIGN 3.1)
-- [x] `lib/geo.ts`
-  - [x] KATEC ↔ WGS84 변환 (proj4, 정의는 `lib/config.ts`의 `KATEC_PROJ` — M1에서 실제 좌표로 검증)
+- [x] `lib/shared/types.ts`: `Provider`, `RouteResult`, `GasStation`, `RouteStations` (DESIGN 3.1)
+- [x] `lib/shared/geo.ts`
+  - [x] KATEC ↔ WGS84 변환 (proj4, 정의는 `lib/shared/config.ts`의 `KATEC_PROJ` — M1에서 실제 좌표로 검증)
   - [x] 경로 샘플링 `samplePath`: 약 3km 간격, 최대 40점 (turf `along`)
   - [x] 경로까지 수직거리·경로상 위치 `positionOnRoute` (`pointToLineDistance`, `nearestPointOnLine`)
-  - [x] 겹치는 구간 오프셋용 `offsetPath` (turf `lineOffset`), 캐시 키용 `roundCoord`
-- [x] `lib/cache.ts`(TTL 메모리 캐시, 동시 요청 공유), `lib/rateLimit.ts`(IP 기준 분당 N회)
+  - [x] 겹치는 구간 오프셋용 `offsetPath` (turf `lineOffset`, 이후 화면 픽셀 기준 `components/map/MapAdapter.ts` `offsetPolyline`으로 바뀌어 삭제), 캐시 키용 `roundCoord`
+- [x] `lib/server/cache.ts`(TTL 메모리 캐시, 동시 요청 공유), `lib/server/rateLimit.ts`(IP 기준 분당 N회)
 
 **완료 기준**
 - [x] `npm test`: 알려진 좌표 KATEC↔WGS84 왕복 오차 < 1m, 샘플 개수·간격, 거리 계산, 캐시 만료, 레이트리밋 초과 시 거절
@@ -72,10 +72,10 @@
 ## M3. 경로 API 서버 (`/api/routes`) — F2 ✅
 > 목표: 서버만으로 두 회사 경로를 공통 모델로 받아볼 수 있다. (M1 픽스처, M2 필요)
 
-- [x] `lib/routeOptions.ts`: 버튼 ↔ 네이버 `option` / TMAP `searchOption` 매핑의 유일한 출처
-- [x] `lib/providers/{naver,tmap}.ts` (키는 서버 env에서만), `http.ts`(에러에 키·헤더 미포함)
-- [x] `lib/normalize.ts`: 각 응답 → `RouteResult` (ms→s, `[lng,lat]`, m, 원, TMAP 구간 중복 좌표 제거)
-- [x] `lib/routeService.ts` / `lib/routeRequest.ts`
+- [x] `lib/route/routeOptions.ts`: 버튼 ↔ 네이버 `option` / TMAP `searchOption` 매핑의 유일한 출처
+- [x] `lib/server/providers/{naver,tmap}.ts` (키는 서버 env에서만), `http.ts`(에러에 키·헤더 미포함)
+- [x] `lib/server/normalize.ts`: 각 응답 → `RouteResult` (ms→s, `[lng,lat]`, m, 원, TMAP 구간 중복 좌표 제거)
+- [x] `lib/route/routeService.ts` / `lib/route/routeRequest.ts`
   - [x] `Promise.allSettled` + 타임아웃 5s, 한쪽 실패 시 `errors`에 기록
   - [x] 60초 캐시(실패는 캐시 안 함), IP 레이트리밋 분당 10회
   - [x] 첫 요청은 네이버 3옵션 묶음 호출, 이후 옵션은 요청한 것만 (4개 이상이면 3개씩 나눠 호출)
@@ -95,7 +95,7 @@
 > 목표: 출발/도착을 검색해 좌표를 고를 수 있다. (경로 기능과 독립)
 
 - [x] `GET /api/places?q=` → `{places: [{id, name, address, lng, lat}]}` (TMAP POI, 2글자 이상, 결과 없음 204 → 빈 배열, 60초 캐시, IP당 분당 60회)
-- [x] 입력 화면(`components/RouteForm.tsx`): 300ms 디바운스 자동완성, 현재 위치, 출발/도착 스왑 (승인된 시안대로)
+- [x] 입력 화면(`components/route/RouteForm.tsx`): 300ms 디바운스 자동완성, 현재 위치, 출발/도착 스왑 (승인된 시안대로)
 - [x] 선택된 출발/도착 상태를 페이지에 표시 (지도 전 단계, "출발 → 도착" + M5 자리. 위도·경도는 화면에 보이지 않음)
 
 **완료 기준**
@@ -140,12 +140,12 @@
 ## M7. 주유소 API (`/api/stations`) — F5 서버 ✅
 > 목표: 경로를 주면 500m 이내 주유소 목록이 나온다. (M2 필요, UI와 독립)
 
-- [x] `lib/providers/opinet.ts`: `aroundAll.do` 호출 (좌표 KATEC 변환은 `lib/geo.ts`에서만)
+- [x] `lib/server/providers/opinet.ts`: `aroundAll.do` 호출 (좌표 KATEC 변환은 `lib/shared/geo.ts`에서만)
 - [x] `POST /api/stations` `{routes: [{provider, path}], fuel}` → `RouteStations[]` (두 경로 한 요청)
   - [x] 조회 중심점별 호출(동시성 5), ID 중복 제거, WGS84 변환
   - [x] 경로까지 500m 초과 제외, `distAlongRouteM` 계산·정렬
   - [x] 중심점(좌표 3자리 반올림)+유종 키로 10분 캐시
-- [x] 오피넷 일일 한도(**하루 300회**)에 맞춰 샘플 간격·최대 점수·반경 재설계 (`lib/config.ts`) — 반경 5km(실측 최대), 두 경로 공유 중심점, 1회 최대 12건, 서버 하루 280회 예산 (DESIGN 3.3)
+- [x] 오피넷 일일 한도(**하루 300회**)에 맞춰 샘플 간격·최대 점수·반경 재설계 (`lib/shared/config.ts`) — 반경 5km(실측 최대), 두 경로 공유 중심점, 1회 최대 12건, 서버 하루 280회 예산 (DESIGN 3.3)
 
 **완료 기준**
 - 단위 테스트: 오피넷 픽스처 정규화, 중복 제거, 500m 필터, 캐시 적중 시 재호출 없음
@@ -176,7 +176,7 @@
 ## M9. 앱으로 안내 (딥링크) — F6 ✅ (실기기 확인 남음)
 > 목표: 카드와 주유소 팝업에서 앱 길안내로 넘긴다. (M5 필요, M8 있으면 경유 버튼까지)
 
-- [x] `lib/deeplink.ts`: 네이버 `nmap://route/car`(경유지 `v1*`), TMAP `tmap://route` — 스킴은 `lib/config.ts`에서
+- [x] `lib/route/deeplink.ts`: 네이버 `nmap://route/car`(경유지 `v1*`), TMAP `tmap://route` — 스킴은 `lib/shared/config.ts`에서
 - [x] 카드 아래 "네이버지도로 안내" / "TMAP으로 안내" 버튼 (출발이 현재 위치면 출발지를 비워 앱이 현재 위치 사용)
 - [x] 팝업 "여기 들러서 안내"(주유소 경유)
 - [x] 앱 미설치 시 스토어 폴백: 안드로이드는 `intent://`(카카오톡 인앱 포함), iOS는 1.5초 뒤 화면이 그대로면 App Store

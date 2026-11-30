@@ -1,6 +1,6 @@
-import { CACHE_TTL_MS } from "@/lib/config";
-import { nationalAvg } from "@/lib/nationalAvg";
-import { DailyBudgetError } from "@/lib/stationService";
+import { CACHE_TTL_MS } from "@/lib/shared/config";
+import { nationalAvg } from "@/lib/price/nationalAvg";
+import { DailyBudgetError } from "@/lib/station/stationService";
 
 const maxAge = Math.floor(CACHE_TTL_MS.avgPrice / 1000);
 

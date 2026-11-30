@@ -9,9 +9,9 @@ require_key OPINET_KEY
 RADIUS="${RADIUS:-2000}"
 TMP="$(mktemp)"; trap 'rm -f "$TMP"' EXIT
 
-# 서울역 좌표를 KATEC으로 변환 (lib/geo.ts 와 같은 정의 사용)
+# 서울역 좌표를 KATEC으로 변환 (lib/shared/geo.ts 와 같은 정의 사용)
 read -r X Y < <(cd "$ROOT" && npx tsx -e "
-import { wgs84ToKatec } from './lib/geo';
+import { wgs84ToKatec } from './lib/shared/geo';
 const [x, y] = wgs84ToKatec([$ORIGIN_LNG, $ORIGIN_LAT]);
 console.log(x.toFixed(1), y.toFixed(1));
 ")

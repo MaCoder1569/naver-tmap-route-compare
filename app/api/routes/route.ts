@@ -1,10 +1,10 @@
-import { isFixtureMode } from "@/lib/env";
-import { fixtureNaverDirections, fixtureTmapRoute } from "@/lib/providers/fixtures";
-import { fetchNaverDirections } from "@/lib/providers/naver";
-import { fetchTmapRoute } from "@/lib/providers/tmap";
-import { RateLimiter, clientIp } from "@/lib/rateLimit";
-import { BadRequestError, parseRouteRequest } from "@/lib/routeRequest";
-import { createRouteService } from "@/lib/routeService";
+import { isFixtureMode } from "@/lib/server/env";
+import { fixtureNaverDirections, fixtureTmapRoute } from "@/lib/server/providers/fixtures";
+import { fetchNaverDirections } from "@/lib/server/providers/naver";
+import { fetchTmapRoute } from "@/lib/server/providers/tmap";
+import { RateLimiter, clientIp } from "@/lib/server/rateLimit";
+import { BadRequestError, parseRouteRequest } from "@/lib/route/routeRequest";
+import { createRouteService } from "@/lib/route/routeService";
 
 // 서버 인스턴스 단위로 캐시·레이트리밋을 공유한다.
 const getRoutes = createRouteService(

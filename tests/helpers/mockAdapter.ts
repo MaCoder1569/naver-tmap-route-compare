@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 import type { MapAdapter } from "@/components/map/MapAdapter";
-import type { CreateAdapter } from "@/components/MapView";
+import type { CreateAdapter } from "@/components/map/MapView";
 
 export function mockAdapter() {
   const adapter = {

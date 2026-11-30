@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { BRAND } from "@/lib/brand";
+import { BRAND } from "@/lib/shared/brand";
 import "./globals.css";
 
 export const metadata: Metadata = {
