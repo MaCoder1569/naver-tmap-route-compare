@@ -202,6 +202,16 @@
 
 ---
 
+## M11. 경로 CCTV — F8 (2026-12-08)
+- [x] `ENDPOINTS.itsCctv`·`CCTV_SEARCH`(검증 전 가정), `ITS_API_KEY`(.env.example·키 노출 검사 목록)
+- [x] `lib/server/providers/its.ts`, `normalizeItsCctv`, `lib/cctv/{cctvService,cctvRequest,cctvView,useCctvs}`, `POST /api/cctv`
+- [x] 지도 오른쪽 위 CCTV 버튼, 아이콘(`CctvLayer`), 아래 시트(`CctvSheet`, 이전·다음), HLS 재생(`CctvPlayer`, hls.js 지연 로드), `MapAdapter.panTo`
+- [x] 테스트 `tests/cctv/` (정규화는 문서 형태 입력 — 실응답 픽스처로 바꿀 것)
+- [ ] (사용자) ITS 오픈API 키 발급 → `.env.local`·Vercel 에 `ITS_API_KEY`
+- [ ] `bash scripts/check-its.sh`, `TYPE=its bash scripts/check-its.sh` 로 실응답 확인 → `fixtures/its/`, `normalizeItsCctv`·`CCTV_SEARCH` 맞추고 `verified: true`, DESIGN 8장 체크
+- [ ] 실기기 영상 재생 확인 (iOS Safari, 안드로이드 Chrome)
+- [ ] (2단계) 시내 도로 CCTV: 도시교통정보센터(UTIC)
+
 ## 의존 관계 요약
 | 마일스톤 | 먼저 필요한 것 |
 |---|---|

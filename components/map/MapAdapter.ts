@@ -35,6 +35,8 @@ export interface MapAdapter {
   addMarker(id: string, position: LngLat, opts: MarkerOptions): void;
   removeMarker(id: string): void;
   fitBounds(points: LngLat[], paddingPx?: number): void;
+  /** 줌은 그대로 두고 이 점을 화면 가운데로 (CCTV 이전·다음) */
+  panTo(position: LngLat): void;
   /** content 는 React portal 등으로 채운 DOM 요소 */
   openPopup(position: LngLat, content: HTMLElement): void;
   closePopup(): void;

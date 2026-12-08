@@ -22,7 +22,7 @@ val() {
 count() { grep -cF -- "$1" || true; }
 PUBLIC_ID="$(val NEXT_PUBLIC_NAVER_MAP_CLIENT_ID)"
 fail=0
-for key in NAVER_MAPS_KEY TMAP_APP_KEY OPINET_KEY NAVER_MAPS_KEY_ID; do
+for key in NAVER_MAPS_KEY TMAP_APP_KEY OPINET_KEY ITS_API_KEY NAVER_MAPS_KEY_ID; do
   v="$(val "$key")"
   [[ -z "$v" ]] && continue
   hits=()

@@ -64,7 +64,14 @@
 
 지도 아래에는 **전국 평균 유가**(경유·휘발유·LPG)와 전일 대비 변동이 함께 표시됩니다.
 
-### 6. 앱으로 길안내
+### 6. 가는 길 CCTV
+지도 **오른쪽 위 CCTV 버튼**을 누르면 경로 가까이 있는 도로 CCTV 가 지도에 아이콘으로 뜹니다.
+
+- 아이콘을 누르면 화면 아래에서 영상을 바로 볼 수 있고, **◀ 이전 / 다음 ▶** 으로 출발지부터 순서대로 넘겨 봅니다.
+- 영상은 실시간이 아니며 수 초~수십 초 늦을 수 있습니다. 출처: 국가교통정보센터
+- 지금은 **고속도로 · 국도** CCTV 만 나옵니다 (시내 도로는 준비 중).
+
+### 7. 앱으로 길안내
 - 카드의 **네이버지도 열기 / TMAP 열기** 버튼을 누르면 해당 앱에서 바로 길안내를 시작합니다.
 - 주유소 팝업에서 **네이버지도 열기 / TMAP 열기**를 누르면 그 주유소에 들렀다 가는 길안내를 시작합니다.
 - TMAP 앱에는 경유지를 넘길 수 없어서, 경유지가 있으면 도착지로만 안내된다는 확인 창이 뜹니다.
@@ -85,6 +92,7 @@
 | 네이버 경로 · 지도 | NAVER Cloud Platform Maps (Directions 5, Dynamic Map) |
 | TMAP 경로 · 장소 검색 · 현재 위치 이름 | TMAP API (자동차 경로안내, POI 검색, 리버스 지오코딩) |
 | 주유소 · 유가 · 전국 평균가 | 한국석유공사 오피넷 Open API |
+| 도로 CCTV (고속도로 · 국도) | 국가교통정보센터(ITS) 오픈API `cctvInfo` (응답 형식 실제 확인 전) |
 
 ### 기술 스택
 - **프레임워크**: Next.js 16 (App Router), React 19, TypeScript
@@ -141,7 +149,7 @@ tests/       # lib·components 와 같은 이름의 폴더로 나눔 (shared, se
 
 ### 요구 사항
 - Node.js 22 이상
-- API 키: NCP Maps, TMAP, 오피넷
+- API 키: NCP Maps, TMAP, 오피넷, 국가교통정보센터(CCTV, 없으면 CCTV 버튼만 "키 없음" 안내)
 
 ### 환경 변수
 `.env.example`을 복사해 `.env.local`에 값을 넣습니다.
@@ -150,6 +158,7 @@ NAVER_MAPS_KEY_ID=                 # 서버 전용
 NAVER_MAPS_KEY=                    # 서버 전용
 TMAP_APP_KEY=                      # 서버 전용
 OPINET_KEY=                        # 서버 전용
+ITS_API_KEY=                       # 서버 전용 (국가교통정보센터 CCTV)
 NEXT_PUBLIC_NAVER_MAP_CLIENT_ID=   # 지도 JS (도메인 제한, 공개 가능)
 USE_FIXTURES=                      # 1 이면 외부 API 대신 fixtures/ 응답 사용
 ```
@@ -183,7 +192,7 @@ bash scripts/check-opinet.sh
 ---
 
 ## 배포 (Vercel)
-1. Vercel에서 이 저장소로 프로젝트를 만들고 위 환경 변수를 등록합니다 (`USE_FIXTURES`는 비워 둡니다). 비밀 키 3개(`NAVER_MAPS_KEY`, `TMAP_APP_KEY`, `OPINET_KEY`)는 **Sensitive**로 체크합니다.
+1. Vercel에서 이 저장소로 프로젝트를 만들고 위 환경 변수를 등록합니다 (`USE_FIXTURES`는 비워 둡니다). 비밀 키 4개(`NAVER_MAPS_KEY`, `TMAP_APP_KEY`, `OPINET_KEY`, `ITS_API_KEY`)는 **Sensitive**로 체크합니다.
 2. NCP 콘솔 → Maps 앱 → **Web 서비스 URL**에 배포 주소를 추가합니다. 없으면 간이 지도가 뜹니다.
 3. 배포 주소로 전체 흐름을 확인합니다 (오피넷 3~4회 사용).
    ```bash
@@ -211,6 +220,7 @@ bash scripts/check-opinet.sh
 - [x] 가는 길 주유소 · 주변 주유소 · 전국 평균 유가
 - [x] 네이버지도 / TMAP 앱 길안내 연결
 - [x] 배포 · 실기기 점검
+- [ ] 가는 길 CCTV (고속도로 · 국도) — 화면·서버 구현 완료, ITS 키 발급 후 실제 응답 확인 남음
 
 ## 문서
 - [설계서](./DESIGN.md)

@@ -31,7 +31,9 @@ describe("routeLocator", () => {
       expect(fast!.side).toBe(exact.side);
     }
     expect(checked).toBeGreaterThan(30);
-  });
+    // 비교 기준인 turf(positionOnRoute)가 4천 점 경로에서 일부러 느려 CI 에서 3.6~5초 걸린다.
+    // 기본 5초 제한에 걸려 main 에서도 실패한 적이 있어(2026-11-30, 12-08) 이 테스트만 넉넉히 둔다
+  }, 20_000);
 
   it("먼 점은 null", () => {
     expect(locate([path[0][0] + 0.1, path[0][1] + 0.1])).toBeNull();

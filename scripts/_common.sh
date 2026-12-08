@@ -22,7 +22,7 @@ DEST_LNG=127.0276;   DEST_LAT=37.4979
 save_fixture() {
   local src="$1" dest="$2"
   local key
-  for key in NAVER_MAPS_KEY_ID NAVER_MAPS_KEY TMAP_APP_KEY OPINET_KEY; do
+  for key in NAVER_MAPS_KEY_ID NAVER_MAPS_KEY TMAP_APP_KEY OPINET_KEY ITS_API_KEY; do
     if [[ -n "${!key:-}" ]] && grep -qF "${!key}" "$src"; then
       echo "응답에 $key 값이 들어 있어 저장하지 않았습니다: $dest" >&2
       return 1

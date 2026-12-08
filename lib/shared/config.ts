@@ -46,6 +46,14 @@ export const ENDPOINTS = {
     url: "https://www.opinet.co.kr/api/avgAllPrice.do",
     verified: true,
   },
+  /**
+   * 국가교통정보센터(ITS) CCTV 정보 (2026-12-08, 경로 CCTV 보기). 공공데이터 공개 문서 기준이며
+   * 키가 없어 실제 호출로 확인 전. 파라미터·응답 필드도 CCTV_SEARCH 에 모아 둔다.
+   */
+  itsCctv: {
+    url: "https://openapi.its.go.kr:9443/cctvInfo",
+    verified: false,
+  },
   /** 오피넷 주유소 상세 */
   opinetDetail: {
     url: "https://www.opinet.co.kr/api/detailById.do",
@@ -354,3 +362,28 @@ export const KATEC_PROJ = {
 
 /** 오피넷이 안 될 때 화면·서버 오류가 함께 쓰는 문구. 이 문구로 시작하는 주유소 오류면 주유소 보기를 숨긴다 (2026-11-26 사용자) */
 export const OPINET_DOWN_MESSAGE = "오피넷 연결 실패";
+
+/**
+ * 경로 CCTV 보기 (2026-12-08 사용자: 네이버지도 앱처럼 가는 길의 CCTV 를 지도에 띄우고 누르면 영상).
+ * 국가교통정보센터(ITS) cctvInfo 는 고속도로(ex)·국도(its)만 준다. 시내 도로(UTIC)는 나중에.
+ * ⚠️ 파라미터·필드·한도는 공개 문서 기준 가정이다(verified: false). 키를 받으면 scripts/check-its.sh 로 확인한다.
+ */
+export const CCTV_SEARCH = {
+  /** ITS type: ex = 고속도로, its = 국도 */
+  roadTypes: ["ex", "its"] as const,
+  /**
+   * ITS cctvType: 1 실시간 스트리밍(HLS), 2 동영상 파일, 3 정지 영상, 4 HTTPS 실시간 스트리밍, 5 HTTPS 동영상.
+   * 우리 사이트는 https 라 http 영상은 브라우저가 막는다(mixed content) → 4 를 쓴다.
+   */
+  cctvType: "4",
+  /** 경로를 덮는 조회 칸 크기(도). 칸마다 ex·its 를 한 번씩 부르고, 칸 단위로 서버 캐시해 다른 검색과 나눠 쓴다 */
+  cellDeg: 0.1,
+  /** 한 번에 부르는 최대 칸 수 (넘으면 고르게 골라 일부 구간만) */
+  maxCells: 40,
+  /** 경로에서 이 거리 안의 CCTV 만 "가는 길"로 본다 (반대편 차로·옆 도로 CCTV 도 들어올 수 있다) */
+  maxDistFromRouteM: 100,
+  concurrency: 6,
+  /** 영상 주소에 시간 제한 토큰이 붙을 수 있어 짧게 (가정) */
+  cacheTtlMs: 5 * 60 * 1_000,
+  verified: false,
+} as const;

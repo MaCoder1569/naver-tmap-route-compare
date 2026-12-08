@@ -399,3 +399,43 @@ export function normalizeOpinetAvg(raw: unknown): NationalAvgPrice {
   if (Object.keys(prices).length === 0) throw new ProviderResponseError("오피넷 평균가가 비어 있습니다.");
   return { date, prices };
 }
+
+/** ITS CCTV 한 곳 (경로 판정 전) */
+export interface ItsCctv {
+  name: string;
+  lng: number;
+  lat: number;
+  url: string;
+  format: string;
+}
+
+/**
+ * 국가교통정보센터 cctvInfo 응답 → CCTV 목록.
+ * ⚠️ 실제 응답 미확인(CCTV_SEARCH.verified=false). 공개 문서의 필드(cctvname, cctvurl, cctvformat, coordx, coordy)를 쓰고,
+ * 예전 문서처럼 대문자 필드로 와도 읽는다. 목록은 response.data 또는 data 에 있고, 한 곳이면 배열이 아닐 수 있다고 본다.
+ * 좌표·주소가 없는 항목은 버린다. 키를 받으면 scripts/check-its.sh 로 실제 응답을 확인해 이 함수를 맞춘다.
+ */
+export function normalizeItsCctv(raw: unknown): ItsCctv[] {
+  if (!isRecord(raw)) throw new ProviderResponseError("국가교통정보센터 응답 형식이 올바르지 않습니다.");
+  const container = isRecord(raw.response) ? raw.response : raw;
+  const data = container.data;
+  if (data === undefined || data === null || data === "") return [];
+  const rows = Array.isArray(data) ? data : [data];
+  const out: ItsCctv[] = [];
+  for (const row of rows) {
+    if (!isRecord(row)) continue;
+    const field = (name: string) => row[name] ?? row[name.toUpperCase()];
+    const lng = Number(field("coordx"));
+    const lat = Number(field("coordy"));
+    const url = String(field("cctvurl") ?? "").trim();
+    if (!Number.isFinite(lng) || !Number.isFinite(lat) || !url) continue;
+    out.push({
+      name: String(field("cctvname") ?? "").trim() || "이름 없는 CCTV",
+      lng,
+      lat,
+      url,
+      format: String(field("cctvformat") ?? "").trim(),
+    });
+  }
+  return out;
+}

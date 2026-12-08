@@ -9,6 +9,7 @@ export function mockAdapter() {
     addMarker: vi.fn(),
     removeMarker: vi.fn(),
     fitBounds: vi.fn(),
+    panTo: vi.fn(),
     openPopup: vi.fn(),
     closePopup: vi.fn(),
     getZoom: vi.fn(() => 14),

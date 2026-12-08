@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AppLinks, { type OpenApp } from "@/components/route/AppLinks";
 import CompareBar, { type CompareEntry } from "@/components/route/CompareBar";
+import CctvLayer from "@/components/cctv/CctvLayer";
+import CctvSheet from "@/components/cctv/CctvSheet";
+import CctvToggle from "@/components/cctv/CctvToggle";
 import FuelToggle from "@/components/station/FuelToggle";
 import MapErrorBoundary from "@/components/map/MapErrorBoundary";
 import MapView, { preloadDefaultMap, type CreateAdapter } from "@/components/map/MapView";
@@ -28,12 +31,14 @@ import { keysFor, keysForSelection, useRouteCompare, type RoutesFetcher } from "
 import { useNationalAvg, type AvgPriceFetcher } from "@/lib/price/useNationalAvg";
 import { useNearbyStations, type NearbyFetcher } from "@/lib/station/useNearbyStations";
 import { useStations, type StationsFetcher } from "@/lib/station/useStations";
+import { useCctvs, type CctvFetcher } from "@/lib/cctv/useCctvs";
 import { shortStationName } from "@/lib/station/stationName";
 
 export interface RouteCompareAppProps {
   placeFetcher?: PlaceFetcher;
   routesFetcher?: RoutesFetcher;
   stationsFetcher?: StationsFetcher;
+  cctvFetcher?: CctvFetcher;
   nearbyFetcher?: NearbyFetcher;
   avgFetcher?: AvgPriceFetcher;
   locate?: Locate;
@@ -42,7 +47,7 @@ export interface RouteCompareAppProps {
   openApp?: OpenApp;
 }
 
-export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsFetcher, nearbyFetcher, avgFetcher, locate, reverse, createAdapter, openApp }: RouteCompareAppProps) {
+export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsFetcher, cctvFetcher, nearbyFetcher, avgFetcher, locate, reverse, createAdapter, openApp }: RouteCompareAppProps) {
   const { state, compare, loadOption } = useRouteCompare(routesFetcher);
   const stations = useStations(stationsFetcher);
   const nearby = useNearbyStations(nearbyFetcher);
@@ -81,6 +86,25 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
   const origin = useMemo<LngLat | null>(() => (trip ? [trip.origin.lng, trip.origin.lat] : null), [trip]);
   const destination = useMemo<LngLat | null>(() => (trip ? [trip.destination.lng, trip.destination.lat] : null), [trip]);
   const waypoints = useMemo<LngLat[]>(() => (trip?.waypoints ?? []).map((w) => [w.lng, w.lat]), [trip]);
+  // 경로 CCTV: 지도 오른쪽 위 버튼으로 켜고 끈다. 켜 둔 채 옵션을 바꾸면 보이는 경로로 다시 부른다
+  const [cctvOn, setCctvOn] = useState(false);
+  const [selectedCctv, setSelectedCctv] = useState<string | null>(null);
+  const cctv = useCctvs(shown, cctvOn, cctvFetcher);
+  const cctvs = cctv.state.data?.cctvs;
+  const selectCctv = useCallback(
+    (id: string) => {
+      setSelectedCctv(id);
+      const c = cctvs?.find((x) => x.id === id);
+      if (c) adapter?.panTo(c.position);
+    },
+    [adapter, cctvs],
+  );
+  const cctvSheetOpen = cctvOn && Boolean(selectedCctv);
+  useEffect(() => {
+    // 아래 시트에 지도가 가리지 않게 지도를 화면 위쪽으로 (시트 높이만큼 아래 여백이 생긴 뒤에)
+    if (cctvSheetOpen) mapBox.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  }, [cctvSheetOpen]);
+  const closeCctv = useCallback(() => setSelectedCctv(null), []);
   // 지도·주유소 레이어를 다시 그릴 기준 (경유지가 바뀌어도 새로)
   const tripKey = `${origin}|${waypoints.join(";")}|${destination}`;
 
@@ -306,6 +330,39 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
             waypoints={waypoints}
             createAdapter={createAdapter}
             onAdapter={setAdapter}
+            overlay={
+              <>
+                <CctvToggle
+                  on={cctvOn}
+                  loading={cctv.state.loading}
+                  onToggle={() => {
+                    setCctvOn((v) => !v);
+                    setSelectedCctv(null);
+                  }}
+                />
+                {cctvOn && cctv.state.error && (
+                  <div role="alert" className="absolute top-12 right-2 z-10 flex max-w-[70%] items-center gap-2 rounded-lg bg-white/95 px-2.5 py-1.5 text-[11px] text-red-600 shadow-sm">
+                    <span>{cctv.state.error}</span>
+                    <button type="button" onClick={cctv.retry} className="shrink-0 font-bold text-[#111827] underline">
+                      다시
+                    </button>
+                  </div>
+                )}
+                {cctvOn && cctv.state.data?.partial && (
+                  <div role="status" className="absolute top-12 right-2 z-10 flex max-w-[70%] items-center gap-2 rounded-lg bg-white/95 px-2.5 py-1.5 text-[11px] text-[#4b5563] shadow-sm">
+                    <span>일부 구간은 CCTV 를 확인하지 못했어요</span>
+                    <button type="button" onClick={cctv.retry} className="shrink-0 font-bold text-[#111827] underline">
+                      다시
+                    </button>
+                  </div>
+                )}
+                {cctvOn && cctvs?.length === 0 && !cctv.state.data?.partial && (
+                  <p className="pointer-events-none absolute top-12 right-2 z-10 rounded-lg bg-white/95 px-2.5 py-1.5 text-[11px] text-[#4b5563] shadow-sm">
+                    가는 길에 CCTV 가 없어요 (고속도로·국도만)
+                  </p>
+                )}
+              </>
+            }
           />
         </MapErrorBoundary>
       </div>
@@ -336,6 +393,18 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
             }
           />
         </MapErrorBoundary>
+      )}
+      {adapter && cctvOn && cctvs && (
+        <MapErrorBoundary resetKey={tripKey}>
+          <CctvLayer adapter={adapter} cctvs={cctvs} selectedId={selectedCctv} onSelect={selectCctv} />
+        </MapErrorBoundary>
+      )}
+      {cctvOn && cctvs && selectedCctv && (
+        <>
+          {/* 시트 높이만큼 아래 여백: 지도를 시트 위로 올릴 수 있게 */}
+          <div aria-hidden className="h-[min(70vh,26rem)]" />
+          <CctvSheet cctvs={cctvs} selectedId={selectedCctv} onSelect={selectCctv} onClose={closeCctv} />
+        </>
       )}
       {adapter && data && stationView === "nearby" && nearby.state.data && nearbyAt && (
         <MapErrorBoundary resetKey={tripKey}>
@@ -376,6 +445,7 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
         setSelection(DEFAULT_SELECTION);
         setHighlight(null);
         forgetStations();
+        setSelectedCctv(null);
         compare({ origin, destination, waypoints });
       }}
     />

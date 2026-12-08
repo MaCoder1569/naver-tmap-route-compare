@@ -9,6 +9,7 @@ export const SERVER_ENV_KEYS = [
   "NAVER_MAPS_KEY",
   "TMAP_APP_KEY",
   "OPINET_KEY",
+  "ITS_API_KEY",
 ] as const;
 
 export type ServerEnvKey = (typeof SERVER_ENV_KEYS)[number];
