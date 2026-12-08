@@ -6,21 +6,16 @@ import type { Cctv } from "@/lib/shared/types";
 
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-const cameraSvg = (size: number, color: string) =>
-  `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="#fff" stroke="${color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" ` +
-  `style="filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff)">` +
+const CAMERA_SVG =
+  `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">` +
   `<path d="M3 7h11a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H3z"/><path d="m16 11 5-3v8l-5-3z"/></svg>`;
 
-/**
- * 배경 없이 연한 회색 카메라 아이콘만 (2026-12-08 사용자: "아이콘만, 좀 더 연하게"). 누른 것만 진하게·크게.
- * 누르기 쉽게 바깥 칸은 아이콘보다 크게 둔다(투명).
- */
 export function cctvMarkerHtml(c: Cctv, selected: boolean): string {
-  const box = selected ? 34 : 28;
-  const icon = selected ? cameraSvg(26, "#4b5563") : cameraSvg(20, "#9ca3af");
+  const size = selected ? 34 : 26;
   return (
-    `<div data-cctv="${esc(c.id)}" style="transform:translate(-50%,-50%);width:${box}px;height:${box}px;` +
-    `display:flex;align-items:center;justify-content:center;cursor:pointer">${icon}</div>`
+    `<div data-cctv="${esc(c.id)}" style="transform:translate(-50%,-50%);width:${size}px;height:${size}px;box-sizing:border-box;` +
+    `display:flex;align-items:center;justify-content:center;border-radius:8px;background:${selected ? "#111827" : "#374151"};` +
+    `border:2px solid ${selected ? "#facc15" : "#fff"};box-shadow:0 1px 4px rgba(0,0,0,.35);cursor:pointer">${CAMERA_SVG}</div>`
   );
 }
 
