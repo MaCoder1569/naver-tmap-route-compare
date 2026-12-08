@@ -126,6 +126,9 @@ export class SvgMapAdapter implements MapAdapter {
     this.layout();
   }
 
+  /** 간이 지도는 이동을 지원하지 않는다 (경로 전체가 늘 보인다) */
+  panTo(): void {}
+
   openPopup(position: LngLat, content: HTMLElement): void {
     this.closePopup();
     const el = document.createElement("div");

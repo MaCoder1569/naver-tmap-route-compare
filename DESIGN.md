@@ -50,6 +50,10 @@
   - 지도에 경유지 번호 핀(①②…). 혼잡도 색·고속도로 구간은 경로 좌표 인덱스 기준이라 경유지가 있어도 그대로 맞다.
   - 가는 길 주유소: 경유지에 들렀다 **같은 길로 되돌아오면** 한 주유소 옆을 경로가 반대 방향으로 두 번 지난다. 가장 가까운 선분만 보면 돌아오는 쪽에서 "왼쪽"으로 빠질 수 있어, 가장 가까운 선분에서 못 들르면 50m(`STATION_SEARCH.otherPassToleranceM`) 안의 다른 지나감에서 들를 수 있는지 본다(그때 경로상 위치는 그 지나감 기준).
   - 앱 연결: 네이버는 경유지를 `v1~v5`로 넘긴다. 주유소 "들르기"는 경로상 위치 순서대로 경유지 사이에 넣고, 합쳐서 5개를 넘으면 주유소를 도착지로(그 앞 경유지까지). **TMAP은 URL Scheme 경유지가 없어** 도착지로만 안내한다. 경유지가 있을 때 "TMAP 열기"(결과 화면·주유소 말풍선 모두)을 누르면 "TMAP 앱에는 경유지를 넘길 수 없어 도착지로만 안내돼요" 확인 팝업을 띄우고, 확인이면 열고 취소면 그대로 둔다(2026-11-26 사용자: 화면에 늘 보이던 안내를 누를 때만). 경유지가 없으면 팝업 없이 바로 연다.
+- **F8 경로 CCTV (2026-12-08 사용자, 네이버지도 앱처럼):** 지도 **오른쪽 위 CCTV 버튼**(카메라 아이콘)으로 켜고 끈다. 켜면 보이는 경로(1~2개) 가까이 있는 CCTV 를 지도에 아이콘으로 올리고(경로 색 구분 없이 한 가지 모양), 누르면 화면 아래 시트에서 영상을 바로 본다. 시트: 이름 · 고속도로/국도 · 출발 후 거리 · 지나는 경로, 영상, "실시간이 아니며 수 초~수십 초 늦을 수 있어요 · 출처 국가교통정보센터", ◀ 이전 · n / 전체 · 다음 ▶ (출발지부터 순서, 넘기면 지도도 그 CCTV 로 이동). 주유소 기능은 그대로 둔다.
+  - 데이터: 국가교통정보센터(ITS) 오픈API `cctvInfo` — **고속도로(ex)·국도(its)만**. 시내 도로는 도시교통정보센터(UTIC)가 따로 있어 2단계로 미룬다. 키 `ITS_API_KEY`(서버 전용).
+  - 영상: HTTPS HLS(`cctvType=4`, 가정)를 Safari 는 기본 재생, 그 밖은 `hls.js` 를 누를 때만 불러 재생. http 주소는 https 페이지에서 막히므로 "볼 수 없어요"로 표시. 실패하면 "다시 시도".
+  - 키가 없거나 ITS 가 실패하면 지도 위 버튼 아래에 이유와 "다시" 버튼만 띄운다(가짜 CCTV 를 만들지 않는다). 가는 길에 없으면 "가는 길에 CCTV 가 없어요 (고속도로·국도만)".
 - 후속: 출발시각 예측, 즐겨찾기
 
 ## 3. 아키텍처
@@ -131,6 +135,7 @@ interface RouteStations { provider: Provider; stations: GasStation[] }
 - `GET /api/prices` → `{date, prices: {diesel|gasoline|lpg|premium: {price, diff}}, fetchedAt}` (전국 평균가, 1시간 캐시)
 - `POST /api/stations` `{routes: [{provider, path}], fuel}` → `{routes: RouteStations[], fuel, partial, fetchedAt}` (두 경로가 조회 중심점을 함께 쓰도록 한 요청으로, IP당 분당 5회)
 - `POST /api/stations/nearby` `{center: [lng, lat], fuel}` → `{center, fuel, radiusM, stations: NearbyStation[], fetchedAt}` (주변 보기, 오피넷 1회, 가격 싼 순 최대 10곳, IP당 분당 5회)
+- `POST /api/cctv` `{routes: [{provider, path}]}` → `{cctvs: Cctv[], partial, fetchedAt}` (F8, CCTV 버튼을 켰을 때만, IP당 분당 10회). 알고리즘(3.7). `ITS_API_KEY` 가 없으면 외부 호출 없이 503 `{error: "CCTV 서비스 키가 아직 설정되지 않았어요."}`
 - IP 기준 레이트리밋(분당 10회 비교)으로 유료 과금 폭주 방지
 - 서버 리전(2026-11-27): 외부 API(네이버·TMAP·오피넷)가 모두 국내라 Vercel 함수는 서울(`icn1`)에서 돈다(`vercel.json` `regions`). 기본값(미국 동부 `iad1`)이면 브라우저→서버, 서버→각 API가 모두 태평양을 건너 왕복마다 0.2초 가까이 더 걸린다.
 - 장애 격리(2026-11-26 사용자: "하나 때문에 장애가 번지지 않게, 되는 것만 나오게"): 외부 API마다 실패를 따로 받아 그 부분만 뺀다.
@@ -165,6 +170,12 @@ interface RouteStations { provider: Provider; stations: GasStation[] }
 - 출발이 "현재 위치"면 출발 파라미터를 빼서 앱이 현재 위치를 쓰게 한다. 앱은 자기 기준으로 경로를 다시 찾으므로 선택한 옵션까지 넘기지는 않는다.
 - 앱 미설치 시 스토어 폴백: 안드로이드는 `intent://…#Intent;scheme=…;package=…;end`(카카오톡 등 인앱 브라우저도 처리), iOS는 1.5초 뒤 페이지가 그대로 보이면 App Store로 (M9, `lib/route/deeplink.ts`)
 
+### 3.7 경로 CCTV (`/api/cctv`, F8)
+1. 보이는 경로들이 지나는 0.1° 격자 칸(약 9×11km)을 구한다(`coverCells`, 긴 선분은 칸 절반 간격으로 나눠 빠뜨리지 않음). 칸이 40개를 넘으면 고르게 골라 일부만(`partial`).
+2. 칸마다 ITS `cctvInfo` 를 `type=ex`·`type=its` 로 한 번씩(동시 6, 타임아웃 5초). 칸 경계 상자는 판정 거리만큼 넓혀 경계 근처 CCTV 도 잡는다. 결과는 칸 단위로 서버 메모리에 5분 캐시해 다른 검색과 나눠 쓴다(영상 주소에 시간 제한 토큰이 있을 수 있어 짧게, 가정).
+3. 경로에서 100m 안의 CCTV 만 남기고(반대 차로·옆 도로가 섞일 수 있음), 좌표·이름으로 중복을 없앤 뒤 처음 걸리는 경로의 출발지부터 거리순으로 정렬. 일부 칸이 실패하면 `partial`, 모두 실패하면 오류.
+- 수치는 `lib/shared/config.ts` `CCTV_SEARCH` 한 곳, 응답 정규화는 `normalizeItsCctv`(필드 `cctvname`·`cctvurl`·`cctvformat`·`coordx`·`coordy`, 대문자 필드도 허용). **모두 공개 문서 기준 가정이며 실제 응답 미확인**(8장).
+
 ## 4. 화면 구성 (모바일 우선)
 앱 이름은 **NaviDuo**(2026-11-26 사용자, NaviView에서 변경, 파비콘 `app/icon.svg`·`app/apple-icon.png`도 같은 두 갈래 길 로고). 화면 맨 위에 작은 로고형 제목(두 갈래 길 아이콘 + 이름), 브라우저 탭 제목·메타도 같은 이름(`lib/shared/brand.ts`). 비교 버튼 문구는 "검색". 맨 위 제목을 누르면 페이지를 새로 불러 처음 화면으로 돌아간다(2026-11-26 사용자). 지도 위 서행·정체 범례는 뺐다(덧칠은 유지, 2026-11-26 사용자). 네이버 혼잡도도 지도에 칠하고(2026-11-27 사용자), 네이버 경로가 보이면 지도 안 왼쪽 위에 검은 글씨로 "네이버지도 혼잡도는 정확하지 않음"을 띄운다(지도 위 굵은 안내 문구는 중복이라 뺐다, 2026-11-26 사용자). 앱 버튼 문구는 "…열기". 첫 화면을 여는 동안 네이버 지도 SDK를 미리 받아 첫 검색 때 지도가 늦게 뜨지 않게 한다(2026-11-26). 결과 화면 순서: 카드 → 앱 연결 → 옵션 → 전국 평균 + 주유소 보기(한 줄) → (주유소 보기를 누르면) 유종(경유로 시작)·TOP5/전체/주변·목록 → **지도(맨 아래)**. 모바일에서 스크롤하다 지도에 걸려 못 내려가는 문제 때문(2026-11-26 사용자).
 ```
@@ -197,26 +208,28 @@ interface RouteStations { provider: Provider; stations: GasStation[] }
 ```
 app/
   page.tsx, layout.tsx
-  api/{places,reverse,routes,stations,stations/nearby,prices}/route.ts
+  api/{places,reverse,routes,stations,stations/nearby,prices,cctv}/route.ts
 lib/
   shared/    # 화면·서버 공통: types(공통 모델), config(검증 전 상수), brand, geo(KATEC 변환·샘플링·거리)
   server/    # 서버 전용: env(키), cache, rateLimit, normalize(공급사 응답 → 공통 모델)
-    providers/   # 외부 API 클라이언트: naver, tmap, tmapPois, tmapReverse, opinet, http, fixtures
+    providers/   # 외부 API 클라이언트: naver, tmap, tmapPois, tmapReverse, opinet, its, http, fixtures
   route/     # 경로: routeOptions(옵션 매핑, 유일한 출처), routeRequest, routeService, routeFormat, deeplink, useRouteCompare
   station/   # 주유소: stationService, stationRequest, stationView, stationName, nearbyService, useStations, useNearbyStations
   place/     # 장소: placeService, reverseService, reverseGeocodeClient, location, usePlaceSearch
   price/     # 전국 평균 유가: avgPriceService, nationalAvg, useNationalAvg
+  cctv/      # 경로 CCTV: cctvService, cctvRequest, cctvView, useCctvs
 components/
   RouteCompareApp.tsx   # 화면 전체를 묶는 최상위 컴포넌트
   common/    # BrandTitle, SectionBoundary, ShowMoreButton
   route/     # RouteForm, CompareBar, RouteCard, OptionButtons, AppLinks
   station/   # StationLayer, StationPopup, StationSheet, StationViewToggle, FuelToggle, NearbyLayer, NearbySheet
   price/     # NationalAvgBar
+  cctv/      # CctvToggle(지도 오른쪽 위), CctvLayer, CctvSheet, CctvPlayer
   map/       # MapView, MapAdapter(지도 SDK 추상화), NaverMapAdapter, SvgMapAdapter, MapErrorBoundary
-tests/       # lib·components 와 같은 이름의 폴더로 나눔 (shared, server, route, station, place, price, map, app), helpers/
+tests/       # lib·components 와 같은 이름의 폴더로 나눔 (shared, server, route, station, place, price, cctv, map, app), helpers/
 ```
 
-규칙: 기능(경로·주유소·장소·유가)별로 폴더를 나누고, 여러 기능이 같이 쓰는 것은 `shared/`, API 키를 쓰거나 서버에서만 도는 것은 `server/`에 둔다. 각 기능 폴더 안에서 `*Service`·`*Request`는 Route Handler에서 쓰는 서버 쪽, `use*`·`*Client`·`*View`·`*Format`은 화면 쪽이다.
+규칙: 기능(경로·주유소·장소·유가·CCTV)별로 폴더를 나누고, 여러 기능이 같이 쓰는 것은 `shared/`, API 키를 쓰거나 서버에서만 도는 것은 `server/`에 둔다. 각 기능 폴더 안에서 `*Service`·`*Request`는 Route Handler에서 쓰는 서버 쪽, `use*`·`*Client`·`*View`·`*Format`은 화면 쪽이다.
 
 ## 6. 비용·호출량 (비교 1회 기준)
 - 첫 화면: 네이버 Directions 1(3옵션 묶음) + TMAP 경로 1, 이후 옵션 버튼 클릭마다 최대 각 1건. 오피넷은 "주유소 보기" 1회에 최대 12건(서울 시내 비교는 3~4건, 10분 캐시)
@@ -248,10 +261,12 @@ tests/       # lib·components 와 같은 이름의 폴더로 나눔 (shared, se
 - [x] 네이버 구간 혼잡도: `route.<option>[0].section[]` 의 `pointIndex`·`pointCount`·`congestion`(1 원활·2 서행 실응답 확인, 3 혼잡은 문서 기준). section 은 주요 도로 몇 개뿐이라 나머지는 정보 없음 (2026-11-26). 도로 하나(수 km)에 값 하나라 앱의 세밀한 혼잡도와 다르게 보인다(사용자 확인, API 한계) → 2026-11-26 지도에서 뺐다가 2026-11-27 사용자 요청으로 "네이버지도 혼잡도는 정확하지 않음" 안내와 함께 다시 칠함. Directions 15도 같은 section 구조라 대안 없음
 - [x] TMAP 구간 혼잡도(배포본에서 앱과 일치 확인, 2026-11-26): 요청 `trafficInfo: "Y"` → LineString `geometry.traffic` `[시작, 끝, 혼잡도(0~4), 속도]` 는 문서 기준. 키가 있는 환경에서 `scripts/check-tmap.sh` 로 실응답 확인·픽스처 갱신 필요. 값이 없으면 혼잡도 없이 그린다
 - 소요 시간이 앱과 1~2분 다를 수 있음: API(Directions 5·TMAP 경로)는 앱과 탐색 엔진·교통 반영 시점이 달라 생기는 차이. 경로가 같아도 맞출 파라미터가 없다(출발 시각 지정 파라미터 없음). 표시는 초→분 반올림
-- [ ] 약관: 네이버 지도 위 TMAP 경로 표시, 유가 데이터 표시·캐싱 허용 범위
+- [ ] 약관: 네이버 지도 위 TMAP 경로 표시, 유가 데이터 표시·캐싱 허용 범위, ITS CCTV 영상 표시(출처 표기)
+- [ ] ITS CCTV (`ENDPOINTS.itsCctv`·`CCTV_SEARCH`, 2026-12-08 공개 문서 기준 가정): 엔드포인트 `https://openapi.its.go.kr:9443/cctvInfo`, 파라미터 `apiKey`·`type`(ex/its)·`cctvType`(4 = HTTPS 실시간)·`minX`/`maxX`(경도)·`minY`/`maxY`(위도)·`getType=json`, 응답 `response.data[]` 의 `cctvname`·`cctvurl`·`cctvformat`·`coordx`·`coordy`, 하루 호출 한도, 영상 주소 유효 시간. 키 발급 후 `bash scripts/check-its.sh`(·`TYPE=its`)로 실응답을 `fixtures/its/` 에 저장하고 정규화 테스트를 그 픽스처로 바꾼다. 이 개발 환경에서는 ITS 호스트가 막혀 확인하지 못했다
 - [ ] TMAP URL Scheme / 네이버 경유지 파라미터 실기기 검증
 - [x] 경유지 포함 경로 실응답 (2026-11-26, 헬리오시티→원주역→단양역→안동역, `fixtures/*/*helio-wonju-danyang-andong*`): 네이버 `waypoints=lng,lat|lng,lat` → path 한 줄, `summary.waypoints[].pointIndex`, guide type 87 = 경유지. TMAP `passList=x,y_x,y` → pointType `B1`·`B2` = 경유지. **TMAP은 도착(E) 뒤에 index 없는 "경유지와 연결된 가상의 라인"(경유지 좌표 → 도로 위 점)을 LineString 으로 덧붙여 보내므로 정규화에서 뺀다**(안 빼면 지도에 도착지→경유지 직선이 생겼다, 사용자 제보)
 
 ## 9. 검증 계획
 - 각 API curl → `/api/routes`로 서울역→강남역 두 결과 확인
   → `/api/stations`가 경로 500m 내 주유소만 반환하는지 지도에서 확인 → 실기기 딥링크 확인.
+- CCTV(F8): 키 발급 후 서울역→수원역(경부고속도로)으로 CCTV 버튼 → 경로 위 아이콘 → 영상 재생(iOS Safari·안드로이드 Chrome) 확인.

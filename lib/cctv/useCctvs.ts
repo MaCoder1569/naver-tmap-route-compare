@@ -1,0 +1,95 @@
+"use client";
+/**
+ * 경로 CCTV: 지도 오른쪽 위 버튼을 켰을 때만 /api/cctv 를 부른다.
+ * 켜 둔 채 옵션을 바꾸면 보이는 경로로 다시 부르고, 받아 둔 결과는 경로마다 재사용한다.
+ */
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { CctvResponse } from "@/lib/cctv/cctvService";
+import type { LngLat, Provider } from "@/lib/shared/types";
+
+export interface CctvBody {
+  routes: { provider: Provider; path: LngLat[] }[];
+}
+export type CctvFetcher = (body: CctvBody, signal: AbortSignal) => Promise<CctvResponse>;
+
+export const fetchCctvs: CctvFetcher = async (body, signal) => {
+  const res = await fetch("/api/cctv", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal,
+  });
+  const json = (await res.json().catch(() => ({}))) as Partial<CctvResponse> & { error?: string };
+  if (!res.ok) throw new Error(json.error ?? `CCTV 를 불러오지 못했어요. (${res.status})`);
+  if (!Array.isArray(json.cctvs)) throw new Error("CCTV 응답 형식이 올바르지 않아요.");
+  return json as CctvResponse;
+};
+
+const pathIds = new WeakMap<LngLat[], number>();
+let nextPathId = 0;
+/** 같은 경로 결과 객체면 같은 키 */
+export function cctvKey(routes: CctvBody["routes"]): string {
+  return routes
+    .map((r) => {
+      let id = pathIds.get(r.path);
+      if (id === undefined) pathIds.set(r.path, (id = ++nextPathId));
+      return `${r.provider}:${id}`;
+    })
+    .join(",");
+}
+
+type Entry = { data: CctvResponse } | { error: string };
+
+export interface CctvState {
+  loading: boolean;
+  data: CctvResponse | null;
+  error: string | null;
+}
+
+export function useCctvs(routes: CctvBody["routes"], enabled: boolean, fetcher: CctvFetcher = fetchCctvs) {
+  const key = enabled && routes.length > 0 ? cctvKey(routes) : null;
+  const [entries, setEntries] = useState<Record<string, Entry>>({});
+  const [attempt, setAttempt] = useState(0);
+  // 이미 받았거나 실패한 키 (효과에서 다시 부르지 않게)
+  const settled = useRef(new Set<string>());
+  const latest = useRef(routes);
+  useEffect(() => {
+    latest.current = routes;
+  });
+
+  useEffect(() => {
+    if (!key || settled.current.has(key)) return;
+    const controller = new AbortController();
+    fetcher({ routes: latest.current.map((r) => ({ provider: r.provider, path: r.path })) }, controller.signal)
+      .then((data): Entry => ({ data }))
+      .catch((e: unknown): Entry | null =>
+        controller.signal.aborted ? null : { error: e instanceof Error ? e.message : "CCTV 를 불러오지 못했어요." },
+      )
+      .then((entry) => {
+        if (!entry || controller.signal.aborted) return;
+        settled.current.add(key);
+        setEntries((prev) => ({ ...prev, [key]: entry }));
+      });
+    return () => controller.abort();
+  }, [key, fetcher, attempt]);
+
+  /** 실패한 결과를 버리고 다시 부른다 */
+  const retry = useCallback(() => {
+    if (!key) return;
+    settled.current.delete(key);
+    setEntries((prev) => {
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+    setAttempt((n) => n + 1);
+  }, [key]);
+
+  const entry = key ? entries[key] : undefined;
+  const state: CctvState = {
+    loading: Boolean(key) && !entry,
+    data: entry && "data" in entry ? entry.data : null,
+    error: entry && "error" in entry ? entry.error : null,
+  };
+  return { state, retry };
+}

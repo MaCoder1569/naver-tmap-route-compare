@@ -70,3 +70,21 @@ export interface RouteStations {
   provider: Provider;
   stations: GasStation[];
 }
+
+/** 도로 CCTV (국가교통정보센터). 영상은 실시간이 아니며 수 초~수십 초 늦을 수 있다 */
+export interface Cctv {
+  /** 좌표·이름으로 만든 id (ITS 응답에 고유 id 가 없다고 가정) */
+  id: string;
+  name: string;
+  position: LngLat;
+  /** ex = 고속도로, its = 국도 */
+  roadType: "ex" | "its";
+  /** 영상 주소 (HLS m3u8 또는 동영상·사진 주소) */
+  streamUrl: string;
+  /** ITS cctvformat 원문 (예: "HLS") — 화면에서 재생 방식을 고르는 데만 쓴다 */
+  format: string;
+  /** 이 CCTV 가 가는 길에 있는 경로 */
+  providers: Provider[];
+  /** 정렬 기준: 처음 걸리는 경로의 출발지부터 거리 (m) */
+  distAlongRouteM: number;
+}

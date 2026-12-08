@@ -8,7 +8,7 @@ import type { FuelType, LngLat, PathSpan, Provider } from "@/lib/shared/types";
 const MAX_ROUTES = 2;
 const MAX_POINTS = 20_000;
 
-function parsePath(v: unknown): LngLat[] {
+export function parsePath(v: unknown): LngLat[] {
   if (!Array.isArray(v) || v.length < 2 || v.length > MAX_POINTS) {
     throw new BadRequestError(`path 는 좌표 2~${MAX_POINTS}개 배열이어야 합니다.`);
   }

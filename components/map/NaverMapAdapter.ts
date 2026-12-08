@@ -252,6 +252,10 @@ export class NaverMapAdapter implements MapAdapter {
     }, undefined);
   }
 
+  panTo(position: LngLat): void {
+    this.guard(() => this.map.panTo(this.latLng(position)), undefined);
+  }
+
   openPopup(position: LngLat, content: HTMLElement): void {
     this.closePopup();
     this.guard(() => {

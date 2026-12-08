@@ -2,7 +2,7 @@
 /**
  * 두 경로를 한 지도에 겹쳐 그린다 (DESIGN F4). 지도 SDK 는 MapAdapter 로만 다룬다.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { MapAdapter, RouteStyle } from "@/components/map/MapAdapter";
 import { PROVIDER_COLORS, ROUTE_LINE, TRAFFIC } from "@/lib/shared/config";
 import type { LngLat, Provider, RouteResult } from "@/lib/shared/types";
@@ -112,6 +112,8 @@ export interface MapViewProps {
   /** 지도가 준비되면 (주유소 마커 등 다른 레이어용) */
   onAdapter?: (adapter: MapAdapter | null) => void;
   className?: string;
+  /** 지도 위에 얹을 버튼 등 (예: 오른쪽 위 CCTV 켜기) */
+  overlay?: ReactNode;
 }
 
 export default function MapView({
@@ -123,6 +125,7 @@ export default function MapView({
   createAdapter = createDefaultAdapter,
   onAdapter,
   className = "",
+  overlay,
 }: MapViewProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [adapter, setAdapter] = useState<MapAdapter | null>(null);
@@ -230,8 +233,9 @@ export default function MapView({
   const trafficNote = routes.map((r) => TRAFFIC.note[r.provider]).find(Boolean);
 
   return (
-    <div className={`relative overflow-hidden rounded-2xl bg-[#eef2f5] ${className}`}>
-      <div ref={ref} className="absolute inset-0" data-testid="map" />
+    // isolate: 마커 z-index 가 지도 밖(아래 시트 등)으로 새지 않게. 지도 칸도 따로 묶어 위 버튼이 마커에 가리지 않게
+    <div className={`relative isolate overflow-hidden rounded-2xl bg-[#eef2f5] ${className}`}>
+      <div ref={ref} className="absolute inset-0 isolate" data-testid="map" />
       {trafficNote && (
         <p
           className="pointer-events-none absolute top-2 left-2 rounded-full bg-white/90 px-2.5 py-1 text-[11px] text-black shadow-sm"
@@ -240,6 +244,7 @@ export default function MapView({
           {trafficNote}
         </p>
       )}
+      {overlay}
       {notice && (
         <p className="pointer-events-none absolute right-2 bottom-2 left-2 rounded-lg bg-white/85 px-2 py-1 text-[11px] text-[#4b5563]">{notice}</p>
       )}
