@@ -348,7 +348,15 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
                     </button>
                   </div>
                 )}
-                {cctvOn && cctvs?.length === 0 && (
+                {cctvOn && cctv.state.data?.partial && (
+                  <div role="status" className="absolute top-12 right-2 z-10 flex max-w-[70%] items-center gap-2 rounded-lg bg-white/95 px-2.5 py-1.5 text-[11px] text-[#4b5563] shadow-sm">
+                    <span>일부 구간은 CCTV 를 확인하지 못했어요</span>
+                    <button type="button" onClick={cctv.retry} className="shrink-0 font-bold text-[#111827] underline">
+                      다시
+                    </button>
+                  </div>
+                )}
+                {cctvOn && cctvs?.length === 0 && !cctv.state.data?.partial && (
                   <p className="pointer-events-none absolute top-12 right-2 z-10 rounded-lg bg-white/95 px-2.5 py-1.5 text-[11px] text-[#4b5563] shadow-sm">
                     가는 길에 CCTV 가 없어요 (고속도로·국도만)
                   </p>

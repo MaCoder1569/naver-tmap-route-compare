@@ -24,7 +24,11 @@ export interface CctvResponse {
   fetchedAt: string;
 }
 
-/** 경로들이 지나는 격자 칸 [cx, cy] (중복 없이, 경로 순서대로). 긴 선분은 칸 크기 절반 간격으로 나눠 본다 */
+/**
+ * 경로들이 지나는 격자 칸 [cx, cy] (중복 없이, 경로 순서대로).
+ * 선분이 칸 경계(경도·위도 선)를 넘는 지점을 모두 구해 그 사이마다 칸을 넣는다. 표본 점만 보면 대각선 선분이
+ * 모서리를 스치는 칸을 빠뜨린다 (2026-12-08 Codex 리뷰)
+ */
 export function coverCells(paths: LngLat[][], cellDeg: number = CCTV_SEARCH.cellDeg): [number, number][] {
   const seen = new Set<string>();
   const out: [number, number][] = [];
@@ -35,13 +39,26 @@ export function coverCells(paths: LngLat[][], cellDeg: number = CCTV_SEARCH.cell
     seen.add(k);
     out.push(c);
   };
+  /** a→b 에서 좌표 한 축이 칸 경계를 넘는 t (0<t<1) */
+  const crossings = (a: number, b: number): number[] => {
+    if (a === b) return [];
+    const lo = Math.min(a, b);
+    const hi = Math.max(a, b);
+    const out: number[] = [];
+    for (let k = Math.floor(lo / cellDeg) + 1; k * cellDeg < hi; k++) out.push((k * cellDeg - a) / (b - a));
+    return out;
+  };
   for (const path of paths) {
     path.forEach((p, i) => {
       add(p);
       const next = path[i + 1];
       if (!next) return;
-      const steps = Math.ceil(Math.max(Math.abs(next[0] - p[0]), Math.abs(next[1] - p[1])) / (cellDeg / 2));
-      for (let k = 1; k < steps; k++) add([p[0] + ((next[0] - p[0]) * k) / steps, p[1] + ((next[1] - p[1]) * k) / steps]);
+      const ts = [0, ...crossings(p[0], next[0]), ...crossings(p[1], next[1]), 1].sort((x, y) => x - y);
+      for (let k = 0; k < ts.length - 1; k++) {
+        const t = (ts[k] + ts[k + 1]) / 2;
+        add([p[0] + (next[0] - p[0]) * t, p[1] + (next[1] - p[1]) * t]);
+      }
+      add(next);
     });
   }
   return out;

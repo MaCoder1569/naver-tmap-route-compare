@@ -37,7 +37,7 @@ export default function CctvSheet({ cctvs, selectedId, onSelect, onClose }: Cctv
     <section
       role="dialog"
       aria-label="CCTV 영상"
-      className="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-w-xl flex-col gap-2 rounded-t-2xl bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[0_-4px_24px_rgba(0,0,0,0.18)]"
+      className="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[90dvh] max-w-xl flex-col gap-2 overflow-y-auto rounded-t-2xl bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[0_-4px_24px_rgba(0,0,0,0.18)]"
     >
       <div className="flex items-start gap-2">
         <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#374151] text-white">
@@ -61,7 +61,10 @@ export default function CctvSheet({ cctvs, selectedId, onSelect, onClose }: Cctv
           ×
         </button>
       </div>
-      <CctvPlayer key={cctv.id} cctv={cctv} />
+      {/* 가로 모드처럼 낮은 화면에서도 닫기 버튼이 보이게 영상 높이를 화면의 40% 로 제한 */}
+      <div className="mx-auto w-full max-w-[calc(40dvh*16/9)] shrink-0">
+        <CctvPlayer key={cctv.id} cctv={cctv} />
+      </div>
       <p className="text-[11px] text-[#6b7280]">
         {CCTV_DELAY_NOTE} · 출처 {CCTV_SOURCE}
       </p>

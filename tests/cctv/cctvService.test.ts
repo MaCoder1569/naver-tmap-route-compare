@@ -52,6 +52,11 @@ describe("조회 칸", () => {
     expect(new Set(cells.map((c) => c[1]))).toEqual(new Set([375]));
   });
 
+  it("대각선 선분이 모서리를 지나는 칸도 넣는다 (Codex 리뷰 예)", () => {
+    const keys = coverCells([[[127.08, 37.59], [127.16, 37.61]]], 0.1).map((c) => c.join(","));
+    expect(keys.sort()).toEqual(["1270,375", "1271,375", "1271,376"]);
+  });
+
   it("두 경로가 같은 칸을 지나면 한 번만", () => {
     expect(coverCells([path, path], 0.1)).toHaveLength(coverCells([path], 0.1).length);
   });

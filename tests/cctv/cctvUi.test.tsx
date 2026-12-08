@@ -94,6 +94,21 @@ describe("경로 CCTV", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("일부 구간만 불러왔으면 없다고 단정하지 않고 다시 부를 수 있다", async () => {
+    const fetcher = vi
+      .fn<CctvFetcher>()
+      .mockResolvedValueOnce({ ...ok, cctvs: [], partial: true })
+      .mockResolvedValueOnce({ ...ok, partial: false });
+    const { adapter } = await setup(fetcher);
+    fireEvent.click(screen.getByRole("button", { name: "CCTV 보기" }));
+    expect((await screen.findByRole("status")).textContent).toContain("일부 구간은");
+    expect(screen.queryByText(/가는 길에 CCTV 가 없어요/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "다시" }));
+    await waitFor(() => expect(cctvMarkers(adapter.addMarker.mock.calls)).toHaveLength(3));
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText(/일부 구간은/)).toBeNull();
+  });
+
   it("키가 없는 등 실패하면 지도 위에 이유와 다시 버튼", async () => {
     const fetcher = vi
       .fn<CctvFetcher>()
