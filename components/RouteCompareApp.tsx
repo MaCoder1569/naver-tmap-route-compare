@@ -335,7 +335,6 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
                 <CctvToggle
                   on={cctvOn}
                   loading={cctv.state.loading}
-                  count={cctvs?.length}
                   onToggle={() => {
                     setCctvOn((v) => !v);
                     setSelectedCctv(null);

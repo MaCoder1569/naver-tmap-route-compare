@@ -4,8 +4,6 @@
 export interface CctvToggleProps {
   on: boolean;
   loading: boolean;
-  /** 켜져 있고 불러온 개수 */
-  count?: number;
   onToggle: () => void;
 }
 
@@ -18,24 +16,23 @@ export function CameraIcon({ className = "" }: { className?: string }) {
   );
 }
 
-export default function CctvToggle({ on, loading, count, onToggle }: CctvToggleProps) {
+/** 글자 없이 연한 카메라 아이콘만 (2026-12-08 사용자). 켜지면 아이콘만 진해지고 옅은 테두리 */
+export default function CctvToggle({ on, loading, onToggle }: CctvToggleProps) {
   return (
     <button
       type="button"
       aria-pressed={on}
       aria-label={on ? "CCTV 끄기" : "CCTV 보기"}
       onClick={onToggle}
-      className={`absolute top-2 right-2 z-10 flex h-9 items-center gap-1 rounded-full px-3 text-xs font-bold shadow-md ${
-        on ? "bg-[#111827] text-white" : "bg-white text-[#111827]"
+      className={`absolute top-2 right-2 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 shadow-sm ${
+        on ? "text-[#374151] ring-1 ring-[#d1d5db]" : "text-[#9ca3af]"
       }`}
     >
       {loading ? (
         <span aria-hidden className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
       ) : (
-        <CameraIcon className="h-4 w-4" />
+        <CameraIcon className="h-5 w-5" />
       )}
-      CCTV
-      {on && count !== undefined && !loading && <span className="tabular-nums opacity-80">{count}</span>}
     </button>
   );
 }
