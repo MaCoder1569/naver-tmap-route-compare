@@ -35,9 +35,9 @@ function teardrop(w: number, color: string, label: string, fontPx: number): stri
 }
 
 export const endpointPinHtml = (kind: "origin" | "destination") =>
-  teardrop(38, PIN_COLORS[kind], kind === "origin" ? "출발" : "도착", 12);
+  teardrop(32, PIN_COLORS[kind], kind === "origin" ? "출발" : "도착", 10.5);
 
-export const waypointPinHtml = (n: number) => teardrop(26, PIN_COLORS.waypoint, String(n), 12);
+export const waypointPinHtml = (n: number) => teardrop(24, PIN_COLORS.waypoint, String(n), 11);
 
 export const MY_LOCATION_COLOR = "#2563eb";
 
