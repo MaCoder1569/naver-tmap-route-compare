@@ -1,26 +1,33 @@
 "use client";
-/** CCTV 아이콘을 지도에 올린다 (MapAdapter 만 사용). 경로 색 구분 없이 한 가지 모양 */
+/**
+ * CCTV 아이콘을 지도에 올린다 (MapAdapter 만 사용). 경로 색 구분 없이 한 가지 모양.
+ * 2026-12-09 사용자: 네이버지도 앱처럼 박스 없는 작은 회색 카메라. 무엇을 띄울지는 useVisibleCctvs 가 고른다
+ */
 import { useEffect, useRef } from "react";
 import type { MapAdapter } from "@/components/map/MapAdapter";
 import type { Cctv } from "@/lib/shared/types";
 
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-const CAMERA_SVG =
-  `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">` +
-  `<path d="M3 7h11a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H3z"/><path d="m16 11 5-3v8l-5-3z"/></svg>`;
+/** 흰 테두리를 두른 채운 카메라 (배경 상자 없음) */
+const cameraSvg = (size: number, fill: string) =>
+  `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="${fill}" stroke="#fff" stroke-width="1.6" stroke-linejoin="round" paint-order="stroke">` +
+  `<path d="M2.5 7.5A1.5 1.5 0 0 1 4 6h10a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 14 18H4a1.5 1.5 0 0 1-1.5-1.5z"/>` +
+  `<path d="m15.5 10.5 6-3.5v10l-6-3.5z"/></svg>`;
 
 export function cctvMarkerHtml(c: Cctv, selected: boolean): string {
-  const size = selected ? 34 : 26;
+  // 누르기 쉽게 겉 상자는 28px 로 두고 아이콘만 작게
+  const icon = selected ? 26 : 17;
   return (
-    `<div data-cctv="${esc(c.id)}" style="transform:translate(-50%,-50%);width:${size}px;height:${size}px;box-sizing:border-box;` +
-    `display:flex;align-items:center;justify-content:center;border-radius:8px;background:${selected ? "#111827" : "#374151"};` +
-    `border:2px solid ${selected ? "#facc15" : "#fff"};box-shadow:0 1px 4px rgba(0,0,0,.35);cursor:pointer">${CAMERA_SVG}</div>`
+    `<div data-cctv="${esc(c.id)}" style="transform:translate(-50%,-50%);width:28px;height:28px;` +
+    `display:flex;align-items:center;justify-content:center;cursor:pointer;filter:drop-shadow(0 0 1px rgba(0,0,0,.35))">` +
+    `${cameraSvg(icon, selected ? "#111827" : "#8b95a1")}</div>`
   );
 }
 
 export interface CctvLayerProps {
   adapter: MapAdapter;
+  /** 지도에 띄울 CCTV (useVisibleCctvs 로 고른 것) */
   cctvs: Cctv[];
   selectedId: string | null;
   onSelect: (id: string) => void;

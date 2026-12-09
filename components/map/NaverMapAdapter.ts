@@ -276,6 +276,10 @@ export class NaverMapAdapter implements MapAdapter {
     this.guard(() => popup?.close(), undefined);
   }
 
+  get zoomOffset(): number {
+    return this.zoomShift;
+  }
+
   getZoom(): number {
     return this.guard(() => this.map.getZoom() as number, 13);
   }
