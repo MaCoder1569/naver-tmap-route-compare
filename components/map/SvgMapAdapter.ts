@@ -144,8 +144,17 @@ export class SvgMapAdapter implements MapAdapter {
     this.popup = null;
   }
 
+  /** 맞춘 경계의 축척을 웹 지도 줌 값으로 (CCTV 처럼 줌에 따라 개수를 줄이는 표시용). 경계 전이면 14 */
   getZoom(): number {
-    return 14;
+    const proj = this.project();
+    if (!proj || !this.view) return 14;
+    const [[minLng, minLat], [, maxLat]] = this.view.bounds;
+    const lat = (minLat + maxLat) / 2;
+    // 위도 0.01° 가 화면에서 몇 px 인지 → 1px 당 m → 줌
+    const px = Math.abs(proj([minLng, lat])[1] - proj([minLng, lat + 0.01])[1]);
+    if (!(px > 0)) return 14;
+    const mPerPx = (0.01 * 111_320) / px;
+    return Math.log2((156_543.03392 * Math.cos((lat * Math.PI) / 180)) / mPerPx);
   }
 
   onZoomChange(): () => void {

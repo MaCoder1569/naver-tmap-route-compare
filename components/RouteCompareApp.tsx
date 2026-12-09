@@ -396,7 +396,7 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
       )}
       {adapter && cctvOn && cctvs && (
         <MapErrorBoundary resetKey={tripKey}>
-          <CctvLayer adapter={adapter} cctvs={cctvs} selectedId={selectedCctv} onSelect={selectCctv} />
+          <CctvLayer adapter={adapter} cctvs={cctvs} routes={shown} selectedId={selectedCctv} onSelect={selectCctv} />
         </MapErrorBoundary>
       )}
       {cctvOn && cctvs && selectedCctv && (

@@ -10,6 +10,7 @@ import type { CctvFetcher } from "@/lib/cctv/useCctvs";
 import type { Cctv, Place } from "@/lib/shared/types";
 import type { RoutesFetcher } from "@/lib/route/useRouteCompare";
 import { mockAdapter } from "../helpers/mockAdapter";
+import { congestedCctvIds, visibleCctvs } from "@/lib/cctv/cctvView";
 
 afterEach(cleanup);
 
@@ -21,10 +22,11 @@ const seoul: Place = { id: "s", name: "서울역", address: "", lng: 126.9707, l
 const gangnam: Place = { id: "g", name: "강남역", address: "", lng: 127.028, lat: 37.498 };
 
 // 화면 테스트용 공통 모델 값 (서버 응답 정규화 뒤 모양. ITS 원본 응답이 아니다)
+// 서로 떨어진 곳에 둔다 (가까우면 지도에서 하나만 띄운다, visibleCctvs)
 const cam = (id: string, along: number): Cctv => ({
   id,
   name: `${id} CCTV`,
-  position: naver[0].path[10],
+  position: naver[0].path[Math.floor((naver[0].path.length - 1) * (along / 8000))],
   roadType: "its",
   streamUrl: `https://example.invalid/${id}.m3u8`,
   format: "HLS",
@@ -86,7 +88,7 @@ describe("경로 CCTV", () => {
     expect(sheet.textContent).toContain("2 / 3");
     expect(sheet.textContent).toContain("실시간이 아니며");
     expect(sheet.textContent).toContain("국가교통정보센터");
-    expect(adapter.panTo).toHaveBeenCalledWith(naver[0].path[10]);
+    expect(adapter.panTo).toHaveBeenCalledWith(ok.cctvs[1].position);
     fireEvent.click(screen.getByRole("button", { name: "다음 ▶" }));
     expect(screen.getByRole("dialog").textContent).toContain("서초 CCTV");
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "다음 ▶" }).disabled).toBe(true);
@@ -120,5 +122,31 @@ describe("경로 CCTV", () => {
     fireEvent.click(screen.getByRole("button", { name: "다시" }));
     expect(await screen.findByText(/가는 길에 CCTV 가 없어요/)).toBeDefined();
     expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("지도에 띄울 CCTV 고르기 (visibleCctvs)", () => {
+  // 동서로 곧은 경로 위 1km 간격 CCTV 9곳 (위도 37.5, 경도 0.0113° ≈ 1km)
+  const path: [number, number][] = Array.from({ length: 9 }, (_, i) => [127 + i * 0.0113, 37.5]);
+  const cams: Cctv[] = path.map((p, i) => ({ ...cam(`c${i}`, i * 1000), position: p, providers: ["tmap"] }));
+
+  it("축소하면 듬성듬성, 확대하면 전부", () => {
+    // 줌 10: 40px ≈ 4.9km → 0·5km 만
+    expect(visibleCctvs(cams, { zoom: 10, congested: new Set() }).map((c) => c.id)).toEqual(["c0", "c5"]);
+    // 줌 15: 40px ≈ 150m → 모두
+    expect(visibleCctvs(cams, { zoom: 15, congested: new Set() })).toHaveLength(9);
+  });
+
+  it("서행·정체 구간은 모두 띄우고, 고른 것은 늘 띄운다", () => {
+    const routes = [{ provider: "tmap" as const, path, traffic: [{ from: 2, to: 5, level: "jam" as const }] }];
+    const congested = congestedCctvIds(cams, routes);
+    expect([...congested].sort()).toEqual(["c2", "c3", "c4", "c5"]);
+    const ids = visibleCctvs(cams, { zoom: 10, congested, selectedId: "c8" }).map((c) => c.id);
+    expect(ids).toEqual(["c2", "c3", "c4", "c5", "c8"]);
+  });
+
+  it("그 경로에 없는 CCTV 는 그 경로 혼잡도로 판정하지 않는다", () => {
+    const routes = [{ provider: "naver" as const, path, traffic: [{ from: 0, to: 8, level: "slow" as const }] }];
+    expect(congestedCctvIds(cams, routes).size).toBe(0);
   });
 });
