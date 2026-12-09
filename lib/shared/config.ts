@@ -254,7 +254,11 @@ export const ROUTE_LINE = {
    * 실시간 교통(TrafficLayer)을 켰을 때: 경로 선이 도로 교통 색을 덮지 않게 가늘게 그리고,
    * 경로 위 혼잡도 덧칠은 뺀다. 선 양옆으로 도로 교통 색이 테두리처럼 보인다(2026-12-09 사용자).
    */
-  withTrafficLayer: { width: 2 },
+  /**
+   * 네이버 경로 초록은 교통 '원활' 초록과 구분이 안 되므로(2026-12-09 사용자) 켜 둔 동안 지도 위 선만 다른 색.
+   * 카드·마커 색은 그대로.
+   */
+  withTrafficLayer: { width: 2, colors: { naver: "#7c3aed" } as Partial<Record<"naver" | "tmap", string>> },
 } as const;
 
 /**
