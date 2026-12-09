@@ -251,11 +251,17 @@ export const ROUTE_LINE = {
   dimOpacity: 0.3,
   opacity: 0.9,
   /**
-   * 실시간 교통(TrafficLayer)을 켰을 때(2026-12-09 사용자 결정): 굵기·색(네이버 초록, TMAP 파랑)·간격은 그대로,
-   * 경로 선만 반투명으로 그려 밑의 도로 교통 색이 비쳐 보이게 한다. 경로 위 혼잡도 덧칠은 뺀다.
-   * (가늘게 2px·네이버 보라·도로 옆으로 비키기는 써 보고 사용자가 바꿈)
+   * 실시간 교통(TrafficLayer)을 켰을 때 경로 선 모양. 레이어가 경로 선 밑에 깔려 교통 색이 가려지는 문제(2026-12-09 사용자).
+   * 두 방식을 실기기에서 비교 중이라 `mode` 하나로 바꾼다. 사용자가 하나를 고르면 다른 쪽 설정·분기를 지운다.
+   * - translucent: 굵기·색·간격 그대로 반투명 (PR #82)
+   * - beside: 원래 색으로 조금 가늘게, 도로 바깥 옆으로 비켜 그림 (진행 방향 기준 네이버 왼쪽, TMAP 오른쪽, 경로가 하나여도)
+   * 두 방식 모두 경로 위 혼잡도 덧칠과 "정확하지 않음" 안내는 뺀다.
    */
-  withTrafficLayer: { opacity: 0.45, dimOpacity: 0.2 },
+  withTrafficLayer: {
+    mode: "beside" as "translucent" | "beside",
+    translucent: { opacity: 0.45, dimOpacity: 0.2 },
+    beside: { width: 3, offsetPx: { naver: -8, tmap: 8 } },
+  },
 } as const;
 
 /**
