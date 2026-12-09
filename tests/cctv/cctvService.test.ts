@@ -150,7 +150,7 @@ describe("createCctvService", () => {
     expect(res.partial).toBe(true);
   });
 
-  it("연결 실패가 2번 나면(동시에 나간 3건까지만) 남은 상자는 부르지 않고, 몇 분 동안은 ITS 를 부르지 않는다", async () => {
+  it("연결 실패가 2번 나면 남은 상자는 부르지 않고, 몇 분 동안은 ITS 를 부르지 않는다", async () => {
     let t = 0;
     const long: LngLat[] = [[127.0, 37.0], [127.6, 36.5]];
     const provider = vi.fn<CctvProvider>(async () => {
@@ -159,13 +159,13 @@ describe("createCctvService", () => {
     const find = createCctvService(provider, { cache: new TtlCache(60_000), now: () => t });
     expect(coverBoxes([long]).length * 2).toBeGreaterThan(4);
     await expect(find({ routes: [{ provider: "naver", path: long }] })).rejects.toThrow("UND_ERR_CONNECT_TIMEOUT");
-    expect(provider).toHaveBeenCalledTimes(3);
+    expect(provider).toHaveBeenCalledTimes(2);
     t = 60_000;
     await expect(find({ routes: [{ provider: "naver", path: long }] })).rejects.toThrow("몇 분 뒤");
-    expect(provider).toHaveBeenCalledTimes(3);
+    expect(provider).toHaveBeenCalledTimes(2);
     t = 4 * 60_000;
     await expect(find({ routes: [{ provider: "naver", path: long }] })).rejects.toThrow("UND_ERR_CONNECT_TIMEOUT");
-    expect(provider).toHaveBeenCalledTimes(6);
+    expect(provider).toHaveBeenCalledTimes(4);
   });
 });
 
