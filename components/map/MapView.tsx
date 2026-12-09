@@ -4,7 +4,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { MapAdapter, RouteStyle } from "@/components/map/MapAdapter";
-import { PROVIDER_COLORS, ROUTE_LINE, TRAFFIC } from "@/lib/shared/config";
+import { PROVIDER_COLORS, ROUTE_LINE, TRAFFIC, type TrafficLineMode } from "@/lib/shared/config";
 import type { LngLat, Provider, RouteResult } from "@/lib/shared/types";
 import { endpointPinHtml, myLocationHtml, waypointPinHtml } from "./pins";
 import MyLocationButton from "./MyLocationButton";
@@ -55,7 +55,13 @@ export function preloadDefaultMap(): void {
 }
 
 /** side = 두 경로를 함께 보여서 나란히 놓으려고 옆으로 옮기는지 */
-export function routeStyle(provider: Provider, highlight: Provider | null, side = false, trafficLayer = false): RouteStyle {
+/** trafficLayer: 실시간 교통을 켰을 때 경로 선 방식 (끄면 false) */
+export function routeStyle(
+  provider: Provider,
+  highlight: Provider | null,
+  side = false,
+  trafficLayer: TrafficLineMode | false = false,
+): RouteStyle {
   const base = ROUTE_LINE[provider];
   const on = highlight === provider;
   const off = highlight !== null && !on;
@@ -68,9 +74,9 @@ export function routeStyle(provider: Provider, highlight: Provider | null, side 
     ...(side ? { offsetPx: base.offsetPx } : {}),
   };
   if (!trafficLayer) return style;
-  // 실시간 교통을 켜면 밑의 도로 교통 색이 보이게 (ROUTE_LINE.withTrafficLayer.mode)
+  // 실시간 교통을 켜면 밑의 도로 교통 색이 보이게 (사용자가 고른 방식)
   const t = ROUTE_LINE.withTrafficLayer;
-  if (t.mode === "translucent") {
+  if (trafficLayer === "translucent") {
     return { ...style, opacity: off ? t.translucent.dimOpacity : t.translucent.opacity };
   }
   return {
@@ -122,6 +128,8 @@ export interface MapViewProps {
   overlay?: ReactNode;
   /** 지도 전체 실시간 교통을 켰을 때: 경로 선을 가늘게, 경로 혼잡도 덧칠·안내는 뺀다 */
   trafficLayerOn?: boolean;
+  /** 실시간 교통을 켰을 때 경로 선 방식 */
+  trafficMode?: TrafficLineMode;
 }
 
 export default function MapView({
@@ -135,6 +143,7 @@ export default function MapView({
   className = "",
   overlay,
   trafficLayerOn = false,
+  trafficMode = ROUTE_LINE.withTrafficLayer.mode,
 }: MapViewProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [adapter, setAdapter] = useState<MapAdapter | null>(null);
@@ -197,7 +206,7 @@ export default function MapView({
     const next = new Set<string>();
     routes.forEach((r) => {
       const id = `route:${r.provider}`;
-      const style = routeStyle(r.provider, highlight, routes.length === 2, trafficLayerOn);
+      const style = routeStyle(r.provider, highlight, routes.length === 2, trafficLayerOn && trafficMode);
       adapter.drawRoute(id, r.path, style);
       next.add(id);
       if (!trafficLayerOn && showsTraffic(r, highlight)) {
@@ -224,7 +233,7 @@ export default function MapView({
       else adapter.removeMarker(id);
     }
     drawn.current = next;
-  }, [adapter, routes, highlight, origin, destination, waypoints, trafficLayerOn]);
+  }, [adapter, routes, highlight, origin, destination, waypoints, trafficLayerOn, trafficMode]);
 
   // 경로가 바뀔 때만 화면 맞춤 (강조만 바뀔 때는 그대로)
   const fitKey = useMemo(

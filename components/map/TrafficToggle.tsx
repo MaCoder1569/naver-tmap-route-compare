@@ -1,4 +1,5 @@
 "use client";
+import { TRAFFIC_LINE_MODES, type TrafficLineMode } from "@/lib/shared/config";
 /**
  * 지도 오른쪽 위, CCTV 버튼 왼쪽의 실시간 교통 켜기·끄기 (2026-12-09 사용자: CCTV 처럼 아이콘만).
  * 모양은 CCTV 버튼과 같다: 꺼지면 연한 아이콘, 켜지면 진한 아이콘 + 옅은 테두리.
@@ -32,5 +33,34 @@ export default function TrafficToggle({ on, onToggle }: TrafficToggleProps) {
     >
       <TrafficLightIcon className="h-5 w-5" />
     </button>
+  );
+}
+
+export interface TrafficModeChipProps {
+  mode: TrafficLineMode;
+  onChange: (mode: TrafficLineMode) => void;
+}
+
+/** 실시간 교통을 켜면 신호등 바로 아래에 뜨는 "옆으로 | 반투명" 선택 칸 (2026-12-09 사용자) */
+export function TrafficModeChip({ mode, onChange }: TrafficModeChipProps) {
+  return (
+    <div
+      role="radiogroup"
+      aria-label="경로 선 보기"
+      className="absolute top-12 right-2 z-10 flex overflow-hidden rounded-full bg-white/95 text-[12px] shadow-sm ring-1 ring-[#e5e7eb]"
+    >
+      {TRAFFIC_LINE_MODES.map((m) => (
+        <button
+          key={m.mode}
+          type="button"
+          role="radio"
+          aria-checked={mode === m.mode}
+          onClick={() => onChange(m.mode)}
+          className={`px-3 py-1.5 ${mode === m.mode ? "bg-[#374151] font-bold text-white" : "text-[#4b5563]"}`}
+        >
+          {m.label}
+        </button>
+      ))}
+    </div>
   );
 }
