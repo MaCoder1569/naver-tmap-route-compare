@@ -121,7 +121,7 @@ describe("NaverMapAdapter.setTrafficLayer", () => {
 });
 
 describe("실시간 교통을 켜면 경로 선", () => {
-  it("혼잡도 덧칠·안내는 빼고 기본은 옆으로, '반투명' 버튼으로 켜고 끈다, 다시 켜면 기본으로", async () => {
+  it("혼잡도 덧칠·안내는 빼고 기본은 옆으로, '반투명' 버튼으로 켜고 끈다, 다시 켜면 마지막 설정 그대로", async () => {
     const { adapter } = mockAdapter();
     const setTrafficLayer = vi.fn(() => true);
     await renderApp(async () => ({ adapter: { ...adapter, setTrafficLayer } }));
@@ -153,9 +153,10 @@ describe("실시간 교통을 켜면 경로 선", () => {
     fireEvent.click(screen.getByRole("button", { name: "실시간 교통 끄기" }));
     await waitFor(() => expect(last()).toEqual(routeStyle("naver", null, true)), { timeout: 5000 });
     expect(screen.queryByRole("button", { name: "반투명" })).toBeNull();
-    // 다시 켜면 기본(옆으로)
+    // 다시 켜면 마지막 설정(반투명) 그대로
     fireEvent.click(screen.getByRole("button", { name: "실시간 교통 보기" }));
-    await waitFor(() => expect(last()).toEqual(routeStyle("naver", null, true, "beside")), { timeout: 5000 });
+    await waitFor(() => expect(last()).toEqual(routeStyle("naver", null, true, "translucent")), { timeout: 5000 });
+    expect(screen.getByRole("button", { name: "반투명" }).getAttribute("aria-pressed")).toBe("true");
   }, 20_000);
 });
 
