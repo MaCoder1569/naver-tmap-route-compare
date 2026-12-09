@@ -30,4 +30,16 @@ describe("GET /api/cctv/check (ITS 점검)", () => {
     expect(text).not.toContain("secret-key-123");
     expect(text).not.toContain("tok/abc");
   });
+
+  it("확장자 없는 영상 주소는 경로 조각을 내보이지 않는다", async () => {
+    vi.stubEnv("ITS_API_KEY", "secret-key-123");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ response: { data: [{ cctvurl: "https://cctv.example/live/secret-token-123" }] } })),
+    );
+    const res = await GET(new Request("https://x/api/cctv/check", { headers: { "x-forwarded-for": "2.2.2.2" } }));
+    const json = await res.json();
+    expect(json.urlShape).toBe("https://cctv.example/… (확장자 없음)");
+    expect(JSON.stringify(json)).not.toContain("secret-token-123");
+  });
 });

@@ -13,6 +13,8 @@ export const maxDuration = 30;
 const limiter = new RateLimiter(6, 60_000);
 const CENTER: LngLat = [127.05, 37.4];
 
+const KNOWN_EXT = new Set(["m3u8", "mp4", "ts", "jpg", "jpeg", "png", "mjpg", "mjpeg", "flv", "html", "jsp", "do"]);
+
 function summarize(raw: unknown) {
   const obj = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : null;
   const container = obj && typeof obj.response === "object" && obj.response ? (obj.response as Record<string, unknown>) : obj;
@@ -23,7 +25,8 @@ function summarize(raw: unknown) {
   let urlShape = "";
   try {
     const u = new URL(url);
-    urlShape = `${u.protocol}//${u.host}/… (${u.pathname.split("/").pop()?.split(".").pop() ?? ""})`;
+    const ext = /\.([a-z0-9]{2,5})$/i.exec(u.pathname)?.[1]?.toLowerCase() ?? "";
+    urlShape = `${u.protocol}//${u.host}/… (${KNOWN_EXT.has(ext) ? ext : "확장자 없음"})`;
   } catch {
     urlShape = url ? "주소 형식 아님" : "";
   }
