@@ -52,13 +52,13 @@ export function preloadDefaultMap(): void {
 }
 
 /** side = 두 경로를 함께 보여서 나란히 놓으려고 옆으로 옮기는지 */
-export function routeStyle(provider: Provider, highlight: Provider | null, side = false): RouteStyle {
+export function routeStyle(provider: Provider, highlight: Provider | null, side = false, thin = false): RouteStyle {
   const base = ROUTE_LINE[provider];
   const on = highlight === provider;
   const off = highlight !== null && !on;
   return {
     color: PROVIDER_COLORS[provider],
-    width: base.width + (on ? ROUTE_LINE.highlightExtraWidth : 0),
+    width: (thin ? ROUTE_LINE.withTrafficLayer.width : base.width) + (on ? ROUTE_LINE.highlightExtraWidth : 0),
     opacity: off ? ROUTE_LINE.dimOpacity : ROUTE_LINE.opacity,
     // 강조한 경로는 맨 위로
     zIndex: on ? 50 : base.zIndex,
@@ -114,6 +114,8 @@ export interface MapViewProps {
   className?: string;
   /** 지도 위에 얹을 버튼 등 (예: 오른쪽 위 CCTV 켜기) */
   overlay?: ReactNode;
+  /** 지도 전체 실시간 교통을 켰을 때: 경로 선을 가늘게, 경로 혼잡도 덧칠·안내는 뺀다 */
+  trafficLayerOn?: boolean;
 }
 
 export default function MapView({
@@ -126,6 +128,7 @@ export default function MapView({
   onAdapter,
   className = "",
   overlay,
+  trafficLayerOn = false,
 }: MapViewProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [adapter, setAdapter] = useState<MapAdapter | null>(null);
@@ -188,10 +191,10 @@ export default function MapView({
     const next = new Set<string>();
     routes.forEach((r) => {
       const id = `route:${r.provider}`;
-      const style = routeStyle(r.provider, highlight, routes.length === 2);
+      const style = routeStyle(r.provider, highlight, routes.length === 2, trafficLayerOn);
       adapter.drawRoute(id, r.path, style);
       next.add(id);
-      if (showsTraffic(r, highlight)) {
+      if (!trafficLayerOn && showsTraffic(r, highlight)) {
         trafficStyles(r, style).forEach((t, k) => {
           const tid = `traffic:${r.provider}:${k}`;
           adapter.drawRoute(tid, t.path, t.style);
@@ -215,7 +218,7 @@ export default function MapView({
       else adapter.removeMarker(id);
     }
     drawn.current = next;
-  }, [adapter, routes, highlight, origin, destination, waypoints]);
+  }, [adapter, routes, highlight, origin, destination, waypoints, trafficLayerOn]);
 
   // 경로가 바뀔 때만 화면 맞춤 (강조만 바뀔 때는 그대로)
   const fitKey = useMemo(
@@ -230,7 +233,7 @@ export default function MapView({
     adapter?.fitBounds(fitPoints.current, 48);
   }, [adapter, fitKey]);
 
-  const trafficNote = routes.map((r) => TRAFFIC.note[r.provider]).find(Boolean);
+  const trafficNote = trafficLayerOn ? undefined : routes.map((r) => TRAFFIC.note[r.provider]).find(Boolean);
 
   return (
     // isolate: 마커 z-index 가 지도 밖(아래 시트 등)으로 새지 않게. 지도 칸도 따로 묶어 위 버튼이 마커에 가리지 않게

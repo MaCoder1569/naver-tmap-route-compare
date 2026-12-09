@@ -250,6 +250,11 @@ export const ROUTE_LINE = {
   highlightExtraWidth: 1,
   dimOpacity: 0.3,
   opacity: 0.9,
+  /**
+   * 실시간 교통(TrafficLayer)을 켰을 때: 경로 선이 도로 교통 색을 덮지 않게 가늘게 그리고,
+   * 경로 위 혼잡도 덧칠은 뺀다. 선 양옆으로 도로 교통 색이 테두리처럼 보인다(2026-12-09 사용자).
+   */
+  withTrafficLayer: { width: 2 },
 } as const;
 
 /**
