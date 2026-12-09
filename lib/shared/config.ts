@@ -257,13 +257,13 @@ export const ROUTE_LINE = {
    * 실시간 교통(TrafficLayer)을 켰을 때 경로 선 모양. 레이어가 경로 선 밑에 깔려 교통 색이 가려지는 문제(2026-12-09 사용자).
    * 두 방식 모두 쓴다(2026-12-09 사용자): 신호등을 켜면 기본(`mode`)은 옆으로, 버튼 아래 "반투명" 버튼으로 반투명 켜고 끄기.
    * - translucent: 굵기·색·간격 그대로 반투명 (PR #82)
-   * - beside: 원래 색으로 조금 가늘게, 도로 바깥 옆으로 비켜 그림 (진행 방향 기준 네이버 왼쪽, TMAP 오른쪽, 경로가 하나여도)
+   * - beside: 원래 색·굵기로 도로 바깥 옆으로 비켜 그림 (진행 방향 기준 네이버 왼쪽, TMAP 오른쪽, 경로가 하나여도)
    * 두 방식 모두 경로 위 혼잡도 덧칠과 "정확하지 않음" 안내는 뺀다.
    */
   withTrafficLayer: {
     mode: "beside" as TrafficLineMode,
-    translucent: { opacity: 0.45, dimOpacity: 0.2 },
-    beside: { width: 3, offsetPx: { naver: -8, tmap: 8 } },
+    translucent: { opacity: 0.6, dimOpacity: 0.25 },
+    beside: { width: 5, offsetPx: { naver: -8, tmap: 8 } },
   },
 } as const;
 

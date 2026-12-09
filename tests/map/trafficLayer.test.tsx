@@ -161,12 +161,12 @@ describe("실시간 교통을 켜면 경로 선", () => {
 
 describe("실시간 교통을 켰을 때 경로 선 방식", () => {
   it("translucent: 굵기·색·간격 그대로 반투명", () => {
-    expect(routeStyle("naver", null, true, "translucent")).toMatchObject({ width: 5, color: "#03c75a", opacity: 0.45, offsetPx: -3 });
-    expect(routeStyle("tmap", "naver", true, "translucent")).toMatchObject({ width: 5, color: "#2563eb", opacity: 0.2, offsetPx: 3 });
+    expect(routeStyle("naver", null, true, "translucent")).toMatchObject({ width: 5, color: "#03c75a", opacity: 0.6, offsetPx: -3 });
+    expect(routeStyle("tmap", "naver", true, "translucent")).toMatchObject({ width: 5, color: "#2563eb", opacity: 0.25, offsetPx: 3 });
   });
 
-  it("beside: 원래 색, 조금 가늘게, 도로 바깥 옆으로 (경로가 하나여도)", () => {
-    expect(routeStyle("naver", null, true, "beside")).toMatchObject({ width: 3, color: "#03c75a", opacity: 0.9, offsetPx: -8 });
-    expect(routeStyle("tmap", null, false, "beside")).toMatchObject({ width: 3, color: "#2563eb", offsetPx: 8 });
+  it("beside: 원래 색·굵기, 도로 바깥 옆으로 (경로가 하나여도)", () => {
+    expect(routeStyle("naver", null, true, "beside")).toMatchObject({ width: 5, color: "#03c75a", opacity: 0.9, offsetPx: -8 });
+    expect(routeStyle("tmap", null, false, "beside")).toMatchObject({ width: 5, color: "#2563eb", offsetPx: 8 });
   });
 });

@@ -40,16 +40,6 @@ export interface TranslucentToggleProps {
   onToggle: () => void;
 }
 
-/** 반투명 선 모양 그림 (초록 선 위에 흐린 덧칠) */
-function TranslucentIcon() {
-  return (
-    <svg viewBox="0 0 28 16" width={22} height={13} aria-hidden>
-      <line x1="2" y1="8" x2="26" y2="8" stroke="#22c55e" strokeWidth={4} strokeLinecap="round" />
-      <line x1="2" y1="8" x2="26" y2="8" stroke="currentColor" strokeWidth={5} strokeLinecap="round" opacity={0.35} />
-    </svg>
-  );
-}
-
 /**
  * 실시간 교통을 켜면 신호등 바로 아래에 뜨는 "반투명" 켜기·끄기 (2026-12-09 사용자).
  * 꺼져 있으면 경로 선은 도로 옆으로 비켜 그리고(기본), 켜면 원래 자리에 반투명으로.
@@ -60,12 +50,11 @@ export function TranslucentToggle({ on, onToggle }: TranslucentToggleProps) {
       type="button"
       aria-pressed={on}
       onClick={onToggle}
-      className={`absolute top-12 right-2 z-10 flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[12px] shadow-sm ${
+      className={`absolute top-12 right-2 z-10 rounded-full px-3 py-1.5 text-[12px] shadow-sm ${
         on ? "bg-[#374151] font-bold text-white" : "bg-white/95 text-[#4b5563] ring-1 ring-[#e5e7eb]"
       }`}
     >
-      <TranslucentIcon />
-      <span>반투명</span>
+      반투명
     </button>
   );
 }
