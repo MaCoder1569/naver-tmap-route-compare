@@ -262,7 +262,7 @@ export const ROUTE_LINE = {
    */
   withTrafficLayer: {
     mode: "beside" as TrafficLineMode,
-    translucent: { opacity: 0.6, dimOpacity: 0.25 },
+    translucent: { opacity: 0.35, dimOpacity: 0.15 },
     beside: { width: 5, offsetPx: { naver: -8, tmap: 8 } },
   },
 } as const;
