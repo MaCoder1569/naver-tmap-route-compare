@@ -33,6 +33,7 @@ import { useNationalAvg, type AvgPriceFetcher } from "@/lib/price/useNationalAvg
 import { useNearbyStations, type NearbyFetcher } from "@/lib/station/useNearbyStations";
 import { useStations, type StationsFetcher } from "@/lib/station/useStations";
 import { useCctvs, type CctvFetcher } from "@/lib/cctv/useCctvs";
+import { useVisibleCctvs } from "@/lib/cctv/useVisibleCctvs";
 import { shortStationName } from "@/lib/station/stationName";
 
 export interface RouteCompareAppProps {
@@ -92,6 +93,8 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
   const [selectedCctv, setSelectedCctv] = useState<string | null>(null);
   const cctv = useCctvs(shown, cctvOn, cctvFetcher);
   const cctvs = cctv.state.data?.cctvs;
+  // 지도 아이콘과 시트의 이전·다음은 같은 목록 (줌에 따라 듬성듬성, 막히는 구간은 전부)
+  const shownCctvs = useVisibleCctvs(adapter, cctvs, shown, selectedCctv);
   const selectCctv = useCallback(
     (id: string) => {
       setSelectedCctv(id);
@@ -432,14 +435,14 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
       )}
       {adapter && cctvOn && cctvs && (
         <MapErrorBoundary resetKey={tripKey}>
-          <CctvLayer adapter={adapter} cctvs={cctvs} routes={shown} selectedId={selectedCctv} onSelect={selectCctv} />
+          <CctvLayer adapter={adapter} cctvs={shownCctvs ?? cctvs} selectedId={selectedCctv} onSelect={selectCctv} />
         </MapErrorBoundary>
       )}
       {cctvOn && cctvs && selectedCctv && (
         <>
           {/* 시트 높이만큼 아래 여백: 지도를 시트 위로 올릴 수 있게 */}
           <div aria-hidden className="h-[min(70vh,26rem)]" />
-          <CctvSheet cctvs={cctvs} selectedId={selectedCctv} onSelect={selectCctv} onClose={closeCctv} />
+          <CctvSheet cctvs={shownCctvs ?? cctvs} selectedId={selectedCctv} onSelect={selectCctv} onClose={closeCctv} />
         </>
       )}
       {adapter && data && stationView === "nearby" && nearby.state.data && nearbyAt && (

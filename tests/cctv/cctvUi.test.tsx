@@ -150,3 +150,21 @@ describe("지도에 띄울 CCTV 고르기 (visibleCctvs)", () => {
     expect(congestedCctvIds(cams, routes).size).toBe(0);
   });
 });
+
+describe("시트의 이전·다음은 지도에 보이는 CCTV 만", () => {
+  it("가까이 붙어 지도에서 빠진 CCTV 는 건너뛴다", async () => {
+    // 반포 바로 옆(같은 점)에 하나 더: 줌 14 에서 40px 안이라 지도에서 빠진다
+    const near: Cctv = { ...ok.cctvs[1], id: "반포옆", name: "반포옆 CCTV", distAlongRouteM: 4600 };
+    const data: CctvResponse = { ...ok, cctvs: [ok.cctvs[0], ok.cctvs[1], near, ok.cctvs[2]] };
+    const { adapter } = await setup(async () => data);
+    fireEvent.click(screen.getByRole("button", { name: "CCTV 보기" }));
+    await waitFor(() => expect(cctvMarkers(adapter.addMarker.mock.calls).length).toBeGreaterThanOrEqual(3));
+    expect(cctvMarkers(adapter.addMarker.mock.calls).some((c) => c[0] === "cctv:반포옆")).toBe(false);
+    const onClick = cctvMarkers(adapter.addMarker.mock.calls).find((c) => c[0] === "cctv:반포")![2].onClick as () => void;
+    act(() => onClick());
+    const sheet = await screen.findByRole("dialog", { name: "CCTV 영상" });
+    expect(sheet.textContent).toContain("2 / 3");
+    fireEvent.click(screen.getByRole("button", { name: "다음 ▶" }));
+    expect(screen.getByRole("dialog").textContent).toContain("서초 CCTV");
+  });
+});

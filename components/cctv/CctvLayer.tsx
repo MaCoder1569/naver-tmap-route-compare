@@ -1,12 +1,11 @@
 "use client";
 /**
  * CCTV 아이콘을 지도에 올린다 (MapAdapter 만 사용). 경로 색 구분 없이 한 가지 모양.
- * 2026-12-09 사용자: 네이버지도 앱처럼 박스 없는 작은 회색 카메라, 듬성듬성(줌에 따라), 막히는 구간은 전부 (visibleCctvs)
+ * 2026-12-09 사용자: 네이버지도 앱처럼 박스 없는 작은 회색 카메라. 무엇을 띄울지는 useVisibleCctvs 가 고른다
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import type { MapAdapter } from "@/components/map/MapAdapter";
-import { congestedCctvIds, visibleCctvs } from "@/lib/cctv/cctvView";
-import type { Cctv, RouteResult } from "@/lib/shared/types";
+import type { Cctv } from "@/lib/shared/types";
 
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -28,19 +27,13 @@ export function cctvMarkerHtml(c: Cctv, selected: boolean): string {
 
 export interface CctvLayerProps {
   adapter: MapAdapter;
+  /** 지도에 띄울 CCTV (useVisibleCctvs 로 고른 것) */
   cctvs: Cctv[];
-  /** 지도에 보이는 경로 (막히는 구간 판정) */
-  routes: Pick<RouteResult, "provider" | "path" | "traffic">[];
   selectedId: string | null;
   onSelect: (id: string) => void;
 }
 
-export default function CctvLayer({ adapter, cctvs, routes, selectedId, onSelect }: CctvLayerProps) {
-  // 소수 줌(GL)에서 자주 다시 그리지 않게 정수로 반올림
-  const [zoom, setZoom] = useState(() => Math.round(adapter.getZoom()));
-  useEffect(() => adapter.onZoomChange((z) => setZoom(Math.round(z))), [adapter]);
-  const congested = useMemo(() => congestedCctvIds(cctvs, routes), [cctvs, routes]);
-  const visible = useMemo(() => visibleCctvs(cctvs, { zoom, congested, selectedId }), [cctvs, zoom, congested, selectedId]);
+export default function CctvLayer({ adapter, cctvs, selectedId, onSelect }: CctvLayerProps) {
   const drawn = useRef(new Set<string>());
   const select = useRef(onSelect);
   useEffect(() => {
@@ -49,7 +42,7 @@ export default function CctvLayer({ adapter, cctvs, routes, selectedId, onSelect
 
   useEffect(() => {
     const next = new Set<string>();
-    for (const c of visible) {
+    for (const c of cctvs) {
       const id = `cctv:${c.id}`;
       const selected = c.id === selectedId;
       adapter.addMarker(id, c.position, {
@@ -64,7 +57,7 @@ export default function CctvLayer({ adapter, cctvs, routes, selectedId, onSelect
     }
     for (const id of drawn.current) if (!next.has(id)) adapter.removeMarker(id);
     drawn.current = next;
-  }, [adapter, visible, selectedId]);
+  }, [adapter, cctvs, selectedId]);
 
   useEffect(
     () => () => {
