@@ -2,10 +2,10 @@
  * 경로 CCTV (서버 쪽): 화면의 경로(1~2개)를 덮는 격자 칸마다 ITS cctvInfo 를 고속도로·국도로 불러
  * 경로 가까이(CCTV_SEARCH.maxDistFromRouteM) 있는 것만 출발지부터 순서대로 돌려준다.
  */
-import { CCTV_SEARCH, PROVIDER_TIMEOUT_MS } from "@/lib/shared/config";
+import { CCTV_SEARCH } from "@/lib/shared/config";
 import { TtlCache, type Clock } from "@/lib/server/cache";
 import { normalizeItsCctv, type ItsCctv } from "@/lib/server/normalize";
-import { withTimeout } from "@/lib/route/routeService";
+import { TimeoutError, withTimeout } from "@/lib/route/routeService";
 import { mapPool } from "@/lib/station/stationService";
 import { routeLocator, roundCoord } from "@/lib/shared/geo";
 import type { Cctv, LngLat, Provider } from "@/lib/shared/types";
@@ -122,7 +122,7 @@ export interface CctvServiceOptions {
 export function createCctvService(provider: CctvProvider, opts: CctvServiceOptions = {}) {
   const now = opts.now ?? Date.now;
   const cache = opts.cache ?? new TtlCache<ItsCctv[]>(CCTV_SEARCH.cacheTtlMs, now, 2_000);
-  const timeoutMs = opts.timeoutMs ?? PROVIDER_TIMEOUT_MS;
+  const timeoutMs = opts.timeoutMs ?? CCTV_SEARCH.timeoutMs;
 
   return async function findCctvs(req: CctvRequest): Promise<CctvResponse> {
     const all = coverCells(req.routes.map((r) => r.path));
@@ -138,6 +138,9 @@ export function createCctvService(provider: CctvProvider, opts: CctvServiceOptio
     const ok = settled.filter((s): s is PromiseFulfilledResult<{ cctv: ItsCctv; roadType: CctvRoadType }[]> => s.status === "fulfilled");
     if (ok.length === 0 && settled.length > 0) {
       const first = settled[0] as PromiseRejectedResult;
+      if (first.reason instanceof TimeoutError) {
+        throw new Error(`국가교통정보센터가 ${timeoutMs / 1000}초 안에 응답하지 않았어요.`);
+      }
       throw first.reason instanceof Error ? first.reason : new Error(String(first.reason));
     }
     return {

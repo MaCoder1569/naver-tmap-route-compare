@@ -121,6 +121,14 @@ describe("createCctvService", () => {
     }, { cache: new TtlCache(60_000) });
     await expect(none({ routes: [{ provider: "naver", path }] })).rejects.toThrow("키 없음");
   });
+
+  it("모두 시간 초과면 국가교통정보센터가 응답하지 않았다고 알린다", async () => {
+    const slow = createCctvService((_b, _t, signal) => new Promise((_, reject) => signal.addEventListener("abort", () => reject(new Error("aborted")))), {
+      cache: new TtlCache(60_000),
+      timeoutMs: 20,
+    });
+    await expect(slow({ routes: [{ provider: "naver", path }] })).rejects.toThrow("국가교통정보센터가 0.02초 안에 응답하지 않았어요.");
+  });
 });
 
 describe("parseCctvRequest", () => {
