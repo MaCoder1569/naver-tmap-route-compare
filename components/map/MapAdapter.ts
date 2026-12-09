@@ -41,6 +41,8 @@ export interface MapAdapter {
   openPopup(position: LngLat, content: HTMLElement): void;
   closePopup(): void;
   getZoom(): number;
+  /** getZoom 에 더하면 256px 타일 기준 줌이 되는 값 (네이버 GL 지도는 1, 없으면 0). 화면 px ↔ m 계산용 */
+  readonly zoomOffset?: number;
   /** 줌이 바뀔 때마다 호출. 반환 함수로 해제 */
   onZoomChange(cb: (zoom: number) => void): () => void;
   /**

@@ -14,14 +14,18 @@ export function useVisibleCctvs(
   routes: Pick<RouteResult, "provider" | "path" | "traffic">[],
   selectedId: string | null,
 ): Cctv[] | undefined {
-  // 소수 줌(GL)에서 자주 다시 고르지 않게 정수로 반올림
-  const [zoom, setZoom] = useState<number | null>(null);
-  useEffect(() => adapter?.onZoomChange((z) => setZoom(Math.round(z))), [adapter]);
+  // 소수 줌(GL)에서 자주 다시 고르지 않게 정수로 반올림. 지도가 바뀌면(네이버 → 간이 지도) 이전 지도의 줌은 버린다
+  const [seen, setSeen] = useState<{ adapter: MapAdapter; zoom: number } | null>(null);
+  useEffect(() => {
+    if (!adapter) return;
+    return adapter.onZoomChange((z) => setSeen({ adapter, zoom: Math.round(z) }));
+  }, [adapter]);
   const congested = useMemo(() => (cctvs ? congestedCctvIds(cctvs, routes) : new Set<string>()), [cctvs, routes]);
   return useMemo(() => {
     if (!cctvs || !adapter) return cctvs;
     // 줌 이벤트 전에는 지금 줌을 읽는다 (지도를 경로에 맞춘 뒤 CCTV 를 켠다)
-    const z = zoom ?? Math.round(adapter.getZoom());
-    return visibleCctvs(cctvs, { zoom: z, congested, selectedId });
-  }, [adapter, cctvs, zoom, congested, selectedId]);
+    const z = seen?.adapter === adapter ? seen.zoom : Math.round(adapter.getZoom());
+    // GL 지도 줌은 512px 타일 기준이라 256px 기준으로 바꿔 px 간격을 맞춘다 (2026-12-09 Codex 리뷰)
+    return visibleCctvs(cctvs, { zoom: z + (adapter.zoomOffset ?? 0), congested, selectedId });
+  }, [adapter, cctvs, seen, congested, selectedId]);
 }
