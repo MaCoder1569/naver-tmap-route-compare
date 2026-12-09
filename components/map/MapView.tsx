@@ -59,15 +59,24 @@ export function routeStyle(provider: Provider, highlight: Provider | null, side 
   const base = ROUTE_LINE[provider];
   const on = highlight === provider;
   const off = highlight !== null && !on;
-  // 실시간 교통을 켜면 밑의 도로 교통 색이 비쳐 보이게 반투명
-  const o = trafficLayer ? ROUTE_LINE.withTrafficLayer : ROUTE_LINE;
-  return {
+  const style: RouteStyle = {
     color: PROVIDER_COLORS[provider],
     width: base.width + (on ? ROUTE_LINE.highlightExtraWidth : 0),
-    opacity: off ? o.dimOpacity : o.opacity,
+    opacity: off ? ROUTE_LINE.dimOpacity : ROUTE_LINE.opacity,
     // 강조한 경로는 맨 위로
     zIndex: on ? 50 : base.zIndex,
     ...(side ? { offsetPx: base.offsetPx } : {}),
+  };
+  if (!trafficLayer) return style;
+  // 실시간 교통을 켜면 밑의 도로 교통 색이 보이게 (ROUTE_LINE.withTrafficLayer.mode)
+  const t = ROUTE_LINE.withTrafficLayer;
+  if (t.mode === "translucent") {
+    return { ...style, opacity: off ? t.translucent.dimOpacity : t.translucent.opacity };
+  }
+  return {
+    ...style,
+    width: t.beside.width + (on ? ROUTE_LINE.highlightExtraWidth : 0),
+    offsetPx: t.beside.offsetPx[provider],
   };
 }
 

@@ -3,6 +3,9 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 import RouteCompareApp from "@/components/RouteCompareApp";
 import { NaverMapAdapter } from "@/components/map/NaverMapAdapter";
+import { routeStyle } from "@/components/map/MapView";
+import type { RouteStyle } from "@/components/map/MapAdapter";
+import { ROUTE_LINE } from "@/lib/shared/config";
 import type { CreateAdapter } from "@/components/map/MapView";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -119,26 +122,44 @@ describe("NaverMapAdapter.setTrafficLayer", () => {
 });
 
 describe("실시간 교통을 켜면 경로 선", () => {
-  it("굵기·색은 그대로 반투명으로, 경로 혼잡도 덧칠·안내는 뺀다, 끄면 원래대로", async () => {
+  it("경로 혼잡도 덧칠·안내는 빼고 설정한 방식으로 그린다, 끄면 원래대로", async () => {
     const { adapter } = mockAdapter();
     const setTrafficLayer = vi.fn(() => true);
     await renderApp(async () => ({ adapter: { ...adapter, setTrafficLayer } }));
     const last = (id = "route:naver") => {
       const calls = adapter.drawRoute.mock.calls.filter((c) => c[0] === id);
-      return calls[calls.length - 1]?.[2] as { width: number; color: string; opacity: number; offsetPx?: number } | undefined;
+      return calls[calls.length - 1]?.[2] as RouteStyle | undefined;
     };
-    const lastOpacity = () => last()?.opacity;
     // 지도(어댑터)는 비동기로 준비되므로 버튼과 첫 그리기를 기다린다 (전체 실행 때 느려질 수 있음)
     const btn = await screen.findByRole("button", { name: "실시간 교통 보기" }, { timeout: 5000 });
-    await waitFor(() => expect(lastOpacity()).toBe(0.9), { timeout: 5000 });
+    await waitFor(() => expect(last()).toEqual(routeStyle("naver", null, true)), { timeout: 5000 });
     expect(screen.queryByTestId("traffic-note")).toBeTruthy();
     fireEvent.click(btn);
-    await waitFor(() => expect(lastOpacity()).toBe(0.45), { timeout: 5000 });
-    expect(last()).toMatchObject({ width: 5, color: "#03c75a", offsetPx: -3 });
-    expect(last("route:tmap")).toMatchObject({ width: 5, color: "#2563eb", opacity: 0.45, offsetPx: 3 });
+    await waitFor(() => expect(last()).toEqual(routeStyle("naver", null, true, true)), { timeout: 5000 });
+    expect(last("route:tmap")).toEqual(routeStyle("tmap", null, true, true));
     expect(adapter.removeRoute.mock.calls.some((c) => String(c[0]).startsWith("traffic:"))).toBe(true);
     expect(screen.queryByTestId("traffic-note")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "실시간 교통 끄기" }));
-    await waitFor(() => expect(lastOpacity()).toBe(0.9), { timeout: 5000 });
+    await waitFor(() => expect(last()).toEqual(routeStyle("naver", null, true)), { timeout: 5000 });
   }, 20_000);
+});
+
+describe("실시간 교통을 켰을 때 경로 선 방식 (ROUTE_LINE.withTrafficLayer.mode)", () => {
+  const t = ROUTE_LINE.withTrafficLayer as { mode: "translucent" | "beside" };
+  const saved = t.mode;
+  afterEach(() => {
+    t.mode = saved;
+  });
+
+  it("translucent: 굵기·색·간격 그대로 반투명", () => {
+    t.mode = "translucent";
+    expect(routeStyle("naver", null, true, true)).toMatchObject({ width: 5, color: "#03c75a", opacity: 0.45, offsetPx: -3 });
+    expect(routeStyle("tmap", "naver", true, true)).toMatchObject({ width: 5, color: "#2563eb", opacity: 0.2, offsetPx: 3 });
+  });
+
+  it("beside: 원래 색, 조금 가늘게, 도로 바깥 옆으로 (경로가 하나여도)", () => {
+    t.mode = "beside";
+    expect(routeStyle("naver", null, true, true)).toMatchObject({ width: 3, color: "#03c75a", opacity: 0.9, offsetPx: -8 });
+    expect(routeStyle("tmap", null, false, true)).toMatchObject({ width: 3, color: "#2563eb", offsetPx: 8 });
+  });
 });
