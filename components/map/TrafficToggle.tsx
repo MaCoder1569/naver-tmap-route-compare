@@ -45,16 +45,19 @@ export interface TranslucentToggleProps {
  * 꺼져 있으면 경로 선은 도로 옆으로 비켜 그리고(기본), 켜면 원래 자리에 반투명으로.
  */
 export function TranslucentToggle({ on, onToggle }: TranslucentToggleProps) {
+  // 신호등(top-2 right-12 w-9)과 같은 폭의 칸 가운데에 두어 신호등 바로 밑에 오게 한다.
   return (
-    <button
-      type="button"
-      aria-pressed={on}
-      onClick={onToggle}
-      className={`absolute top-12 right-2 z-10 rounded-full px-3 py-1.5 text-[12px] shadow-sm ${
-        on ? "bg-[#374151] font-bold text-white" : "bg-white/95 text-[#4b5563] ring-1 ring-[#e5e7eb]"
-      }`}
-    >
-      반투명
-    </button>
+    <div className="pointer-events-none absolute top-12 right-12 z-10 flex w-9 justify-center">
+      <button
+        type="button"
+        aria-pressed={on}
+        onClick={onToggle}
+        className={`pointer-events-auto shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-[12px] shadow-sm ${
+          on ? "bg-[#374151] font-bold text-white" : "bg-white/95 text-[#4b5563] ring-1 ring-[#e5e7eb]"
+        }`}
+      >
+        반투명
+      </button>
+    </div>
   );
 }
