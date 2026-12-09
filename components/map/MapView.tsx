@@ -57,7 +57,7 @@ export function routeStyle(provider: Provider, highlight: Provider | null, side 
   const on = highlight === provider;
   const off = highlight !== null && !on;
   return {
-    color: PROVIDER_COLORS[provider],
+    color: (thin && ROUTE_LINE.withTrafficLayer.colors[provider]) || PROVIDER_COLORS[provider],
     width: (thin ? ROUTE_LINE.withTrafficLayer.width : base.width) + (on ? ROUTE_LINE.highlightExtraWidth : 0),
     opacity: off ? ROUTE_LINE.dimOpacity : ROUTE_LINE.opacity,
     // 강조한 경로는 맨 위로

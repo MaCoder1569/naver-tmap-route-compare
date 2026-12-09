@@ -123,19 +123,26 @@ describe("실시간 교통을 켜면 경로 선", () => {
     const { adapter } = mockAdapter();
     const setTrafficLayer = vi.fn(() => true);
     await renderApp(async () => ({ adapter: { ...adapter, setTrafficLayer } }));
-    const lastWidth = () => {
-      const calls = adapter.drawRoute.mock.calls.filter((c) => c[0] === "route:naver");
-      return (calls[calls.length - 1]?.[2] as { width: number } | undefined)?.width;
+    const last = (id = "route:naver") => {
+      const calls = adapter.drawRoute.mock.calls.filter((c) => c[0] === id);
+      return calls[calls.length - 1]?.[2] as { width: number; color: string } | undefined;
     };
+    const lastWidth = () => last()?.width;
     // 지도(어댑터)는 비동기로 준비되므로 버튼과 첫 그리기를 기다린다 (전체 실행 때 느려질 수 있음)
-    const btn = await screen.findByRole("button", { name: "실시간 교통 보기" }, { timeout: 5000 });
+    fireEvent.click(await screen.findByRole("button", { name: "실시간 교통 보기" }, { timeout: 5000 }));
+    await waitFor(() => expect(lastWidth()).toBe(2), { timeout: 5000 });
+    fireEvent.click(screen.getByRole("button", { name: "실시간 교통 끄기" }));
     await waitFor(() => expect(lastWidth()).toBe(5), { timeout: 5000 });
     expect(screen.queryByTestId("traffic-note")).toBeTruthy();
-    fireEvent.click(btn);
+    fireEvent.click(screen.getByRole("button", { name: "실시간 교통 보기" }));
     await waitFor(() => expect(lastWidth()).toBe(2), { timeout: 5000 });
+    // 네이버 초록은 교통 '원활' 초록과 헷갈리므로 보라색, TMAP 은 파랑 그대로
+    expect(last()?.color).toBe("#7c3aed");
+    expect(last("route:tmap")?.color).toBe("#2563eb");
     expect(adapter.removeRoute.mock.calls.some((c) => String(c[0]).startsWith("traffic:"))).toBe(true);
     expect(screen.queryByTestId("traffic-note")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "실시간 교통 끄기" }));
     await waitFor(() => expect(lastWidth()).toBe(5), { timeout: 5000 });
+    expect(last()?.color).toBe("#03c75a");
   }, 20_000);
 });
