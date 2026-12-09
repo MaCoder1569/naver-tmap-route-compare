@@ -1,40 +1,80 @@
 /**
  * 브라우저 현재 위치 (2026-11-27 사용자: "현재 위치가 느림").
- * - GPS 정밀 측위(enableHighAccuracy)는 휴대폰에서 몇 초씩 걸려서 쓰지 않는다. 출발지·주변 5km 조회에는
- *   와이파이·기지국 위치(수십 m)로 충분하다.
  * - 2분 안에 잡은 위치는 다시 쓴다 (브라우저 캐시 maximumAge + 이 모듈의 마지막 위치).
  * - 위치 권한을 이미 허락했으면 화면을 열 때 미리 잡아 두어(warmUpLocation), 버튼을 누르면 바로 쓴다.
+ * - 2026-12-09 사용자(삼성 인터넷): "두세 번 눌러야 되고, 한참 기다리다 위치 권한이 필요하다고 뜸".
+ *   원인: 와이파이·기지국 위치(enableHighAccuracy: false)만 물었는데, 휴대폰 설정에 따라(와이파이 꺼짐,
+ *   Google 위치 정확도 꺼짐 등) 이 방식이 10초 동안 답을 못 해 시간 초과가 났고, 모든 실패를 "권한 필요"로
+ *   보여 줬다. 두 번째 누를 때는 그사이 휴대폰이 위치를 잡아 둬서 됐다.
+ *   → 빠른 위치(와이파이·기지국)와 GPS 위치를 **같이** 묻고 먼저 오는 것을 쓴다. 권한 거부만 "권한 필요"로,
+ *     시간 초과·위치 없음은 "다시 눌러 달라"로 나눠 보여 준다.
  */
 export type Locate = () => Promise<{ lng: number; lat: number }>;
 
 export const LOCATION = {
   /** 이 시간 안에 잡은 위치는 다시 쓴다 */
   reuseMs: 120_000,
-  /** 위치를 못 잡으면 이 시간 뒤 오류 */
-  timeoutMs: 10_000,
+  /** 빠른 위치(와이파이·기지국)를 기다리는 시간 */
+  coarseTimeoutMs: 8_000,
+  /** GPS 위치를 기다리는 시간. 이 시간이 지나도 둘 다 못 잡으면 오류 */
+  timeoutMs: 15_000,
 } as const;
 
+export const LOCATION_MESSAGES = {
+  unsupported: "이 브라우저는 위치를 지원하지 않아요.",
+  denied: "위치 권한이 필요해요. 브라우저 설정에서 이 사이트의 위치 권한을 허용해 주세요.",
+  failed: "위치를 잡지 못했어요. 잠시 뒤 다시 눌러 주세요.",
+} as const;
+
+/** GeolocationPositionError.PERMISSION_DENIED (테스트에서 navigator를 바꿔도 쓰게 숫자로) */
+const PERMISSION_DENIED = 1;
+
 type Fix = { lng: number; lat: number; at: number };
+
+class LocateError extends Error {
+  constructor(readonly denied: boolean) {
+    super(denied ? LOCATION_MESSAGES.denied : LOCATION_MESSAGES.failed);
+  }
+}
 
 /** 진행 중이거나 마지막으로 잡은 위치. 나이는 브라우저가 준 측위 시각(timestamp)으로 잰다 */
 let last: { startedAt: number; promise: Promise<Fix>; fixAt?: number } | null = null;
 
-function requestPosition(): Promise<Fix> {
+function ask(geo: Geolocation, highAccuracy: boolean): Promise<Fix> {
   return new Promise((resolve, reject) => {
-    if (typeof navigator === "undefined" || !navigator.geolocation) {
-      reject(new Error("이 브라우저는 위치를 지원하지 않아요."));
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
+    geo.getCurrentPosition(
       (pos) =>
         resolve({
           lng: pos.coords.longitude,
           lat: pos.coords.latitude,
           at: Number.isFinite(pos.timestamp) ? pos.timestamp : Date.now(),
         }),
-      () => reject(new Error("위치 권한이 필요해요.")),
-      { enableHighAccuracy: false, timeout: LOCATION.timeoutMs, maximumAge: LOCATION.reuseMs },
+      (err) => reject(new LocateError(err?.code === PERMISSION_DENIED)),
+      {
+        enableHighAccuracy: highAccuracy,
+        timeout: highAccuracy ? LOCATION.timeoutMs : LOCATION.coarseTimeoutMs,
+        maximumAge: LOCATION.reuseMs,
+      },
     );
+  });
+}
+
+/** 빠른 위치와 GPS 위치를 같이 묻고 먼저 잡힌 것을 쓴다. 권한 거부면 바로, 둘 다 실패하면 오류 */
+function requestPosition(): Promise<Fix> {
+  if (typeof navigator === "undefined" || !navigator.geolocation) {
+    return Promise.reject(new Error(LOCATION_MESSAGES.unsupported));
+  }
+  const geo = navigator.geolocation;
+  const tries = [ask(geo, false), ask(geo, true)];
+  return new Promise((resolve, reject) => {
+    let failed = 0;
+    for (const t of tries) {
+      t.then(resolve, (e: LocateError) => {
+        failed += 1;
+        if (e.denied) reject(e);
+        else if (failed === tries.length) reject(e);
+      });
+    }
   });
 }
 
