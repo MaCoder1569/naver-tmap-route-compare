@@ -5,10 +5,18 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CctvResponse } from "@/lib/cctv/cctvService";
-import type { LngLat, Provider } from "@/lib/shared/types";
+import type { LngLat, Provider, TrafficSpan } from "@/lib/shared/types";
 
 export interface CctvBody {
-  routes: { provider: Provider; path: LngLat[] }[];
+  /** jams: 서행·정체 구간 [시작, 끝] 꼭짓점 번호 → 서버가 그 칸은 모두, 나머지는 띄엄띄엄 부른다 */
+  routes: { provider: Provider; path: LngLat[]; jams?: [number, number][] }[];
+}
+
+/** 화면의 경로 (혼잡도가 있으면 함께) */
+export type CctvRoute = { provider: Provider; path: LngLat[]; traffic?: TrafficSpan[] };
+
+export function jamsOf(traffic: TrafficSpan[] | undefined): [number, number][] {
+  return (traffic ?? []).filter((t) => t.level !== "smooth").map((t) => [t.from, t.to]);
 }
 export type CctvFetcher = (body: CctvBody, signal: AbortSignal) => Promise<CctvResponse>;
 
@@ -75,7 +83,7 @@ export interface CctvState {
   error: string | null;
 }
 
-export function useCctvs(routes: CctvBody["routes"], enabled: boolean, fetcher: CctvFetcher = fetchCctvs) {
+export function useCctvs(routes: CctvRoute[], enabled: boolean, fetcher: CctvFetcher = fetchCctvs) {
   const key = enabled && routes.length > 0 ? cctvKey(routes) : null;
   const [entries, setEntries] = useState<Record<string, Entry>>({});
   const [attempt, setAttempt] = useState(0);
@@ -89,7 +97,7 @@ export function useCctvs(routes: CctvBody["routes"], enabled: boolean, fetcher: 
   useEffect(() => {
     if (!key || settled.current.has(key)) return;
     const controller = new AbortController();
-    fetcher({ routes: latest.current.map((r) => ({ provider: r.provider, path: r.path })) }, controller.signal)
+    fetcher({ routes: latest.current.map((r) => ({ provider: r.provider, path: r.path, jams: jamsOf(r.traffic) })) }, controller.signal)
       .then((data): Entry => ({ data }))
       .catch((e: unknown): Entry | null =>
         controller.signal.aborted ? null : { error: e instanceof Error ? e.message : "CCTV 를 불러오지 못했어요." },
