@@ -43,6 +43,11 @@ export interface MapAdapter {
   getZoom(): number;
   /** 줌이 바뀔 때마다 호출. 반환 함수로 해제 */
   onZoomChange(cb: (zoom: number) => void): () => void;
+  /**
+   * 지도 전체 실시간 교통 표시를 켜고 끈다(네이버 TrafficLayer). 지원하지 않는 지도는 이 메서드가 없다.
+   * 켜지 못하면 false (지도는 그대로 쓴다).
+   */
+  setTrafficLayer?(on: boolean): boolean;
   destroy(): void;
 }
 
