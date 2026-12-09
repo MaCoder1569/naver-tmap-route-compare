@@ -411,7 +411,7 @@ export interface ItsCctv {
 
 /**
  * 국가교통정보센터 cctvInfo 응답 → CCTV 목록.
- * ⚠️ 실제 응답 미확인(CCTV_SEARCH.verified=false). 공개 문서의 필드(cctvname, cctvurl, cctvformat, coordx, coordy)를 쓰고,
+ * 2026-12-09 실제 응답 확인: response.{coordtype,data,datacount}, 행 필드 cctvname·cctvurl·cctvformat·coordx·coordy 등(소문자). 필드(cctvname, cctvurl, cctvformat, coordx, coordy)를 쓰고,
  * 예전 문서처럼 대문자 필드로 와도 읽는다. 목록은 response.data 또는 data 에 있고, 한 곳이면 배열이 아닐 수 있다고 본다.
  * 좌표·주소가 없는 항목은 버린다. 키를 받으면 scripts/check-its.sh 로 실제 응답을 확인해 이 함수를 맞춘다.
  */
