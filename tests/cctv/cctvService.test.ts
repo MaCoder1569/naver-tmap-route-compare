@@ -114,12 +114,25 @@ describe("createCctvService", () => {
     await expect(none({ routes: [{ provider: "naver", path }] })).rejects.toThrow("키 없음");
   });
 
+  it("시간 예산(startDeadlineMs)을 넘기면 남은 상자는 부르지 않고 받은 것만 partial 로", async () => {
+    let t = 0;
+    const long: LngLat[] = [[127.0, 37.0], [127.6, 36.5]];
+    const provider = vi.fn<CctvProvider>(async () => {
+      t += 5_000; // 한 번에 5초 걸린다고 치면 12초 예산 안에 몇 건만
+      return raw([]);
+    });
+    const find = createCctvService(provider, { cache: new TtlCache(60_000), now: () => t });
+    const res = await find({ routes: [{ provider: "tmap", path: long }] });
+    expect(provider.mock.calls.length).toBeLessThan(coverBoxes([long]).length * 2);
+    expect(res.partial).toBe(true);
+  });
+
   it("모두 시간 초과면 국가교통정보센터가 응답하지 않았다고 알린다", async () => {
     const slow = createCctvService((_b, _t, signal) => new Promise((_, reject) => signal.addEventListener("abort", () => reject(new Error("aborted")))), {
       cache: new TtlCache(60_000),
       timeoutMs: 20,
     });
-    await expect(slow({ routes: [{ provider: "naver", path }] })).rejects.toThrow("국가교통정보센터가 0.02초 안에 응답하지 않았어요.");
+    await expect(slow({ routes: [{ provider: "naver", path }] })).rejects.toThrow(/국가교통정보센터가 0.02초 안에 응답하지 않았어요. \(\d+건 중 시간 초과 \d+/);
   });
 });
 

@@ -409,7 +409,13 @@ export const CCTV_SEARCH = {
   maxBoxes: 30,
   /** 경로에서 이 거리 안의 CCTV 만 "가는 길"로 본다 (반대편 차로·옆 도로 CCTV 도 들어올 수 있다) */
   maxDistFromRouteM: 100,
-  concurrency: 10,
+  /** 2026-12-09: 10 으로 올린 뒤 배포에서 끝나지 않아 6 으로 되돌림 (ITS 가 동시 요청이 많으면 느려지는 것으로 추정) */
+  concurrency: 6,
+  /**
+   * 전체 시간 예산. 이 시간이 지나면 아직 시작하지 않은 상자는 부르지 않고 받은 것만 돌려준다(partial).
+   * 시작한 호출은 timeoutMs 안에 끝나므로 응답은 늦어도 약 startDeadlineMs + timeoutMs 안에 온다.
+   */
+  startDeadlineMs: 12_000,
   /**
    * ITS 한 번 호출의 시간 제한. 다른 공급사(5초)보다 길게: 2026-12-09 배포에서 5초 안에 응답이 없어
    * 모두 실패했다(원인 확인 중). CCTV 는 버튼을 켰을 때만 부르고 경로 결과와 따로 돌아 기다려도 된다.
