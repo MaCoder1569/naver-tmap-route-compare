@@ -6,7 +6,7 @@ import CompareBar, { type CompareEntry } from "@/components/route/CompareBar";
 import CctvLayer from "@/components/cctv/CctvLayer";
 import CctvSheet from "@/components/cctv/CctvSheet";
 import CctvToggle from "@/components/cctv/CctvToggle";
-import TrafficToggle from "@/components/map/TrafficToggle";
+import TrafficToggle, { TranslucentToggle } from "@/components/map/TrafficToggle";
 import FuelToggle from "@/components/station/FuelToggle";
 import MapErrorBoundary from "@/components/map/MapErrorBoundary";
 import MapView, { preloadDefaultMap, type CreateAdapter } from "@/components/map/MapView";
@@ -22,7 +22,7 @@ import StationSheet from "@/components/station/StationSheet";
 import StationViewToggle from "@/components/station/StationViewToggle";
 import type { RouteLink } from "@/lib/route/deeplink";
 import { positionOnRoute, waypointAlongs } from "@/lib/shared/geo";
-import { OPINET_DOWN_MESSAGE } from "@/lib/shared/config";
+import { OPINET_DOWN_MESSAGE, type TrafficLineMode } from "@/lib/shared/config";
 import { DEFAULT_SELECTION, effectiveOptions, getRouteOption, selectedPairs, showsOptionLabel, toggleOption, type RouteOptionId, type RouteSelection } from "@/lib/route/routeOptions";
 import { DEFAULT_FUEL, TOP_N, cheapestIds, mergeStations, type StationItem, type StationViewMode } from "@/lib/station/stationView";
 import type { FuelType, LngLat, Provider, RouteResult } from "@/lib/shared/types";
@@ -113,12 +113,16 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
   // 레이어가 실패하면 버튼만 다시 꺼지고 한 줄 안내, 지도·경로는 그대로 (장애 격리)
   const [trafficOn, setTrafficOn] = useState(false);
   const [trafficError, setTrafficError] = useState(false);
+  // 켜 둔 동안 경로 선: 기본은 도로 옆으로 비키기, 아래 "반투명" 버튼으로 반투명 켜고 끄기. 신호등을 켤 때마다 기본으로
+  const [translucent, setTranslucent] = useState(false);
+  const trafficMode: TrafficLineMode = translucent ? "translucent" : "beside";
   const trafficSupported = Boolean(adapter?.setTrafficLayer);
   const toggleTraffic = () => {
     const next = !trafficOn;
     const ok = adapter?.setTrafficLayer?.(next) ?? false;
     setTrafficError(!ok);
     setTrafficOn(ok ? next : false);
+    if (next) setTranslucent(false);
   };
   // 지도가 새로 만들어지면(새 검색 등) 켜 둔 상태를 새 지도에도 적용한다
   const trafficOnRef = useRef(trafficOn);
@@ -133,6 +137,8 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
     const t = setTimeout(() => setTrafficError(false), 4000);
     return () => clearTimeout(t);
   }, [trafficError]);
+  // CCTV 안내는 반투명 버튼이 떠 있으면 그 아래로
+  const cctvMsgTop = trafficOn ? "top-[5.5rem]" : "top-12";
   // 지도·주유소 레이어를 다시 그릴 기준 (경유지가 바뀌어도 새로)
   const tripKey = `${origin}|${waypoints.join(";")}|${destination}`;
 
@@ -359,6 +365,7 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
             createAdapter={createAdapter}
             onAdapter={setAdapter}
             trafficLayerOn={trafficOn}
+            trafficMode={trafficMode}
             overlay={
               <>
                 {trafficSupported && (
@@ -367,6 +374,7 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
                     onToggle={toggleTraffic}
                   />
                 )}
+                {trafficOn && <TranslucentToggle on={translucent} onToggle={() => setTranslucent((v) => !v)} />}
                 {trafficError && (
                   <p role="alert" className="pointer-events-none absolute top-12 right-2 z-10 rounded-lg bg-white/95 px-2.5 py-1.5 text-[11px] text-red-600 shadow-sm">
                     실시간 교통을 표시하지 못했어요
@@ -381,7 +389,7 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
                   }}
                 />
                 {cctvOn && cctv.state.error && (
-                  <div role="alert" className="absolute top-12 right-2 z-10 flex max-w-[70%] items-center gap-2 rounded-lg bg-white/95 px-2.5 py-1.5 text-[11px] text-red-600 shadow-sm">
+                  <div role="alert" className={`absolute ${cctvMsgTop} right-2 z-10 flex max-w-[70%] items-center gap-2 rounded-lg bg-white/95 px-2.5 py-1.5 text-[11px] text-red-600 shadow-sm`}>
                     <span>{cctv.state.error}</span>
                     <button type="button" onClick={cctv.retry} className="shrink-0 font-bold text-[#111827] underline">
                       다시
@@ -389,7 +397,7 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
                   </div>
                 )}
                 {cctvOn && cctv.state.data?.partial && (
-                  <div role="status" className="absolute top-12 right-2 z-10 flex max-w-[70%] items-center gap-2 rounded-lg bg-white/95 px-2.5 py-1.5 text-[11px] text-[#4b5563] shadow-sm">
+                  <div role="status" className={`absolute ${cctvMsgTop} right-2 z-10 flex max-w-[70%] items-center gap-2 rounded-lg bg-white/95 px-2.5 py-1.5 text-[11px] text-[#4b5563] shadow-sm`}>
                     <span>일부 구간은 CCTV 를 확인하지 못했어요</span>
                     <button type="button" onClick={cctv.retry} className="shrink-0 font-bold text-[#111827] underline">
                       다시
@@ -397,7 +405,7 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
                   </div>
                 )}
                 {cctvOn && cctvs?.length === 0 && !cctv.state.data?.partial && (
-                  <p className="pointer-events-none absolute top-12 right-2 z-10 rounded-lg bg-white/95 px-2.5 py-1.5 text-[11px] text-[#4b5563] shadow-sm">
+                  <p className={`pointer-events-none absolute ${cctvMsgTop} right-2 z-10 rounded-lg bg-white/95 px-2.5 py-1.5 text-[11px] text-[#4b5563] shadow-sm`}>
                     가는 길에 CCTV 가 없어요 (고속도로·국도만)
                   </p>
                 )}

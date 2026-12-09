@@ -34,3 +34,27 @@ export default function TrafficToggle({ on, onToggle }: TrafficToggleProps) {
     </button>
   );
 }
+
+export interface TranslucentToggleProps {
+  on: boolean;
+  onToggle: () => void;
+}
+
+/**
+ * 실시간 교통을 켜면 신호등 바로 아래에 뜨는 "반투명" 켜기·끄기 (2026-12-09 사용자).
+ * 꺼져 있으면 경로 선은 도로 옆으로 비켜 그리고(기본), 켜면 원래 자리에 반투명으로.
+ */
+export function TranslucentToggle({ on, onToggle }: TranslucentToggleProps) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onToggle}
+      className={`absolute top-12 right-2 z-10 rounded-full px-3 py-1.5 text-[12px] shadow-sm ${
+        on ? "bg-[#374151] font-bold text-white" : "bg-white/95 text-[#4b5563] ring-1 ring-[#e5e7eb]"
+      }`}
+    >
+      반투명
+    </button>
+  );
+}

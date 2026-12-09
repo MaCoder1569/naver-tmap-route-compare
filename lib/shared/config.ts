@@ -239,6 +239,9 @@ export const NAVER_TRAFFIC_LAYER = {
   verified: false,
 } as const;
 
+/** 실시간 교통을 켰을 때 경로 선 방식 (ROUTE_LINE.withTrafficLayer) */
+export type TrafficLineMode = "beside" | "translucent";
+
 /**
  * 지도 경로 선 스타일. 두 경로를 함께 보일 때는 진행 방향 기준 네이버를 왼쪽, TMAP 을 오른쪽으로
  * offsetPx 만큼 옮겨 겹치는 구간도 나란히 보이게 한다(혼잡도 색이 어느 경로 것인지 구분되게).
@@ -252,15 +255,15 @@ export const ROUTE_LINE = {
   opacity: 0.9,
   /**
    * 실시간 교통(TrafficLayer)을 켰을 때 경로 선 모양. 레이어가 경로 선 밑에 깔려 교통 색이 가려지는 문제(2026-12-09 사용자).
-   * 두 방식을 실기기에서 비교 중이라 `mode` 하나로 바꾼다. 사용자가 하나를 고르면 다른 쪽 설정·분기를 지운다.
+   * 두 방식 모두 쓴다(2026-12-09 사용자): 신호등을 켜면 기본(`mode`)은 옆으로, 버튼 아래 "반투명" 버튼으로 반투명 켜고 끄기.
    * - translucent: 굵기·색·간격 그대로 반투명 (PR #82)
-   * - beside: 원래 색으로 조금 가늘게, 도로 바깥 옆으로 비켜 그림 (진행 방향 기준 네이버 왼쪽, TMAP 오른쪽, 경로가 하나여도)
+   * - beside: 원래 색·굵기로 도로 바깥 옆으로 비켜 그림 (진행 방향 기준 네이버 왼쪽, TMAP 오른쪽, 경로가 하나여도)
    * 두 방식 모두 경로 위 혼잡도 덧칠과 "정확하지 않음" 안내는 뺀다.
    */
   withTrafficLayer: {
-    mode: "beside" as "translucent" | "beside",
-    translucent: { opacity: 0.45, dimOpacity: 0.2 },
-    beside: { width: 3, offsetPx: { naver: -8, tmap: 8 } },
+    mode: "beside" as TrafficLineMode,
+    translucent: { opacity: 0.35, dimOpacity: 0.15 },
+    beside: { width: 5, offsetPx: { naver: -8, tmap: 8 } },
   },
 } as const;
 
