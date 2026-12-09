@@ -23,6 +23,30 @@ export async function fetchItsCctv(
     maxY: maxLat.toFixed(4),
     getType: "json",
   });
-  const res = await fetch(`${ENDPOINTS.itsCctv.url}?${params}`, { signal, cache: "no-store" });
-  return readJson(res, "국가교통정보센터");
+  let res: Response;
+  try {
+    res = await fetch(`${ENDPOINTS.itsCctv.url}?${params}`, { signal, cache: "no-store" });
+  } catch (e) {
+    if (signal?.aborted) throw e;
+    // 연결 자체가 안 될 때(차단·인증서·DNS) 원인 코드만 남긴다. 주소에는 키가 있어 메시지에 넣지 않는다
+    const code = connectErrorCode(e);
+    console.error(`[its] 연결 실패${code ? ` (${code})` : ""}`);
+    throw new Error(`국가교통정보센터에 연결하지 못했어요${code ? ` (${code})` : ""}.`);
+  }
+  const text = await res.text();
+  try {
+    return await readJson(new Response(text, { status: res.status }), "국가교통정보센터");
+  } catch (e) {
+    // JSON 이 아니면(키 오류 안내가 XML·HTML 로 올 수 있음) 앞부분을 보여 원인을 알 수 있게. 키는 가린다
+    const snippet = text.split(params.get("apiKey") ?? "").join("***").replace(/\s+/g, " ").trim().slice(0, 120);
+    if (snippet && e instanceof Error && e.message.includes("JSON이 아닙니다")) throw new Error(`${e.message} ${snippet}`);
+    throw e;
+  }
+}
+
+/** fetch 실패 원인 코드 (undici 는 cause 에 code 를 담는다) */
+export function connectErrorCode(e: unknown): string {
+  const cause = (e as { cause?: { code?: unknown } } | null)?.cause;
+  const code = cause?.code ?? (e as { code?: unknown } | null)?.code;
+  return typeof code === "string" && /^[A-Z0-9_]+$/.test(code) ? code : "";
 }

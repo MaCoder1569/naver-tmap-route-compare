@@ -383,6 +383,11 @@ export const CCTV_SEARCH = {
   /** 경로에서 이 거리 안의 CCTV 만 "가는 길"로 본다 (반대편 차로·옆 도로 CCTV 도 들어올 수 있다) */
   maxDistFromRouteM: 100,
   concurrency: 6,
+  /**
+   * ITS 한 번 호출의 시간 제한. 다른 공급사(5초)보다 길게: 2026-12-09 배포에서 5초 안에 응답이 없어
+   * 모두 실패했다(원인 확인 중). CCTV 는 버튼을 켰을 때만 부르고 경로 결과와 따로 돌아 기다려도 된다.
+   */
+  timeoutMs: 10_000,
   /** 영상 주소에 시간 제한 토큰이 붙을 수 있어 짧게 (가정) */
   cacheTtlMs: 5 * 60 * 1_000,
   verified: false,
