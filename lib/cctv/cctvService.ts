@@ -37,7 +37,10 @@ export function coverBoxes(
 ): [LngLat, LngLat][] {
   const out: [LngLat, LngLat][] = [];
   const marginOf = (lat: number) => (CCTV_SEARCH.maxDistFromRouteM * 1.5) / 111_000 / Math.cos((lat * Math.PI) / 180);
-  const inside = ([lng, lat]: LngLat) => out.some(([[a, b], [c, d]]) => lng >= a && lng <= c && lat >= b && lat <= d);
+  // 넓히기 전 상자: 이 안의 점은 판정 거리(여유 포함)까지 덮여 있다. 넓힌 상자로 보면 가장자리 옆 경로의
+  // 100m 안 CCTV 가 빠질 수 있다 (2026-12-09 Codex 리뷰)
+  const cores: [number, number, number, number][] = [];
+  const inside = ([lng, lat]: LngLat) => cores.some(([a, b, c, d]) => lng >= a && lng <= c && lat >= b && lat <= d);
   for (const path of paths) {
     // 긴 선분은 잘게 나눠 상자를 끊을 수 있게
     const pts: LngLat[] = [];
@@ -53,6 +56,7 @@ export function coverBoxes(
     const close = () => {
       if (!box) return;
       const m = marginOf((box[1] + box[3]) / 2);
+      cores.push(box);
       out.push([
         [box[0] - m, box[1] - m],
         [box[2] + m, box[3] + m],

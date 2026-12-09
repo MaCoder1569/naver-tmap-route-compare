@@ -71,6 +71,12 @@ describe("조회 상자 (coverBoxes)", () => {
     expect(coverBoxes([path, path])).toHaveLength(coverBoxes([path]).length);
   });
 
+  it("옆을 나란히 지나는 두 번째 경로도 100m 안이 덮인다 (Codex 리뷰 예)", () => {
+    const a: LngLat[] = [[127, 37.5], [127.1, 37.5]];
+    const b: LngLat[] = [[127, 37.5015], [127.1, 37.5015]];
+    expect(covered(coverBoxes([a, b]), [127.05, 37.5022])).toBe(true);
+  });
+
   it("상자는 판정 거리만큼 넓다", () => {
     const [[minLng, minLat], [maxLng, maxLat]] = coverBoxes([path])[0];
     expect(minLng).toBeLessThan(127.0);
