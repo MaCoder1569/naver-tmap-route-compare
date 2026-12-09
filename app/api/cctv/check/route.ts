@@ -9,7 +9,6 @@ import { RateLimiter, clientIp } from "@/lib/server/rateLimit";
 import type { LngLat } from "@/lib/shared/types";
 
 export const maxDuration = 30;
-export const dynamic = "force-dynamic";
 
 const limiter = new RateLimiter(6, 60_000);
 const CENTER: LngLat = [127.05, 37.4];
