@@ -26,13 +26,16 @@ export const fetchCctvs: CctvFetcher = async (body, signal) => {
   const onAbort = () => controller.abort();
   signal.addEventListener("abort", onAbort);
   let res: Response;
+  let text: string;
   try {
+    // 본문을 다 읽을 때까지 시간 제한·취소를 유지한다 (머리만 오고 본문이 멈출 수 있음, Codex 리뷰)
     res = await fetch("/api/cctv", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
       signal: controller.signal,
     });
+    text = await res.text();
   } catch (e) {
     if (timedOut && !signal.aborted) throw new Error("CCTV 를 불러오는 데 너무 오래 걸려요.");
     throw e;
@@ -40,7 +43,12 @@ export const fetchCctvs: CctvFetcher = async (body, signal) => {
     clearTimeout(timer);
     signal.removeEventListener("abort", onAbort);
   }
-  const json = (await res.json().catch(() => ({}))) as Partial<CctvResponse> & { error?: string };
+  let json: Partial<CctvResponse> & { error?: string } = {};
+  try {
+    json = JSON.parse(text);
+  } catch {
+    // JSON 이 아니면 아래에서 상태 코드로 안내
+  }
   if (!res.ok) throw new Error(json.error ?? `CCTV 를 불러오지 못했어요. (${res.status})`);
   if (!Array.isArray(json.cctvs)) throw new Error("CCTV 응답 형식이 올바르지 않아요.");
   return json as CctvResponse;
