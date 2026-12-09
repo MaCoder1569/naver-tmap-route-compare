@@ -134,6 +134,24 @@ describe("createCctvService", () => {
     });
     await expect(slow({ routes: [{ provider: "naver", path }] })).rejects.toThrow(/국가교통정보센터가 0.02초 안에 응답하지 않았어요. \(\d+건 중 시간 초과 \d+/);
   });
+
+  it("연결 실패가 2번 나면 남은 상자는 부르지 않고, 몇 분 동안은 ITS 를 부르지 않는다", async () => {
+    let t = 0;
+    const long: LngLat[] = [[127.0, 37.0], [127.6, 36.5]];
+    const provider = vi.fn<CctvProvider>(async () => {
+      throw new Error("국가교통정보센터에 연결하지 못했어요 (UND_ERR_CONNECT_TIMEOUT).");
+    });
+    const find = createCctvService(provider, { cache: new TtlCache(60_000), now: () => t });
+    expect(coverBoxes([long]).length * 2).toBeGreaterThan(4);
+    await expect(find({ routes: [{ provider: "naver", path: long }] })).rejects.toThrow("UND_ERR_CONNECT_TIMEOUT");
+    expect(provider).toHaveBeenCalledTimes(2);
+    t = 60_000;
+    await expect(find({ routes: [{ provider: "naver", path: long }] })).rejects.toThrow("몇 분 뒤");
+    expect(provider).toHaveBeenCalledTimes(2);
+    t = 4 * 60_000;
+    await expect(find({ routes: [{ provider: "naver", path: long }] })).rejects.toThrow("UND_ERR_CONNECT_TIMEOUT");
+    expect(provider).toHaveBeenCalledTimes(4);
+  });
 });
 
 describe("parseCctvRequest", () => {

@@ -151,14 +151,24 @@ export function createCctvService(provider: CctvProvider, opts: CctvServiceOptio
   const cache = opts.cache ?? new TtlCache<ItsCctv[]>(CCTV_SEARCH.cacheTtlMs, now, 2_000);
   const timeoutMs = opts.timeoutMs ?? CCTV_SEARCH.timeoutMs;
 
+  /** 연결이 안 돼 ITS 를 잠시 부르지 않는 끝 시각 */
+  let coolUntil = 0;
+
   return async function findCctvs(req: CctvRequest): Promise<CctvResponse> {
+    if (now() < coolUntil) {
+      throw new Error("국가교통정보센터 연결이 잠시 안 돼요. 몇 분 뒤 다시 눌러 주세요.");
+    }
     const all = coverBoxes(req.routes.map((r) => r.path));
     const boxes = pickEvenly(all, CCTV_SEARCH.maxBoxes);
     const tasks = boxes.flatMap((box) => CCTV_SEARCH.roadTypes.map((roadType) => ({ box, roadType })));
     const startedAt = now();
     const stats = { ok: 0, timeout: 0, failed: 0, skipped: 0 };
     const settled = await mapPool(tasks, CCTV_SEARCH.concurrency, ({ box, roadType }) => {
-      if (now() - startedAt > CCTV_SEARCH.startDeadlineMs) {
+      // 시간 예산을 넘었거나, 이미 여러 번 실패했으면(차단·장애) 더 부르지 않는다
+      if (
+        now() - startedAt > CCTV_SEARCH.startDeadlineMs ||
+        stats.timeout + stats.failed >= CCTV_SEARCH.maxFailuresPerSearch
+      ) {
         stats.skipped++;
         return Promise.reject(new SkippedError());
       }
@@ -183,6 +193,7 @@ export function createCctvService(provider: CctvProvider, opts: CctvServiceOptio
     console.info(`[cctv] boxes=${boxes.length}/${all.length} calls=${tasks.length} ok=${stats.ok} timeout=${stats.timeout} failed=${stats.failed} skipped=${stats.skipped} ms=${now() - startedAt}`);
     const ok = settled.filter((s): s is PromiseFulfilledResult<{ cctv: ItsCctv; roadType: CctvRoadType }[]> => s.status === "fulfilled");
     if (ok.length === 0 && settled.length > 0) {
+      coolUntil = now() + CCTV_SEARCH.cooldownMs;
       const first = settled[0] as PromiseRejectedResult;
       if (first.reason instanceof TimeoutError) {
         // 배포에서 원인을 좁힐 수 있게 건수를 함께 보인다
