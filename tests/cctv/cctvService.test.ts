@@ -55,16 +55,16 @@ describe("조회 상자 (coverBoxes)", () => {
       [127.0, 37.0],
       [128.0, 36.2],
     ];
-    const boxes = coverBoxes([diag], 0.15);
+    const boxes = coverBoxes([diag], 0.1);
     expect(boxes.length).toBeGreaterThan(5);
-    for (const b of boxes) expect(side(b)).toBeLessThanOrEqual(0.15 + 1e-9);
+    for (const b of boxes) expect(side(b)).toBeLessThanOrEqual(0.1 + 1e-9);
     for (let t = 0; t <= 1; t += 0.001) expect(covered(boxes, [127 + t, 37 - 0.8 * t])).toBe(true);
   });
 
   it("동서로 곧은 길도 가늘고 긴 상자 하나로 덮지 않는다 (2026-12-09 영동고속도로 시간 초과)", () => {
-    const straight = coverBoxes([[[127.0, 37.5], [128.0, 37.5]]], 0.15);
-    expect(straight.length).toBeGreaterThanOrEqual(7);
-    for (const b of straight) expect(side(b)).toBeLessThanOrEqual(0.15 + 1e-9);
+    const straight = coverBoxes([[[127.0, 37.5], [128.0, 37.5]]], 0.1);
+    expect(straight.length).toBeGreaterThanOrEqual(10);
+    for (const b of straight) expect(side(b)).toBeLessThanOrEqual(0.1 + 1e-9);
   });
 
   it("두 경로가 같은 길이면 한 번만", () => {
@@ -159,13 +159,13 @@ describe("createCctvService", () => {
     const find = createCctvService(provider, { cache: new TtlCache(60_000), now: () => t });
     expect(coverBoxes([long]).length * 2).toBeGreaterThan(4);
     await expect(find({ routes: [{ provider: "naver", path: long }] })).rejects.toThrow("UND_ERR_CONNECT_TIMEOUT");
-    expect(provider).toHaveBeenCalledTimes(2);
+    expect(provider).toHaveBeenCalledTimes(6);
     t = 60_000;
     await expect(find({ routes: [{ provider: "naver", path: long }] })).rejects.toThrow("몇 분 뒤");
-    expect(provider).toHaveBeenCalledTimes(2);
+    expect(provider).toHaveBeenCalledTimes(6);
     t = 4 * 60_000;
     await expect(find({ routes: [{ provider: "naver", path: long }] })).rejects.toThrow("UND_ERR_CONNECT_TIMEOUT");
-    expect(provider).toHaveBeenCalledTimes(4);
+    expect(provider).toHaveBeenCalledTimes(12);
   });
 });
 
