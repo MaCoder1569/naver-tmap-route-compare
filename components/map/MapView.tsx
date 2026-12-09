@@ -55,14 +55,16 @@ export function preloadDefaultMap(): void {
 }
 
 /** side = 두 경로를 함께 보여서 나란히 놓으려고 옆으로 옮기는지 */
-export function routeStyle(provider: Provider, highlight: Provider | null, side = false, thin = false): RouteStyle {
+export function routeStyle(provider: Provider, highlight: Provider | null, side = false, trafficLayer = false): RouteStyle {
   const base = ROUTE_LINE[provider];
   const on = highlight === provider;
   const off = highlight !== null && !on;
+  // 실시간 교통을 켜면 밑의 도로 교통 색이 비쳐 보이게 반투명
+  const o = trafficLayer ? ROUTE_LINE.withTrafficLayer : ROUTE_LINE;
   return {
-    color: (thin && ROUTE_LINE.withTrafficLayer.colors[provider]) || PROVIDER_COLORS[provider],
-    width: (thin ? ROUTE_LINE.withTrafficLayer.width : base.width) + (on ? ROUTE_LINE.highlightExtraWidth : 0),
-    opacity: off ? ROUTE_LINE.dimOpacity : ROUTE_LINE.opacity,
+    color: PROVIDER_COLORS[provider],
+    width: base.width + (on ? ROUTE_LINE.highlightExtraWidth : 0),
+    opacity: off ? o.dimOpacity : o.opacity,
     // 강조한 경로는 맨 위로
     zIndex: on ? 50 : base.zIndex,
     ...(side ? { offsetPx: base.offsetPx } : {}),

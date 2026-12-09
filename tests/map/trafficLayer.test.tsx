@@ -119,30 +119,26 @@ describe("NaverMapAdapter.setTrafficLayer", () => {
 });
 
 describe("실시간 교통을 켜면 경로 선", () => {
-  it("가늘게 그리고 경로 혼잡도 덧칠·안내를 뺀다, 끄면 원래대로", async () => {
+  it("굵기·색은 그대로 반투명으로, 경로 혼잡도 덧칠·안내는 뺀다, 끄면 원래대로", async () => {
     const { adapter } = mockAdapter();
     const setTrafficLayer = vi.fn(() => true);
     await renderApp(async () => ({ adapter: { ...adapter, setTrafficLayer } }));
     const last = (id = "route:naver") => {
       const calls = adapter.drawRoute.mock.calls.filter((c) => c[0] === id);
-      return calls[calls.length - 1]?.[2] as { width: number; color: string } | undefined;
+      return calls[calls.length - 1]?.[2] as { width: number; color: string; opacity: number; offsetPx?: number } | undefined;
     };
-    const lastWidth = () => last()?.width;
+    const lastOpacity = () => last()?.opacity;
     // 지도(어댑터)는 비동기로 준비되므로 버튼과 첫 그리기를 기다린다 (전체 실행 때 느려질 수 있음)
-    fireEvent.click(await screen.findByRole("button", { name: "실시간 교통 보기" }, { timeout: 5000 }));
-    await waitFor(() => expect(lastWidth()).toBe(2), { timeout: 5000 });
-    fireEvent.click(screen.getByRole("button", { name: "실시간 교통 끄기" }));
-    await waitFor(() => expect(lastWidth()).toBe(5), { timeout: 5000 });
+    const btn = await screen.findByRole("button", { name: "실시간 교통 보기" }, { timeout: 5000 });
+    await waitFor(() => expect(lastOpacity()).toBe(0.9), { timeout: 5000 });
     expect(screen.queryByTestId("traffic-note")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "실시간 교통 보기" }));
-    await waitFor(() => expect(lastWidth()).toBe(2), { timeout: 5000 });
-    // 네이버 초록은 교통 '원활' 초록과 헷갈리므로 보라색, TMAP 은 파랑 그대로
-    expect(last()?.color).toBe("#7c3aed");
-    expect(last("route:tmap")?.color).toBe("#2563eb");
+    fireEvent.click(btn);
+    await waitFor(() => expect(lastOpacity()).toBe(0.45), { timeout: 5000 });
+    expect(last()).toMatchObject({ width: 5, color: "#03c75a", offsetPx: -3 });
+    expect(last("route:tmap")).toMatchObject({ width: 5, color: "#2563eb", opacity: 0.45, offsetPx: 3 });
     expect(adapter.removeRoute.mock.calls.some((c) => String(c[0]).startsWith("traffic:"))).toBe(true);
     expect(screen.queryByTestId("traffic-note")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "실시간 교통 끄기" }));
-    await waitFor(() => expect(lastWidth()).toBe(5), { timeout: 5000 });
-    expect(last()?.color).toBe("#03c75a");
+    await waitFor(() => expect(lastOpacity()).toBe(0.9), { timeout: 5000 });
   }, 20_000);
 });

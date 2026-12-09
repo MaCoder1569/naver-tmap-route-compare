@@ -251,14 +251,11 @@ export const ROUTE_LINE = {
   dimOpacity: 0.3,
   opacity: 0.9,
   /**
-   * 실시간 교통(TrafficLayer)을 켰을 때: 경로 선이 도로 교통 색을 덮지 않게 가늘게 그리고,
-   * 경로 위 혼잡도 덧칠은 뺀다. 선 양옆으로 도로 교통 색이 테두리처럼 보인다(2026-12-09 사용자).
+   * 실시간 교통(TrafficLayer)을 켰을 때(2026-12-09 사용자 결정): 굵기·색(네이버 초록, TMAP 파랑)·간격은 그대로,
+   * 경로 선만 반투명으로 그려 밑의 도로 교통 색이 비쳐 보이게 한다. 경로 위 혼잡도 덧칠은 뺀다.
+   * (가늘게 2px·네이버 보라·도로 옆으로 비키기는 써 보고 사용자가 바꿈)
    */
-  /**
-   * 네이버 경로 초록은 교통 '원활' 초록과 구분이 안 되므로(2026-12-09 사용자) 켜 둔 동안 지도 위 선만 다른 색.
-   * 카드·마커 색은 그대로.
-   */
-  withTrafficLayer: { width: 2, colors: { naver: "#7c3aed" } as Partial<Record<"naver" | "tmap", string>> },
+  withTrafficLayer: { opacity: 0.45, dimOpacity: 0.2 },
 } as const;
 
 /**
