@@ -1,5 +1,4 @@
 "use client";
-import { TRAFFIC_LINE_MODES, type TrafficLineMode } from "@/lib/shared/config";
 /**
  * 지도 오른쪽 위, CCTV 버튼 왼쪽의 실시간 교통 켜기·끄기 (2026-12-09 사용자: CCTV 처럼 아이콘만).
  * 모양은 CCTV 버튼과 같다: 꺼지면 연한 아이콘, 켜지면 진한 아이콘 + 옅은 테두리.
@@ -36,31 +35,37 @@ export default function TrafficToggle({ on, onToggle }: TrafficToggleProps) {
   );
 }
 
-export interface TrafficModeChipProps {
-  mode: TrafficLineMode;
-  onChange: (mode: TrafficLineMode) => void;
+export interface TranslucentToggleProps {
+  on: boolean;
+  onToggle: () => void;
 }
 
-/** 실시간 교통을 켜면 신호등 바로 아래에 뜨는 "옆으로 | 반투명" 선택 칸 (2026-12-09 사용자) */
-export function TrafficModeChip({ mode, onChange }: TrafficModeChipProps) {
+/** 반투명 선 모양 그림 (초록 선 위에 흐린 덧칠) */
+function TranslucentIcon() {
   return (
-    <div
-      role="radiogroup"
-      aria-label="경로 선 보기"
-      className="absolute top-12 right-2 z-10 flex overflow-hidden rounded-full bg-white/95 text-[12px] shadow-sm ring-1 ring-[#e5e7eb]"
+    <svg viewBox="0 0 28 16" width={22} height={13} aria-hidden>
+      <line x1="2" y1="8" x2="26" y2="8" stroke="#22c55e" strokeWidth={4} strokeLinecap="round" />
+      <line x1="2" y1="8" x2="26" y2="8" stroke="currentColor" strokeWidth={5} strokeLinecap="round" opacity={0.35} />
+    </svg>
+  );
+}
+
+/**
+ * 실시간 교통을 켜면 신호등 바로 아래에 뜨는 "반투명" 켜기·끄기 (2026-12-09 사용자).
+ * 꺼져 있으면 경로 선은 도로 옆으로 비켜 그리고(기본), 켜면 원래 자리에 반투명으로.
+ */
+export function TranslucentToggle({ on, onToggle }: TranslucentToggleProps) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onToggle}
+      className={`absolute top-12 right-2 z-10 flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[12px] shadow-sm ${
+        on ? "bg-[#374151] font-bold text-white" : "bg-white/95 text-[#4b5563] ring-1 ring-[#e5e7eb]"
+      }`}
     >
-      {TRAFFIC_LINE_MODES.map((m) => (
-        <button
-          key={m.mode}
-          type="button"
-          role="radio"
-          aria-checked={mode === m.mode}
-          onClick={() => onChange(m.mode)}
-          className={`px-3 py-1.5 ${mode === m.mode ? "bg-[#374151] font-bold text-white" : "text-[#4b5563]"}`}
-        >
-          {m.label}
-        </button>
-      ))}
-    </div>
+      <TranslucentIcon />
+      <span>반투명</span>
+    </button>
   );
 }

@@ -5,7 +5,6 @@ import RouteCompareApp from "@/components/RouteCompareApp";
 import { NaverMapAdapter } from "@/components/map/NaverMapAdapter";
 import { routeStyle } from "@/components/map/MapView";
 import type { RouteStyle } from "@/components/map/MapAdapter";
-import { ROUTE_LINE } from "@/lib/shared/config";
 import type { CreateAdapter } from "@/components/map/MapView";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -122,9 +121,7 @@ describe("NaverMapAdapter.setTrafficLayer", () => {
 });
 
 describe("실시간 교통을 켜면 경로 선", () => {
-  afterEach(() => window.localStorage.clear());
-
-  it("혼잡도 덧칠·안내는 빼고, 아래 칸에서 옆으로/반투명을 고른다, 끄면 원래대로", async () => {
+  it("혼잡도 덧칠·안내는 빼고 기본은 옆으로, '반투명' 버튼으로 켜고 끈다, 다시 켜면 기본으로", async () => {
     const { adapter } = mockAdapter();
     const setTrafficLayer = vi.fn(() => true);
     await renderApp(async () => ({ adapter: { ...adapter, setTrafficLayer } }));
@@ -136,23 +133,29 @@ describe("실시간 교통을 켜면 경로 선", () => {
     const btn = await screen.findByRole("button", { name: "실시간 교통 보기" }, { timeout: 5000 });
     await waitFor(() => expect(last()).toEqual(routeStyle("naver", null, true)), { timeout: 5000 });
     expect(screen.queryByTestId("traffic-note")).toBeTruthy();
-    expect(screen.queryByRole("radiogroup", { name: "경로 선 보기" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "반투명" })).toBeNull();
 
     fireEvent.click(btn);
-    // 기본은 옆으로
     await waitFor(() => expect(last()).toEqual(routeStyle("naver", null, true, "beside")), { timeout: 5000 });
     expect(last("route:tmap")).toEqual(routeStyle("tmap", null, true, "beside"));
     expect(adapter.removeRoute.mock.calls.some((c) => String(c[0]).startsWith("traffic:"))).toBe(true);
     expect(screen.queryByTestId("traffic-note")).toBeNull();
-    expect(screen.getByRole("radio", { name: "옆으로" }).getAttribute("aria-checked")).toBe("true");
+    const trans = screen.getByRole("button", { name: "반투명" });
+    expect(trans.getAttribute("aria-pressed")).toBe("false");
 
-    fireEvent.click(screen.getByRole("radio", { name: "반투명" }));
+    fireEvent.click(trans);
     await waitFor(() => expect(last()).toEqual(routeStyle("naver", null, true, "translucent")), { timeout: 5000 });
-    expect(window.localStorage.getItem(ROUTE_LINE.withTrafficLayer.storageKey)).toBe("translucent");
+    expect(screen.getByRole("button", { name: "반투명" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "반투명" }));
+    await waitFor(() => expect(last()).toEqual(routeStyle("naver", null, true, "beside")), { timeout: 5000 });
+    fireEvent.click(screen.getByRole("button", { name: "반투명" }));
 
     fireEvent.click(screen.getByRole("button", { name: "실시간 교통 끄기" }));
     await waitFor(() => expect(last()).toEqual(routeStyle("naver", null, true)), { timeout: 5000 });
-    expect(screen.queryByRole("radiogroup", { name: "경로 선 보기" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "반투명" })).toBeNull();
+    // 다시 켜면 기본(옆으로)
+    fireEvent.click(screen.getByRole("button", { name: "실시간 교통 보기" }));
+    await waitFor(() => expect(last()).toEqual(routeStyle("naver", null, true, "beside")), { timeout: 5000 });
   }, 20_000);
 });
 
