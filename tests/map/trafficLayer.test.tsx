@@ -125,7 +125,7 @@ describe("실시간 교통을 켜면 경로 선", () => {
     await renderApp(async () => ({ adapter: { ...adapter, setTrafficLayer } }));
     const last = (id = "route:naver") => {
       const calls = adapter.drawRoute.mock.calls.filter((c) => c[0] === id);
-      return calls[calls.length - 1]?.[2] as { width: number; color: string } | undefined;
+      return calls[calls.length - 1]?.[2] as { width: number; color: string; offsetPx?: number } | undefined;
     };
     const lastWidth = () => last()?.width;
     // 지도(어댑터)는 비동기로 준비되므로 버튼과 첫 그리기를 기다린다 (전체 실행 때 느려질 수 있음)
@@ -139,6 +139,9 @@ describe("실시간 교통을 켜면 경로 선", () => {
     // 네이버 초록은 교통 '원활' 초록과 헷갈리므로 보라색, TMAP 은 파랑 그대로
     expect(last()?.color).toBe("#7c3aed");
     expect(last("route:tmap")?.color).toBe("#2563eb");
+    // 도로 위 교통 색을 가리지 않게 도로 바깥 옆으로 비켜 그린다
+    expect(last()?.offsetPx).toBe(-7);
+    expect(last("route:tmap")?.offsetPx).toBe(7);
     expect(adapter.removeRoute.mock.calls.some((c) => String(c[0]).startsWith("traffic:"))).toBe(true);
     expect(screen.queryByTestId("traffic-note")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "실시간 교통 끄기" }));

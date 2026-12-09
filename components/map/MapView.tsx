@@ -65,7 +65,11 @@ export function routeStyle(provider: Provider, highlight: Provider | null, side 
     opacity: off ? ROUTE_LINE.dimOpacity : ROUTE_LINE.opacity,
     // 강조한 경로는 맨 위로
     zIndex: on ? 50 : base.zIndex,
-    ...(side ? { offsetPx: base.offsetPx } : {}),
+    ...(thin
+      ? { offsetPx: ROUTE_LINE.withTrafficLayer.offsetPx[provider] }
+      : side
+        ? { offsetPx: base.offsetPx }
+        : {}),
   };
 }
 

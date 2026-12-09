@@ -258,7 +258,15 @@ export const ROUTE_LINE = {
    * 네이버 경로 초록은 교통 '원활' 초록과 구분이 안 되므로(2026-12-09 사용자) 켜 둔 동안 지도 위 선만 다른 색.
    * 카드·마커 색은 그대로.
    */
-  withTrafficLayer: { width: 2, colors: { naver: "#7c3aed" } as Partial<Record<"naver" | "tmap", string>> },
+  withTrafficLayer: {
+    width: 2,
+    colors: { naver: "#7c3aed" } as Partial<Record<"naver" | "tmap", string>>,
+    /**
+     * 가늘게 해도 도로 위 교통 색을 가려서(2026-12-09 사용자) 경로 선을 도로 바깥 옆으로 비켜 그린다
+     * (진행 방향 기준 네이버 왼쪽, TMAP 오른쪽, 경로가 하나여도). 실기기에서 간격 확인 필요.
+     */
+    offsetPx: { naver: -7, tmap: 7 },
+  },
 } as const;
 
 /**
