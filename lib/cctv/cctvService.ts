@@ -25,41 +25,69 @@ export interface CctvResponse {
 }
 
 /**
- * 경로들이 지나는 격자 칸 [cx, cy] (중복 없이, 경로 순서대로).
- * 선분이 칸 경계(경도·위도 선)를 넘는 지점을 모두 구해 그 사이마다 칸을 넣는다. 표본 점만 보면 대각선 선분이
- * 모서리를 스치는 칸을 빠뜨린다 (2026-12-08 Codex 리뷰)
+ * 경로를 따라가며 덮는 조회 상자들 (2026-12-09).
+ * ITS 는 상자가 크면 느려져(1° 칸에서 10초 넘게 응답 없음, 0.1° 칸은 됐음) 상자 넓이를 maxAreaDeg2 안으로 묶는다.
+ * 격자 대신 경로를 감싸는 상자라 같은 넓이로 더 긴 구간을 덮어 호출이 적다(동서·남북으로 곧은 길은 길게 한 상자).
+ * 두 번째 경로는 이미 덮인 구간을 건너뛴다. 상자는 판정 거리만큼 넓힌다.
  */
-export function coverCells(paths: LngLat[][], cellDeg: number = CCTV_SEARCH.cellDeg): [number, number][] {
-  const seen = new Set<string>();
-  const out: [number, number][] = [];
-  const add = ([lng, lat]: LngLat) => {
-    const c: [number, number] = [Math.floor(lng / cellDeg), Math.floor(lat / cellDeg)];
-    const k = c.join(",");
-    if (seen.has(k)) return;
-    seen.add(k);
-    out.push(c);
-  };
-  /** a→b 에서 좌표 한 축이 칸 경계를 넘는 t (0<t<1) */
-  const crossings = (a: number, b: number): number[] => {
-    if (a === b) return [];
-    const lo = Math.min(a, b);
-    const hi = Math.max(a, b);
-    const out: number[] = [];
-    for (let k = Math.floor(lo / cellDeg) + 1; k * cellDeg < hi; k++) out.push((k * cellDeg - a) / (b - a));
-    return out;
-  };
+export function coverBoxes(
+  paths: LngLat[][],
+  maxAreaDeg2: number = CCTV_SEARCH.boxMaxAreaDeg2,
+  stepDeg: number = CCTV_SEARCH.boxStepDeg,
+): [LngLat, LngLat][] {
+  const out: [LngLat, LngLat][] = [];
+  const marginOf = (lat: number) => (CCTV_SEARCH.maxDistFromRouteM * 1.5) / 111_000 / Math.cos((lat * Math.PI) / 180);
+  // 넓히기 전 상자: 이 안의 점은 판정 거리(여유 포함)까지 덮여 있다. 넓힌 상자로 보면 가장자리 옆 경로의
+  // 100m 안 CCTV 가 빠질 수 있다 (2026-12-09 Codex 리뷰)
+  const cores: [number, number, number, number][] = [];
+  const inside = ([lng, lat]: LngLat) => cores.some(([a, b, c, d]) => lng >= a && lng <= c && lat >= b && lat <= d);
   for (const path of paths) {
+    // 긴 선분은 잘게 나눠 상자를 끊을 수 있게
+    const pts: LngLat[] = [];
     path.forEach((p, i) => {
-      add(p);
-      const next = path[i + 1];
-      if (!next) return;
-      const ts = [0, ...crossings(p[0], next[0]), ...crossings(p[1], next[1]), 1].sort((x, y) => x - y);
-      for (let k = 0; k < ts.length - 1; k++) {
-        const t = (ts[k] + ts[k + 1]) / 2;
-        add([p[0] + (next[0] - p[0]) * t, p[1] + (next[1] - p[1]) * t]);
-      }
-      add(next);
+      pts.push(p);
+      const q = path[i + 1];
+      if (!q) return;
+      const n = Math.ceil(Math.max(Math.abs(q[0] - p[0]), Math.abs(q[1] - p[1])) / stepDeg);
+      for (let k = 1; k < n; k++) pts.push([p[0] + ((q[0] - p[0]) * k) / n, p[1] + ((q[1] - p[1]) * k) / n]);
     });
+    let box: [number, number, number, number] | null = null; // minLng, minLat, maxLng, maxLat
+    let last: LngLat | null = null;
+    const close = () => {
+      if (!box) return;
+      const m = marginOf((box[1] + box[3]) / 2);
+      cores.push(box);
+      out.push([
+        [box[0] - m, box[1] - m],
+        [box[2] + m, box[3] + m],
+      ]);
+      box = null;
+    };
+    for (const p of pts) {
+      if (inside(p)) {
+        // 이미 덮인 점: 열린 상자는 이 점까지 이어 닫는다 (틈이 없게)
+        if (box) {
+          box = [Math.min(box[0], p[0]), Math.min(box[1], p[1]), Math.max(box[2], p[0]), Math.max(box[3], p[1])];
+          close();
+        }
+        last = p;
+        continue;
+      }
+      if (!box) {
+        // 앞 점(덮인 점이거나 이전 상자 끝)부터 시작해 틈이 없게
+        const s = last ?? p;
+        box = [Math.min(s[0], p[0]), Math.min(s[1], p[1]), Math.max(s[0], p[0]), Math.max(s[1], p[1])];
+      } else {
+        const next: [number, number, number, number] = [Math.min(box[0], p[0]), Math.min(box[1], p[1]), Math.max(box[2], p[0]), Math.max(box[3], p[1])];
+        const m = 2 * marginOf((next[1] + next[3]) / 2);
+        if ((next[2] - next[0] + m) * (next[3] - next[1] + m) > maxAreaDeg2) {
+          close();
+          box = [Math.min(last![0], p[0]), Math.min(last![1], p[1]), Math.max(last![0], p[0]), Math.max(last![1], p[1])];
+        } else box = next;
+      }
+      last = p;
+    }
+    close();
   }
   return out;
 }
@@ -68,15 +96,6 @@ export function coverCells(paths: LngLat[][], cellDeg: number = CCTV_SEARCH.cell
 function pickEvenly<T>(items: T[], max: number): T[] {
   if (items.length <= max) return items;
   return Array.from({ length: max }, (_, i) => items[Math.floor((i * items.length) / max)]);
-}
-
-/** 칸 경계 상자. 경로가 칸 가장자리를 지날 때 옆 칸 CCTV 도 잡히게 판정 거리만큼 넓힌다 */
-export function cellBounds([cx, cy]: [number, number], cellDeg: number = CCTV_SEARCH.cellDeg): [LngLat, LngLat] {
-  const margin = (CCTV_SEARCH.maxDistFromRouteM * 1.5) / 111_000 / Math.cos((cy * cellDeg * Math.PI) / 180);
-  return [
-    [cx * cellDeg - margin, cy * cellDeg - margin],
-    [(cx + 1) * cellDeg + margin, (cy + 1) * cellDeg + margin],
-  ];
 }
 
 export function cctvId(c: Pick<ItsCctv, "lng" | "lat" | "name">): string {
@@ -125,13 +144,14 @@ export function createCctvService(provider: CctvProvider, opts: CctvServiceOptio
   const timeoutMs = opts.timeoutMs ?? CCTV_SEARCH.timeoutMs;
 
   return async function findCctvs(req: CctvRequest): Promise<CctvResponse> {
-    const all = coverCells(req.routes.map((r) => r.path));
-    const cells = pickEvenly(all, CCTV_SEARCH.maxCells);
-    const tasks = cells.flatMap((cell) => CCTV_SEARCH.roadTypes.map((roadType) => ({ cell, roadType })));
-    const settled = await mapPool(tasks, CCTV_SEARCH.concurrency, ({ cell, roadType }) =>
+    const all = coverBoxes(req.routes.map((r) => r.path));
+    const boxes = pickEvenly(all, CCTV_SEARCH.maxBoxes);
+    const tasks = boxes.flatMap((box) => CCTV_SEARCH.roadTypes.map((roadType) => ({ box, roadType })));
+    const settled = await mapPool(tasks, CCTV_SEARCH.concurrency, ({ box, roadType }) =>
       cache
-        .getOrLoad(`${roadType}:${cell.join(",")}`, async () =>
-          normalizeItsCctv(await withTimeout((s) => provider(cellBounds(cell), roadType, s), timeoutMs)),
+        // 같은 경로를 껐다 켜거나 다시 검색하면 같은 상자 → 서버 캐시
+        .getOrLoad(`${roadType}:${box.flat().map((v) => v.toFixed(4)).join(",")}`, async () =>
+          normalizeItsCctv(await withTimeout((s) => provider(box, roadType, s), timeoutMs)),
         )
         .then((list) => list.map((cctv) => ({ cctv, roadType }))),
     );
@@ -145,7 +165,7 @@ export function createCctvService(provider: CctvProvider, opts: CctvServiceOptio
     }
     return {
       cctvs: cctvsAlong(req.routes, ok.flatMap((r) => r.value)),
-      partial: cells.length < all.length || ok.length < settled.length,
+      partial: boxes.length < all.length || ok.length < settled.length,
       fetchedAt: new Date(now()).toISOString(),
     };
   };
