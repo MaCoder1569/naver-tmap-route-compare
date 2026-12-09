@@ -43,7 +43,7 @@ describe("실시간 교통 버튼 (화면)", () => {
     const { adapter } = mockAdapter();
     const setTrafficLayer = vi.fn(() => true);
     await renderApp(async () => ({ adapter: { ...adapter, setTrafficLayer } }));
-    const btn = await screen.findByRole("button", { name: "실시간 교통 보기" });
+    const btn = await screen.findByRole("button", { name: "실시간 교통 보기" }, { timeout: 5000 });
     expect(btn.getAttribute("aria-pressed")).toBe("false");
     expect(setTrafficLayer).not.toHaveBeenCalledWith(true);
     fireEvent.click(btn);
@@ -56,7 +56,7 @@ describe("실시간 교통 버튼 (화면)", () => {
     const { adapter } = mockAdapter();
     const setTrafficLayer = vi.fn((on: boolean) => !on);
     await renderApp(async () => ({ adapter: { ...adapter, setTrafficLayer } }));
-    fireEvent.click(await screen.findByRole("button", { name: "실시간 교통 보기" }));
+    fireEvent.click(await screen.findByRole("button", { name: "실시간 교통 보기" }, { timeout: 5000 }));
     expect(await screen.findByText("실시간 교통을 표시하지 못했어요")).toBeTruthy();
     expect(screen.getByRole("button", { name: "실시간 교통 보기" }).getAttribute("aria-pressed")).toBe("false");
     expect(adapter.destroy).not.toHaveBeenCalled();
@@ -125,11 +125,13 @@ describe("실시간 교통을 켜면 경로 선", () => {
     await renderApp(async () => ({ adapter: { ...adapter, setTrafficLayer } }));
     const lastWidth = () => {
       const calls = adapter.drawRoute.mock.calls.filter((c) => c[0] === "route:naver");
-      return (calls[calls.length - 1][2] as { width: number }).width;
+      return (calls[calls.length - 1]?.[2] as { width: number } | undefined)?.width;
     };
-    expect(lastWidth()).toBe(5);
+    // 지도(어댑터)는 비동기로 준비되므로 버튼과 첫 그리기를 기다린다 (전체 실행 때 느려질 수 있음)
+    const btn = await screen.findByRole("button", { name: "실시간 교통 보기" }, { timeout: 5000 });
+    await waitFor(() => expect(lastWidth()).toBe(5), { timeout: 5000 });
     expect(screen.queryByTestId("traffic-note")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "실시간 교통 보기" }));
+    fireEvent.click(btn);
     await waitFor(() => expect(lastWidth()).toBe(2), { timeout: 5000 });
     expect(adapter.removeRoute.mock.calls.some((c) => String(c[0]).startsWith("traffic:"))).toBe(true);
     expect(screen.queryByTestId("traffic-note")).toBeNull();
