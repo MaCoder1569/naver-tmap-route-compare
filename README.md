@@ -95,7 +95,7 @@
 | 네이버 경로 · 지도 | NAVER Cloud Platform Maps (Directions 5, Dynamic Map) |
 | TMAP 경로 · 장소 검색 · 현재 위치 이름 | TMAP API (자동차 경로안내, POI 검색, 리버스 지오코딩) |
 | 주유소 · 유가 · 전국 평균가 | 한국석유공사 오피넷 Open API |
-| 도로 CCTV (고속도로 · 국도) | 국가교통정보센터(ITS) 오픈API `cctvInfo` (응답 형식 실제 확인 전) |
+| 도로 CCTV (고속도로 · 국도) | 국가교통정보센터(ITS) 오픈API `cctvInfo` (2026-12-09 응답 형식 확인) |
 
 ### 기술 스택
 - **프레임워크**: Next.js 16 (App Router), React 19, TypeScript
@@ -223,7 +223,7 @@ bash scripts/check-opinet.sh
 - [x] 가는 길 주유소 · 주변 주유소 · 전국 평균 유가
 - [x] 네이버지도 / TMAP 앱 길안내 연결
 - [x] 배포 · 실기기 점검
-- [ ] 가는 길 CCTV (고속도로 · 국도) — 화면·서버 구현 완료, ITS 키 발급 후 실제 응답 확인 남음
+- [ ] 가는 길 CCTV (고속도로 · 국도) — 화면·서버 구현 완료, 실제 응답 형식 확인(12/09). iPhone Safari·안드로이드 영상 재생 확인 남음
 - [x] 지도 실시간 교통 (네이버 TrafficLayer, GL 지도에서 동작 확인)
 
 ## 문서

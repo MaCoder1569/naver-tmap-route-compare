@@ -46,25 +46,25 @@ describe("normalizeItsCctv (문서 형태 기준, 실응답 미확인)", () => {
 });
 
 describe("조회 상자 (coverBoxes)", () => {
-  const area = ([[a, b], [c, d]]: [LngLat, LngLat]) => (c - a) * (d - b);
+  const side = ([[a, b], [c, d]]: [LngLat, LngLat]) => Math.max(c - a, d - b);
   const covered = (boxes: [LngLat, LngLat][], [lng, lat]: LngLat) =>
     boxes.some(([[a, b], [c, d]]) => lng >= a && lng <= c && lat >= b && lat <= d);
 
-  it("상자 넓이는 한도 안, 경로의 모든 점이 어느 상자엔가 들어간다", () => {
+  it("상자 가로·세로는 한도 안, 경로의 모든 점이 어느 상자엔가 들어간다", () => {
     const diag: LngLat[] = [
       [127.0, 37.0],
       [128.0, 36.2],
     ];
-    const boxes = coverBoxes([diag], 0.012);
+    const boxes = coverBoxes([diag], 0.15);
     expect(boxes.length).toBeGreaterThan(5);
-    for (const b of boxes) expect(area(b)).toBeLessThanOrEqual(0.012 + 1e-9);
+    for (const b of boxes) expect(side(b)).toBeLessThanOrEqual(0.15 + 1e-9);
     for (let t = 0; t <= 1; t += 0.001) expect(covered(boxes, [127 + t, 37 - 0.8 * t])).toBe(true);
   });
 
-  it("동서로 곧은 길은 같은 넓이로 더 길게 덮는다 (대각선보다 상자가 적다)", () => {
-    const straight = coverBoxes([[[127.0, 37.5], [128.0, 37.5]]], 0.012);
-    const diag = coverBoxes([[[127.0, 37.0], [127.7, 37.7]]], 0.012);
-    expect(straight.length).toBeLessThan(diag.length);
+  it("동서로 곧은 길도 가늘고 긴 상자 하나로 덮지 않는다 (2026-12-09 영동고속도로 시간 초과)", () => {
+    const straight = coverBoxes([[[127.0, 37.5], [128.0, 37.5]]], 0.15);
+    expect(straight.length).toBeGreaterThanOrEqual(7);
+    for (const b of straight) expect(side(b)).toBeLessThanOrEqual(0.15 + 1e-9);
   });
 
   it("두 경로가 같은 길이면 한 번만", () => {
@@ -135,7 +135,22 @@ describe("createCctvService", () => {
     await expect(slow({ routes: [{ provider: "naver", path }] })).rejects.toThrow(/국가교통정보센터가 0.02초 안에 응답하지 않았어요. \(\d+건 중 시간 초과 \d+/);
   });
 
-  it("연결 실패가 2번 나면 남은 상자는 부르지 않고, 몇 분 동안은 ITS 를 부르지 않는다", async () => {
+  it("한 건이라도 받았으면 몇 번 실패해도 나머지 상자는 계속 부른다", async () => {
+    const long: LngLat[] = [[127.0, 37.0], [127.6, 36.5]];
+    let n = 0;
+    const provider = vi.fn<CctvProvider>(async () => {
+      n++;
+      if (n === 1) return raw([]);
+      if (n <= 5) throw new Error("느린 상자");
+      return raw([]);
+    });
+    const find = createCctvService(provider, { cache: new TtlCache(60_000), now: () => 0 });
+    const res = await find({ routes: [{ provider: "naver", path: long }] });
+    expect(provider).toHaveBeenCalledTimes(Math.min(coverBoxes([long]).length, 24) * 2);
+    expect(res.partial).toBe(true);
+  });
+
+  it("연결 실패가 2번 나면(동시에 나간 3건까지만) 남은 상자는 부르지 않고, 몇 분 동안은 ITS 를 부르지 않는다", async () => {
     let t = 0;
     const long: LngLat[] = [[127.0, 37.0], [127.6, 36.5]];
     const provider = vi.fn<CctvProvider>(async () => {
@@ -144,13 +159,13 @@ describe("createCctvService", () => {
     const find = createCctvService(provider, { cache: new TtlCache(60_000), now: () => t });
     expect(coverBoxes([long]).length * 2).toBeGreaterThan(4);
     await expect(find({ routes: [{ provider: "naver", path: long }] })).rejects.toThrow("UND_ERR_CONNECT_TIMEOUT");
-    expect(provider).toHaveBeenCalledTimes(2);
+    expect(provider).toHaveBeenCalledTimes(3);
     t = 60_000;
     await expect(find({ routes: [{ provider: "naver", path: long }] })).rejects.toThrow("몇 분 뒤");
-    expect(provider).toHaveBeenCalledTimes(2);
+    expect(provider).toHaveBeenCalledTimes(3);
     t = 4 * 60_000;
     await expect(find({ routes: [{ provider: "naver", path: long }] })).rejects.toThrow("UND_ERR_CONNECT_TIMEOUT");
-    expect(provider).toHaveBeenCalledTimes(4);
+    expect(provider).toHaveBeenCalledTimes(6);
   });
 });
 

@@ -26,13 +26,13 @@ export interface CctvResponse {
 
 /**
  * 경로를 따라가며 덮는 조회 상자들 (2026-12-09).
- * ITS 는 상자가 크면 느려져(1° 칸에서 10초 넘게 응답 없음, 0.1° 칸은 됐음) 상자 넓이를 maxAreaDeg2 안으로 묶는다.
- * 격자 대신 경로를 감싸는 상자라 같은 넓이로 더 긴 구간을 덮어 호출이 적다(동서·남북으로 곧은 길은 길게 한 상자).
+ * ITS 는 상자가 크면 느려진다(1° 칸 10초 넘게 응답 없음, 0.1° 칸 1.5초). 넓이만 묶었더니 동서로 곧은 길에서
+ * 가늘고 긴(1° 넘는) 상자가 나와 시간 초과 → 가로·세로 각각 maxSideDeg 안으로 묶는다.
  * 두 번째 경로는 이미 덮인 구간을 건너뛴다. 상자는 판정 거리만큼 넓힌다.
  */
 export function coverBoxes(
   paths: LngLat[][],
-  maxAreaDeg2: number = CCTV_SEARCH.boxMaxAreaDeg2,
+  maxSideDeg: number = CCTV_SEARCH.boxMaxSideDeg,
   stepDeg: number = CCTV_SEARCH.boxStepDeg,
 ): [LngLat, LngLat][] {
   const out: [LngLat, LngLat][] = [];
@@ -80,7 +80,7 @@ export function coverBoxes(
       } else {
         const next: [number, number, number, number] = [Math.min(box[0], p[0]), Math.min(box[1], p[1]), Math.max(box[2], p[0]), Math.max(box[3], p[1])];
         const m = 2 * marginOf((next[1] + next[3]) / 2);
-        if ((next[2] - next[0] + m) * (next[3] - next[1] + m) > maxAreaDeg2) {
+        if (next[2] - next[0] + m > maxSideDeg || next[3] - next[1] + m > maxSideDeg) {
           close();
           box = [Math.min(last![0], p[0]), Math.min(last![1], p[1]), Math.max(last![0], p[0]), Math.max(last![1], p[1])];
         } else box = next;
@@ -164,10 +164,11 @@ export function createCctvService(provider: CctvProvider, opts: CctvServiceOptio
     const startedAt = now();
     const stats = { ok: 0, timeout: 0, failed: 0, skipped: 0 };
     const settled = await mapPool(tasks, CCTV_SEARCH.concurrency, ({ box, roadType }) => {
-      // 시간 예산을 넘었거나, 이미 여러 번 실패했으면(차단·장애) 더 부르지 않는다
+      // 시간 예산을 넘었거나, 하나도 못 받은 채 여러 번 실패했으면(차단·장애) 더 부르지 않는다.
+      // 한 건이라도 받았으면 ITS 는 닿는 것이라 느린 상자 몇 개 때문에 나머지를 버리지 않는다
       if (
         now() - startedAt > CCTV_SEARCH.startDeadlineMs ||
-        stats.timeout + stats.failed >= CCTV_SEARCH.maxFailuresPerSearch
+        (stats.ok === 0 && stats.timeout + stats.failed >= CCTV_SEARCH.maxFailuresPerSearch)
       ) {
         stats.skipped++;
         return Promise.reject(new SkippedError());

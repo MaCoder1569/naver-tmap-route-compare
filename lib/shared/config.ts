@@ -48,11 +48,11 @@ export const ENDPOINTS = {
   },
   /**
    * 국가교통정보센터(ITS) CCTV 정보 (2026-12-08, 경로 CCTV 보기). 공공데이터 공개 문서 기준이며
-   * 키가 없어 실제 호출로 확인 전. 파라미터·응답 필드도 CCTV_SEARCH 에 모아 둔다.
+   * 2026-12-09 배포 점검 주소로 실제 응답 확인(파라미터 그대로 JSON). 파라미터·응답 필드는 CCTV_SEARCH 에 모아 둔다.
    */
   itsCctv: {
     url: "https://openapi.its.go.kr:9443/cctvInfo",
-    verified: false,
+    verified: true,
   },
   /** 오피넷 주유소 상세 */
   opinetDetail: {
@@ -393,7 +393,7 @@ export const OPINET_DOWN_MESSAGE = "오피넷 연결 실패";
 /**
  * 경로 CCTV 보기 (2026-12-08 사용자: 네이버지도 앱처럼 가는 길의 CCTV 를 지도에 띄우고 누르면 영상).
  * 국가교통정보센터(ITS) cctvInfo 는 고속도로(ex)·국도(its)만 준다. 시내 도로(UTIC)는 나중에.
- * ⚠️ 파라미터·필드·한도는 공개 문서 기준 가정이다(verified: false). 키를 받으면 scripts/check-its.sh 로 확인한다.
+ * 파라미터·응답 필드는 2026-12-09 배포에서 실제 응답으로 확인(verified). 하루 한도·영상 주소 유효 시간은 미확인.
  */
 export const CCTV_SEARCH = {
   /** ITS type: ex = 고속도로, its = 국도 */
@@ -404,23 +404,23 @@ export const CCTV_SEARCH = {
    */
   cctvType: "4",
   /**
-   * 경로를 감싸는 조회 상자 하나의 최대 넓이(경도°×위도°, 판정 거리 여유 포함). 상자마다 ex·its 를 한 번씩 부른다.
-   * 2026-12-09 배포 실측: 0.1° 칸(≈0.01)은 10초 안에 응답, 1° 칸(=1)은 10초 넘게 응답 없음 → 0.012 로.
-   * 경로를 따라 상자를 만들어 같은 넓이 격자보다 호출이 적다 (곧은 길은 한 상자가 길다)
+   * 경로를 감싸는 조회 상자 하나의 가로·세로 최대 길이(도, 판정 거리 여유 포함). 상자마다 ex·its 를 한 번씩 부른다.
+   * 2026-12-09 배포 실측: 0.1° 상자 1.5초(판교, 60건), 1° 칸은 10초 넘게 응답 없음.
+   * 넓이(0.012°²)로만 묶었을 때 동서로 곧은 길(영동고속도로)에서 가늘고 긴 상자가 시간 초과 → 변 길이로.
    */
-  boxMaxAreaDeg2: 0.012,
+  boxMaxSideDeg: 0.15,
   /** 긴 선분을 나누는 간격(도). 상자를 끊을 수 있는 최소 단위 */
   boxStepDeg: 0.01,
   /** 한 번에 부르는 최대 상자 수 (넘으면 고르게 골라 일부 구간만 → partial) */
-  maxBoxes: 30,
+  maxBoxes: 24,
   /** 경로에서 이 거리 안의 CCTV 만 "가는 길"로 본다 (반대편 차로·옆 도로 CCTV 도 들어올 수 있다) */
   maxDistFromRouteM: 100,
   /**
    * 동시에 보내는 ITS 요청 수. 2026-12-09: 10·6 으로 몰아 보낸 뒤 배포 서버에서 ITS 연결 자체가 끊김
    * (UND_ERR_CONNECT_TIMEOUT, 휴대폰에서는 ITS 응답함) → 몰아 보내 차단된 것으로 추정해 2 로.
    */
-  concurrency: 2,
-  /** 한 조회에서 연결 실패·시간 초과가 이만큼 나면 남은 상자는 부르지 않는다(차단 중에 더 두드리지 않게) */
+  concurrency: 3,
+  /** 한 건도 못 받은 채 연결 실패·시간 초과가 이만큼 나면 남은 상자는 부르지 않는다(차단 중에 더 두드리지 않게) */
   maxFailuresPerSearch: 2,
   /** 조회 전체가 연결 실패로 끝나면 이 시간 동안 ITS 를 부르지 않고 바로 실패를 돌려준다 (서버 인스턴스 메모리) */
   cooldownMs: 3 * 60 * 1_000,
@@ -428,7 +428,7 @@ export const CCTV_SEARCH = {
    * 전체 시간 예산. 이 시간이 지나면 아직 시작하지 않은 상자는 부르지 않고 받은 것만 돌려준다(partial).
    * 시작한 호출은 timeoutMs 안에 끝나므로 응답은 늦어도 약 startDeadlineMs + timeoutMs 안에 온다.
    */
-  startDeadlineMs: 12_000,
+  startDeadlineMs: 16_000,
   /**
    * ITS 한 번 호출의 시간 제한. 다른 공급사(5초)보다 길게: 2026-12-09 배포에서 5초 안에 응답이 없어
    * 모두 실패했다(원인 확인 중). CCTV 는 버튼을 켰을 때만 부르고 경로 결과와 따로 돌아 기다려도 된다.
@@ -436,5 +436,5 @@ export const CCTV_SEARCH = {
   timeoutMs: 10_000,
   /** 영상 주소에 시간 제한 토큰이 붙을 수 있어 짧게 (가정) */
   cacheTtlMs: 5 * 60 * 1_000,
-  verified: false,
+  verified: true,
 } as const;
