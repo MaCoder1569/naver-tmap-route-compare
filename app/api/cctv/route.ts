@@ -5,7 +5,7 @@ import { BadRequestError } from "@/lib/route/routeRequest";
 import { parseCctvRequest } from "@/lib/cctv/cctvRequest";
 import { createCctvService } from "@/lib/cctv/cctvService";
 
-// 늦어도 startDeadlineMs + timeoutMs(약 26초) 안에 끝난다. 그 전에 함수가 끊기지 않게
+// 늦어도 startDeadlineMs + timeoutMs(약 28초) 안에 끝난다. 그 전에 함수가 끊기지 않게
 export const maxDuration = 30;
 
 // 키가 없을 때 가짜 결과를 만들지 않는다 (픽스처도 실제 응답을 받은 뒤에만)

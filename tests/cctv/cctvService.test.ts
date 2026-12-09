@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { coverBoxes, createCctvService, type CctvProvider } from "@/lib/cctv/cctvService";
+import { coverBoxes, coverRouteBoxes, createCctvService, pickBoxes, type CctvProvider } from "@/lib/cctv/cctvService";
 import { parseCctvRequest } from "@/lib/cctv/cctvRequest";
 import { isPlayableUrl, mediaOf } from "@/lib/cctv/cctvView";
 import { normalizeItsCctv } from "@/lib/server/normalize";
@@ -55,16 +55,16 @@ describe("조회 상자 (coverBoxes)", () => {
       [127.0, 37.0],
       [128.0, 36.2],
     ];
-    const boxes = coverBoxes([diag], 0.15);
+    const boxes = coverBoxes([diag], 0.1);
     expect(boxes.length).toBeGreaterThan(5);
-    for (const b of boxes) expect(side(b)).toBeLessThanOrEqual(0.15 + 1e-9);
+    for (const b of boxes) expect(side(b)).toBeLessThanOrEqual(0.1 + 1e-9);
     for (let t = 0; t <= 1; t += 0.001) expect(covered(boxes, [127 + t, 37 - 0.8 * t])).toBe(true);
   });
 
   it("동서로 곧은 길도 가늘고 긴 상자 하나로 덮지 않는다 (2026-12-09 영동고속도로 시간 초과)", () => {
-    const straight = coverBoxes([[[127.0, 37.5], [128.0, 37.5]]], 0.15);
-    expect(straight.length).toBeGreaterThanOrEqual(7);
-    for (const b of straight) expect(side(b)).toBeLessThanOrEqual(0.15 + 1e-9);
+    const straight = coverBoxes([[[127.0, 37.5], [128.0, 37.5]]], 0.1);
+    expect(straight.length).toBeGreaterThanOrEqual(10);
+    for (const b of straight) expect(side(b)).toBeLessThanOrEqual(0.1 + 1e-9);
   });
 
   it("두 경로가 같은 길이면 한 번만", () => {
@@ -94,7 +94,7 @@ describe("createCctvService", () => {
     const provider = vi.fn<CctvProvider>(async (_b, roadType) => raw(roadType === "ex" ? [docRow("고속", [127.05, 37.5])] : []));
     const find = createCctvService(provider, { cache: new TtlCache(60_000), now: () => 0 });
     const res = await find({ routes: [{ provider: "naver", path }] });
-    const cells = coverBoxes([path]).length;
+    const cells = pickBoxes(coverRouteBoxes([{ path }])).boxes.length;
     expect(provider).toHaveBeenCalledTimes(cells * 2);
     expect(res.cctvs.map((c) => c.name)).toEqual(["고속"]);
     expect(res.partial).toBe(false);
@@ -146,11 +146,11 @@ describe("createCctvService", () => {
     });
     const find = createCctvService(provider, { cache: new TtlCache(60_000), now: () => 0 });
     const res = await find({ routes: [{ provider: "naver", path: long }] });
-    expect(provider).toHaveBeenCalledTimes(Math.min(coverBoxes([long]).length, 24) * 2);
+    expect(provider).toHaveBeenCalledTimes(pickBoxes(coverRouteBoxes([{ path: long }])).boxes.length * 2);
     expect(res.partial).toBe(true);
   });
 
-  it("연결 실패가 2번 나면(동시에 나간 3건까지만) 남은 상자는 부르지 않고, 몇 분 동안은 ITS 를 부르지 않는다", async () => {
+  it("연결 실패가 2번 나면 남은 상자는 부르지 않고, 몇 분 동안은 ITS 를 부르지 않는다", async () => {
     let t = 0;
     const long: LngLat[] = [[127.0, 37.0], [127.6, 36.5]];
     const provider = vi.fn<CctvProvider>(async () => {
@@ -159,13 +159,35 @@ describe("createCctvService", () => {
     const find = createCctvService(provider, { cache: new TtlCache(60_000), now: () => t });
     expect(coverBoxes([long]).length * 2).toBeGreaterThan(4);
     await expect(find({ routes: [{ provider: "naver", path: long }] })).rejects.toThrow("UND_ERR_CONNECT_TIMEOUT");
-    expect(provider).toHaveBeenCalledTimes(3);
+    expect(provider).toHaveBeenCalledTimes(6);
     t = 60_000;
     await expect(find({ routes: [{ provider: "naver", path: long }] })).rejects.toThrow("몇 분 뒤");
-    expect(provider).toHaveBeenCalledTimes(3);
+    expect(provider).toHaveBeenCalledTimes(6);
     t = 4 * 60_000;
     await expect(find({ routes: [{ provider: "naver", path: long }] })).rejects.toThrow("UND_ERR_CONNECT_TIMEOUT");
-    expect(provider).toHaveBeenCalledTimes(6);
+    expect(provider).toHaveBeenCalledTimes(12);
+  });
+});
+
+describe("막히는 칸은 모두, 안 막히는 칸은 띄엄띄엄 (pickBoxes)", () => {
+  const long: LngLat[] = Array.from({ length: 61 }, (_, i) => [127 + i * 0.02, 37.5] as LngLat);
+  it("막힘 없으면 sparseEvery 칸에 하나", () => {
+    const all = coverRouteBoxes([{ path: long }], 0.1);
+    const { boxes, cut } = pickBoxes(all, 3, 40);
+    expect(boxes.length).toBe(Math.ceil(all.length / 3));
+    expect(cut).toBe(false);
+  });
+  it("막히는 구간이 지나는 칸은 모두 부른다", () => {
+    const all = coverRouteBoxes([{ path: long, jams: [[10, 40]] }], 0.1);
+    const jamBoxes = all.filter((b) => b.jam);
+    expect(jamBoxes.length).toBeGreaterThan(3);
+    const { boxes } = pickBoxes(all, 3, 40);
+    for (const b of jamBoxes) expect(boxes).toContain(b.bbox);
+  });
+  it("두 번째 경로만 막혀도 같이 덮인 칸을 막힘으로", () => {
+    const all = coverRouteBoxes([{ path: long }, { path: long, jams: [[0, 5]] }], 0.1);
+    expect(all.length).toBe(coverRouteBoxes([{ path: long }], 0.1).length);
+    expect(all[0].jam).toBe(true);
   });
 });
 
