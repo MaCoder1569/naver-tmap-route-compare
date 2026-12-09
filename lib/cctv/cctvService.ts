@@ -132,6 +132,14 @@ export function cctvsAlong(routes: CctvRequest["routes"], found: { cctv: ItsCctv
   return [...byId.values()].sort((a, b) => a.distAlongRouteM - b.distAlongRouteM);
 }
 
+/** 전체 시간 예산을 넘겨 부르지 않은 상자 */
+class SkippedError extends Error {
+  constructor() {
+    super("시간 예산을 넘겨 부르지 않았어요.");
+    this.name = "SkippedError";
+  }
+}
+
 export interface CctvServiceOptions {
   cache?: TtlCache<ItsCctv[]>;
   timeoutMs?: number;
@@ -147,19 +155,40 @@ export function createCctvService(provider: CctvProvider, opts: CctvServiceOptio
     const all = coverBoxes(req.routes.map((r) => r.path));
     const boxes = pickEvenly(all, CCTV_SEARCH.maxBoxes);
     const tasks = boxes.flatMap((box) => CCTV_SEARCH.roadTypes.map((roadType) => ({ box, roadType })));
-    const settled = await mapPool(tasks, CCTV_SEARCH.concurrency, ({ box, roadType }) =>
-      cache
+    const startedAt = now();
+    const stats = { ok: 0, timeout: 0, failed: 0, skipped: 0 };
+    const settled = await mapPool(tasks, CCTV_SEARCH.concurrency, ({ box, roadType }) => {
+      if (now() - startedAt > CCTV_SEARCH.startDeadlineMs) {
+        stats.skipped++;
+        return Promise.reject(new SkippedError());
+      }
+      return cache
         // 같은 경로를 껐다 켜거나 다시 검색하면 같은 상자 → 서버 캐시
         .getOrLoad(`${roadType}:${box.flat().map((v) => v.toFixed(4)).join(",")}`, async () =>
           normalizeItsCctv(await withTimeout((s) => provider(box, roadType, s), timeoutMs)),
         )
-        .then((list) => list.map((cctv) => ({ cctv, roadType }))),
-    );
+        .then(
+          (list) => {
+            stats.ok++;
+            return list.map((cctv) => ({ cctv, roadType }));
+          },
+          (e: unknown) => {
+            if (e instanceof TimeoutError) stats.timeout++;
+            else stats.failed++;
+            throw e;
+          },
+        );
+    });
+    // 배포에서 느린 원인을 볼 수 있게 (키·주소 없이 숫자만)
+    console.info(`[cctv] boxes=${boxes.length}/${all.length} calls=${tasks.length} ok=${stats.ok} timeout=${stats.timeout} failed=${stats.failed} skipped=${stats.skipped} ms=${now() - startedAt}`);
     const ok = settled.filter((s): s is PromiseFulfilledResult<{ cctv: ItsCctv; roadType: CctvRoadType }[]> => s.status === "fulfilled");
     if (ok.length === 0 && settled.length > 0) {
       const first = settled[0] as PromiseRejectedResult;
       if (first.reason instanceof TimeoutError) {
-        throw new Error(`국가교통정보센터가 ${timeoutMs / 1000}초 안에 응답하지 않았어요.`);
+        // 배포에서 원인을 좁힐 수 있게 건수를 함께 보인다
+        throw new Error(
+          `국가교통정보센터가 ${timeoutMs / 1000}초 안에 응답하지 않았어요. (${tasks.length}건 중 시간 초과 ${stats.timeout}, 실패 ${stats.failed}, 건너뜀 ${stats.skipped})`,
+        );
       }
       throw first.reason instanceof Error ? first.reason : new Error(String(first.reason));
     }

@@ -12,13 +12,34 @@ export interface CctvBody {
 }
 export type CctvFetcher = (body: CctvBody, signal: AbortSignal) => Promise<CctvResponse>;
 
+/** 서버는 약 22초 안에 답한다. 그보다 오래 걸리면(네트워크·함수 멈춤) 기다리지 않고 오류로 보인다 */
+export const CCTV_CLIENT_TIMEOUT_MS = 30_000;
+
 export const fetchCctvs: CctvFetcher = async (body, signal) => {
-  const res = await fetch("/api/cctv", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-    signal,
-  });
+  // AbortSignal.any·timeout 은 예전 iOS Safari 에 없어 직접 묶는다
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, CCTV_CLIENT_TIMEOUT_MS);
+  const onAbort = () => controller.abort();
+  signal.addEventListener("abort", onAbort);
+  let res: Response;
+  try {
+    res = await fetch("/api/cctv", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+  } catch (e) {
+    if (timedOut && !signal.aborted) throw new Error("CCTV 를 불러오는 데 너무 오래 걸려요.");
+    throw e;
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener("abort", onAbort);
+  }
   const json = (await res.json().catch(() => ({}))) as Partial<CctvResponse> & { error?: string };
   if (!res.ok) throw new Error(json.error ?? `CCTV 를 불러오지 못했어요. (${res.status})`);
   if (!Array.isArray(json.cctvs)) throw new Error("CCTV 응답 형식이 올바르지 않아요.");
