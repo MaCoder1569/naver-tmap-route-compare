@@ -11,6 +11,7 @@ import { browserLocate, warmUpLocation, type Locate } from "@/lib/place/location
 import { fetchReverse, type ReverseLookup } from "@/lib/place/reverseGeocodeClient";
 import { fetchPlaces, usePlaceSearch, type PlaceFetcher } from "@/lib/place/usePlaceSearch";
 import type { Place } from "@/lib/shared/types";
+import { PIN_COLORS } from "@/components/map/pins";
 
 export const CURRENT_LOCATION_ID = "current";
 export const CURRENT_LOCATION_NAME = "현재 위치";
@@ -335,16 +336,16 @@ export default function RouteForm({
                     {role === "waypoint" ? (
                       <span
                         aria-hidden
-                        className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#6b7280] text-[10px] font-bold leading-none text-white"
+                        className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold leading-none text-white"
+                        style={{ backgroundColor: PIN_COLORS.waypoint }}
                       >
                         {at}
                       </span>
                     ) : (
                       <span
                         aria-hidden
-                        className={`mx-[3px] h-2.5 w-2.5 shrink-0 rounded-full border-2 border-[#111827] ${
-                          role === "destination" ? "bg-[#111827]" : ""
-                        }`}
+                        className="mx-[3px] h-2.5 w-2.5 shrink-0 rounded-full border-[3px] bg-white"
+                        style={{ borderColor: PIN_COLORS[role] }}
                       />
                     )}
                     <input

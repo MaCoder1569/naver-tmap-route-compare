@@ -2,10 +2,13 @@
 /**
  * 두 경로를 한 지도에 겹쳐 그린다 (DESIGN F4). 지도 SDK 는 MapAdapter 로만 다룬다.
  */
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { MapAdapter, RouteStyle } from "@/components/map/MapAdapter";
 import { PROVIDER_COLORS, ROUTE_LINE, TRAFFIC } from "@/lib/shared/config";
 import type { LngLat, Provider, RouteResult } from "@/lib/shared/types";
+import { endpointPinHtml, myLocationHtml, waypointPinHtml } from "./pins";
+import MyLocationButton from "./MyLocationButton";
+import { useMyLocation } from "@/lib/place/useMyLocation";
 
 export interface AdapterResult {
   adapter: MapAdapter;
@@ -90,14 +93,6 @@ export function trafficStyles(r: RouteResult, base: RouteStyle): { path: LngLat[
   }
   return out;
 }
-
-const pinHtml = (kind: "origin" | "destination") =>
-  `<div style="transform:translate(-50%,-50%);width:16px;height:16px;border-radius:50%;box-sizing:border-box;` +
-  `border:3px solid #111827;background:${kind === "origin" ? "#fff" : "#111827"};box-shadow:0 0 0 2px #fff"></div>`;
-
-const waypointPinHtml = (n: number) =>
-  `<div style="transform:translate(-50%,-50%);width:18px;height:18px;border-radius:50%;box-sizing:border-box;` +
-  `background:#4b5563;color:#fff;font:700 11px/18px system-ui,sans-serif;text-align:center;box-shadow:0 0 0 2px #fff">${n}</div>`;
 
 const NO_WAYPOINTS: LngLat[] = [];
 
@@ -203,8 +198,8 @@ export default function MapView({
       }
       // 경로 위 "네이버 58분" 같은 시간 말풍선은 뺐다 (2026-11-26 사용자: 지도에는 길만)
     });
-    adapter.addMarker("pin:origin", origin, { html: pinHtml("origin"), anchor: [0, 0], zIndex: 400, title: "출발" });
-    adapter.addMarker("pin:destination", destination, { html: pinHtml("destination"), anchor: [0, 0], zIndex: 400, title: "도착" });
+    adapter.addMarker("pin:origin", origin, { html: endpointPinHtml("origin"), anchor: [0, 0], zIndex: 400, title: "출발" });
+    adapter.addMarker("pin:destination", destination, { html: endpointPinHtml("destination"), anchor: [0, 0], zIndex: 400, title: "도착" });
     next.add("pin:origin");
     next.add("pin:destination");
     waypoints.forEach((w, i) => {
@@ -233,6 +228,19 @@ export default function MapView({
     adapter?.fitBounds(fitPoints.current, 48);
   }, [adapter, fitKey]);
 
+  // 내 위치 파란 점 (권한을 이미 허용했거나 버튼을 눌렀을 때만). 실패해도 점만 빠진다
+  const panToMe = useCallback((p: LngLat) => adapter?.panTo(p), [adapter]);
+  const { me, message: meMessage, locating, locate } = useMyLocation(panToMe);
+  useEffect(() => {
+    if (!adapter) return;
+    try {
+      if (me) adapter.addMarker("me:location", me.position, { html: myLocationHtml(me.heading), anchor: [0, 0], zIndex: 350, title: "내 위치" });
+      else adapter.removeMarker("me:location");
+    } catch {
+      // 내 위치 점은 못 그려도 지도는 그대로
+    }
+  }, [adapter, me]);
+
   const trafficNote = trafficLayerOn ? undefined : routes.map((r) => TRAFFIC.note[r.provider]).find(Boolean);
 
   return (
@@ -248,8 +256,14 @@ export default function MapView({
         </p>
       )}
       {overlay}
+      <MyLocationButton on={Boolean(me)} locating={locating} onClick={locate} />
       {notice && (
-        <p className="pointer-events-none absolute right-2 bottom-2 left-2 rounded-lg bg-white/85 px-2 py-1 text-[11px] text-[#4b5563]">{notice}</p>
+        <p className="pointer-events-none absolute right-12 bottom-2 left-2 rounded-lg bg-white/85 px-2 py-1 text-[11px] text-[#4b5563]">{notice}</p>
+      )}
+      {meMessage && (
+        <p role="status" className="pointer-events-none absolute right-12 bottom-2 left-2 rounded-lg bg-[#111827]/85 px-2 py-1.5 text-xs text-white">
+          {meMessage}
+        </p>
       )}
     </div>
   );
