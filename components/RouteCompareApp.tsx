@@ -358,6 +358,7 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
             waypoints={waypoints}
             createAdapter={createAdapter}
             onAdapter={setAdapter}
+            trafficLayerOn={trafficOn}
             overlay={
               <>
                 {trafficSupported && (
