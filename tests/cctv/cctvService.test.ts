@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { cellBounds, cctvsAlong, coverCells, createCctvService, type CctvProvider } from "@/lib/cctv/cctvService";
+import { coverBoxes, createCctvService, type CctvProvider } from "@/lib/cctv/cctvService";
 import { parseCctvRequest } from "@/lib/cctv/cctvRequest";
 import { isPlayableUrl, mediaOf } from "@/lib/cctv/cctvView";
 import { normalizeItsCctv } from "@/lib/server/normalize";
@@ -45,53 +45,39 @@ describe("normalizeItsCctv (문서 형태 기준, 실응답 미확인)", () => {
   });
 });
 
-describe("조회 칸", () => {
-  it("긴 선분도 사이 칸을 빠뜨리지 않는다", () => {
-    const cells = coverCells([[[127.0, 37.55], [127.45, 37.55]]], 0.1);
-    expect(cells.map((c) => c[0])).toEqual([1270, 1271, 1272, 1273, 1274]);
-    expect(new Set(cells.map((c) => c[1]))).toEqual(new Set([375]));
+describe("조회 상자 (coverBoxes)", () => {
+  const area = ([[a, b], [c, d]]: [LngLat, LngLat]) => (c - a) * (d - b);
+  const covered = (boxes: [LngLat, LngLat][], [lng, lat]: LngLat) =>
+    boxes.some(([[a, b], [c, d]]) => lng >= a && lng <= c && lat >= b && lat <= d);
+
+  it("상자 넓이는 한도 안, 경로의 모든 점이 어느 상자엔가 들어간다", () => {
+    const diag: LngLat[] = [
+      [127.0, 37.0],
+      [128.0, 36.2],
+    ];
+    const boxes = coverBoxes([diag], 0.012);
+    expect(boxes.length).toBeGreaterThan(5);
+    for (const b of boxes) expect(area(b)).toBeLessThanOrEqual(0.012 + 1e-9);
+    for (let t = 0; t <= 1; t += 0.001) expect(covered(boxes, [127 + t, 37 - 0.8 * t])).toBe(true);
   });
 
-  it("대각선 선분이 모서리를 지나는 칸도 넣는다 (Codex 리뷰 예)", () => {
-    const keys = coverCells([[[127.08, 37.59], [127.16, 37.61]]], 0.1).map((c) => c.join(","));
-    expect(keys.sort()).toEqual(["1270,375", "1271,375", "1271,376"]);
+  it("동서로 곧은 길은 같은 넓이로 더 길게 덮는다 (대각선보다 상자가 적다)", () => {
+    const straight = coverBoxes([[[127.0, 37.5], [128.0, 37.5]]], 0.012);
+    const diag = coverBoxes([[[127.0, 37.0], [127.7, 37.7]]], 0.012);
+    expect(straight.length).toBeLessThan(diag.length);
   });
 
-  it("두 경로가 같은 칸을 지나면 한 번만", () => {
-    expect(coverCells([path, path], 0.1)).toHaveLength(coverCells([path], 0.1).length);
+  it("두 경로가 같은 길이면 한 번만", () => {
+    expect(coverBoxes([path, path])).toHaveLength(coverBoxes([path]).length);
   });
 
-  it("칸 경계 상자는 판정 거리만큼 넓다", () => {
-    const [[minLng, minLat], [maxLng, maxLat]] = cellBounds([1270, 375], 0.1);
+  it("상자는 판정 거리만큼 넓다", () => {
+    const [[minLng, minLat], [maxLng, maxLat]] = coverBoxes([path])[0];
     expect(minLng).toBeLessThan(127.0);
     expect(minLat).toBeLessThan(37.5);
-    expect(maxLng).toBeGreaterThan(127.1);
-    expect(maxLat).toBeGreaterThan(37.6);
+    expect(maxLat).toBeGreaterThan(37.5);
+    expect(maxLng).toBeGreaterThan(127.0);
     expect(127.0 - minLng).toBeLessThan(0.01);
-  });
-});
-
-describe("cctvsAlong", () => {
-  const near = (lng: number, dLatM: number): LngLat => [lng, 37.5 + dLatM / 111_000];
-  it("경로 100m 안만, 출발지부터 순서대로, 같은 CCTV 는 한 번", () => {
-    const found = [
-      { cctv: { ...normalizeItsCctv({ data: [docRow("멀리", near(127.05, 300))] })[0] }, roadType: "its" as const },
-      { cctv: normalizeItsCctv({ data: [docRow("뒤", near(127.08, 30))] })[0], roadType: "ex" as const },
-      { cctv: normalizeItsCctv({ data: [docRow("앞", near(127.02, -50))] })[0], roadType: "its" as const },
-      { cctv: normalizeItsCctv({ data: [docRow("앞", near(127.02, -50))] })[0], roadType: "its" as const },
-    ];
-    const out = cctvsAlong([{ provider: "naver", path }], found);
-    expect(out.map((c) => c.name)).toEqual(["앞", "뒤"]);
-    expect(out[0].providers).toEqual(["naver"]);
-    expect(out[0].distAlongRouteM).toBeGreaterThan(1_600);
-    expect(out[0].distAlongRouteM).toBeLessThan(1_900);
-    expect(out[1].roadType).toBe("ex");
-  });
-
-  it("두 경로 모두 지나면 둘 다 표시", () => {
-    const found = [{ cctv: normalizeItsCctv({ data: [docRow("공통", near(127.05, 0))] })[0], roadType: "ex" as const }];
-    const other: LngLat[] = [[127.0, 37.5005], [127.1, 37.5005]];
-    expect(cctvsAlong([{ provider: "naver", path }, { provider: "tmap", path: other }], found)[0].providers).toEqual(["naver", "tmap"]);
   });
 });
 
@@ -102,7 +88,7 @@ describe("createCctvService", () => {
     const provider = vi.fn<CctvProvider>(async (_b, roadType) => raw(roadType === "ex" ? [docRow("고속", [127.05, 37.5])] : []));
     const find = createCctvService(provider, { cache: new TtlCache(60_000), now: () => 0 });
     const res = await find({ routes: [{ provider: "naver", path }] });
-    const cells = coverCells([path]).length;
+    const cells = coverBoxes([path]).length;
     expect(provider).toHaveBeenCalledTimes(cells * 2);
     expect(res.cctvs.map((c) => c.name)).toEqual(["고속"]);
     expect(res.partial).toBe(false);
