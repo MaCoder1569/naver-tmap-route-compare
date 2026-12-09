@@ -122,7 +122,7 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
     const ok = adapter?.setTrafficLayer?.(next) ?? false;
     setTrafficError(!ok);
     setTrafficOn(ok ? next : false);
-    if (next) setTranslucent(false);
+    // 반투명 선택은 신호등을 껐다 켜도 마지막 설정 그대로 (2026-12-09 사용자)
   };
   // 지도가 새로 만들어지면(새 검색 등) 켜 둔 상태를 새 지도에도 적용한다
   const trafficOnRef = useRef(trafficOn);
