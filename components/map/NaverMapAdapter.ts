@@ -2,7 +2,7 @@
  * 네이버 Dynamic Map(Web) JS SDK 구현. SDK를 직접 부르는 곳은 이 파일뿐이다.
  * 필요한 SDK 기능만 최소 타입으로 선언한다.
  */
-import { NAVER_MAP_SDK } from "@/lib/shared/config";
+import { NAVER_MAP_SDK, NAVER_TRAFFIC_LAYER } from "@/lib/shared/config";
 import type { LngLat } from "@/lib/shared/types";
 import { boundsOf, offsetLngLatPath, type MapAdapter, type MarkerOptions, type RouteStyle } from "./MapAdapter";
 
@@ -287,8 +287,39 @@ export class NaverMapAdapter implements MapAdapter {
     };
   }
 
+  private traffic: NaverMaps | null = null;
+
+  /**
+   * 실시간 교통 레이어. guard() 를 쓰지 않는다: 레이어만 실패한 것이라 지도 전체를 간이 지도로 바꾸지 않는다.
+   */
+  setTrafficLayer(on: boolean): boolean {
+    if (this.broken) return false;
+    try {
+      if (on) {
+        if (typeof this.maps.TrafficLayer !== "function") throw new Error("TrafficLayer 없음");
+        this.traffic ??= new this.maps.TrafficLayer({ interval: NAVER_TRAFFIC_LAYER.intervalMs });
+        this.traffic.setMap(this.map);
+      } else if (this.traffic) {
+        this.traffic.endAutoRefresh?.();
+        this.traffic.setMap(null);
+        this.traffic = null;
+      }
+      return true;
+    } catch (e) {
+      console.warn("[NaverMapAdapter] 실시간 교통을 표시하지 못했어요.", e);
+      try {
+        this.traffic?.setMap(null);
+      } catch {
+        // 이미 깨진 레이어
+      }
+      this.traffic = null;
+      return !on;
+    }
+  }
+
   destroy(): void {
     this.destroying = true;
+    if (this.traffic) this.setTrafficLayer(false);
     this.stopZoomRedraw();
     if (this.redrawFrame !== null && typeof cancelAnimationFrame === "function") cancelAnimationFrame(this.redrawFrame);
     this.redrawFrame = null;

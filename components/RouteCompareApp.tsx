@@ -6,6 +6,7 @@ import CompareBar, { type CompareEntry } from "@/components/route/CompareBar";
 import CctvLayer from "@/components/cctv/CctvLayer";
 import CctvSheet from "@/components/cctv/CctvSheet";
 import CctvToggle from "@/components/cctv/CctvToggle";
+import TrafficToggle from "@/components/map/TrafficToggle";
 import FuelToggle from "@/components/station/FuelToggle";
 import MapErrorBoundary from "@/components/map/MapErrorBoundary";
 import MapView, { preloadDefaultMap, type CreateAdapter } from "@/components/map/MapView";
@@ -105,6 +106,30 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
     if (cctvSheetOpen) mapBox.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
   }, [cctvSheetOpen]);
   const closeCctv = useCallback(() => setSelectedCctv(null), []);
+  // 네이버 실시간 교통(지도 전체): 오른쪽 위 버튼, 기본 꺼짐. 지원하는 지도(네이버)일 때만 버튼을 보인다.
+  // 레이어가 실패하면 버튼만 다시 꺼지고 한 줄 안내, 지도·경로는 그대로 (장애 격리)
+  const [trafficOn, setTrafficOn] = useState(false);
+  const [trafficError, setTrafficError] = useState(false);
+  const trafficSupported = Boolean(adapter?.setTrafficLayer);
+  const toggleTraffic = () => {
+    const next = !trafficOn;
+    const ok = adapter?.setTrafficLayer?.(next) ?? false;
+    setTrafficError(!ok);
+    setTrafficOn(ok ? next : false);
+  };
+  // 지도가 새로 만들어지면(새 검색 등) 켜 둔 상태를 새 지도에도 적용한다
+  const trafficOnRef = useRef(trafficOn);
+  useEffect(() => {
+    trafficOnRef.current = trafficOn;
+  }, [trafficOn]);
+  useEffect(() => {
+    if (trafficOnRef.current) adapter?.setTrafficLayer?.(true);
+  }, [adapter]);
+  useEffect(() => {
+    if (!trafficError) return;
+    const t = setTimeout(() => setTrafficError(false), 4000);
+    return () => clearTimeout(t);
+  }, [trafficError]);
   // 지도·주유소 레이어를 다시 그릴 기준 (경유지가 바뀌어도 새로)
   const tripKey = `${origin}|${waypoints.join(";")}|${destination}`;
 
@@ -332,6 +357,17 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
             onAdapter={setAdapter}
             overlay={
               <>
+                {trafficSupported && (
+                  <TrafficToggle
+                    on={trafficOn}
+                    onToggle={toggleTraffic}
+                  />
+                )}
+                {trafficError && (
+                  <p role="alert" className="pointer-events-none absolute top-12 right-2 z-10 rounded-lg bg-white/95 px-2.5 py-1.5 text-[11px] text-red-600 shadow-sm">
+                    실시간 교통을 표시하지 못했어요
+                  </p>
+                )}
                 <CctvToggle
                   on={cctvOn}
                   loading={cctv.state.loading}

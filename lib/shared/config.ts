@@ -228,6 +228,18 @@ export const NAVER_MAP_SDK = {
 } as const;
 
 /**
+ * 네이버 지도 실시간 교통 레이어(`naver.maps.TrafficLayer`). 지도 오른쪽 위 버튼으로 켜고 끈다(2026-12-09 사용자).
+ * 지도 전체 도로에 네이버지도 앱과 같은 실시간 교통 색을 칠한다(타일 방식, 우리 경로에만 한정할 수 없음).
+ * 문서(naver.maps.TrafficLayer): interval 은 자동 새로고침 주기(ms, 최소 5분, 0이면 끔).
+ * GL 지도(`NAVER_MAP_SDK.gl`)에서 되는지는 문서에 없다 → 실기기 확인 전(가정). 레이어를 못 만들면 버튼만 꺼지고 지도는 그대로.
+ * 호출 한도·요금은 지도 타일에 포함된다고 가정(별도 API 아님).
+ */
+export const NAVER_TRAFFIC_LAYER = {
+  intervalMs: 300_000,
+  verified: false,
+} as const;
+
+/**
  * 지도 경로 선 스타일. 두 경로를 함께 보일 때는 진행 방향 기준 네이버를 왼쪽, TMAP 을 오른쪽으로
  * offsetPx 만큼 옮겨 겹치는 구간도 나란히 보이게 한다(혼잡도 색이 어느 경로 것인지 구분되게).
  */
