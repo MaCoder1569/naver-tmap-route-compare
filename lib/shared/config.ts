@@ -409,8 +409,15 @@ export const CCTV_SEARCH = {
   maxBoxes: 30,
   /** 경로에서 이 거리 안의 CCTV 만 "가는 길"로 본다 (반대편 차로·옆 도로 CCTV 도 들어올 수 있다) */
   maxDistFromRouteM: 100,
-  /** 2026-12-09: 10 으로 올린 뒤 배포에서 끝나지 않아 6 으로 되돌림 (ITS 가 동시 요청이 많으면 느려지는 것으로 추정) */
-  concurrency: 6,
+  /**
+   * 동시에 보내는 ITS 요청 수. 2026-12-09: 10·6 으로 몰아 보낸 뒤 배포 서버에서 ITS 연결 자체가 끊김
+   * (UND_ERR_CONNECT_TIMEOUT, 휴대폰에서는 ITS 응답함) → 몰아 보내 차단된 것으로 추정해 2 로.
+   */
+  concurrency: 2,
+  /** 한 조회에서 연결 실패·시간 초과가 이만큼 나면 남은 상자는 부르지 않는다(차단 중에 더 두드리지 않게) */
+  maxFailuresPerSearch: 2,
+  /** 조회 전체가 연결 실패로 끝나면 이 시간 동안 ITS 를 부르지 않고 바로 실패를 돌려준다 (서버 인스턴스 메모리) */
+  cooldownMs: 3 * 60 * 1_000,
   /**
    * 전체 시간 예산. 이 시간이 지나면 아직 시작하지 않은 상자는 부르지 않고 받은 것만 돌려준다(partial).
    * 시작한 호출은 timeoutMs 안에 끝나므로 응답은 늦어도 약 startDeadlineMs + timeoutMs 안에 온다.
