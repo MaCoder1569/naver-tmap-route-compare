@@ -30,6 +30,7 @@ async function renderApp(create: CreateAdapter) {
       placeFetcher={async (q) => [seoul, gangnam].filter((p) => p.name === q)}
       routesFetcher={routesFetcher}
       createAdapter={create}
+      cctvEnabled
     />,
   );
   for (const [label, p] of [["출발지", seoul], ["도착지", gangnam]] as const) {

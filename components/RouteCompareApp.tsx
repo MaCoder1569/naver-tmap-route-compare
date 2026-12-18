@@ -22,7 +22,7 @@ import StationSheet from "@/components/station/StationSheet";
 import StationViewToggle from "@/components/station/StationViewToggle";
 import type { RouteLink } from "@/lib/route/deeplink";
 import { positionOnRoute, waypointAlongs } from "@/lib/shared/geo";
-import { OPINET_DOWN_MESSAGE, type TrafficLineMode } from "@/lib/shared/config";
+import { CCTV_FEATURE, OPINET_DOWN_MESSAGE, type TrafficLineMode } from "@/lib/shared/config";
 import { DEFAULT_SELECTION, effectiveOptions, getRouteOption, selectedPairs, showsOptionLabel, toggleOption, type RouteOptionId, type RouteSelection } from "@/lib/route/routeOptions";
 import { DEFAULT_FUEL, TOP_N, cheapestIds, mergeStations, type StationItem, type StationViewMode } from "@/lib/station/stationView";
 import type { FuelType, LngLat, Provider, RouteResult } from "@/lib/shared/types";
@@ -41,6 +41,8 @@ export interface RouteCompareAppProps {
   routesFetcher?: RoutesFetcher;
   stationsFetcher?: StationsFetcher;
   cctvFetcher?: CctvFetcher;
+  /** CCTV 기능 표시 여부 (기본은 CCTV_FEATURE.enabled, 테스트에서 켜 볼 수 있게) */
+  cctvEnabled?: boolean;
   nearbyFetcher?: NearbyFetcher;
   avgFetcher?: AvgPriceFetcher;
   locate?: Locate;
@@ -49,7 +51,7 @@ export interface RouteCompareAppProps {
   openApp?: OpenApp;
 }
 
-export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsFetcher, cctvFetcher, nearbyFetcher, avgFetcher, locate, reverse, createAdapter, openApp }: RouteCompareAppProps) {
+export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsFetcher, cctvFetcher, cctvEnabled = CCTV_FEATURE.enabled, nearbyFetcher, avgFetcher, locate, reverse, createAdapter, openApp }: RouteCompareAppProps) {
   const { state, compare, loadOption } = useRouteCompare(routesFetcher);
   const stations = useStations(stationsFetcher);
   const nearby = useNearbyStations(nearbyFetcher);
@@ -89,7 +91,9 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
   const destination = useMemo<LngLat | null>(() => (trip ? [trip.destination.lng, trip.destination.lat] : null), [trip]);
   const waypoints = useMemo<LngLat[]>(() => (trip?.waypoints ?? []).map((w) => [w.lng, w.lat]), [trip]);
   // 경로 CCTV: 지도 오른쪽 위 버튼으로 켜고 끈다. 켜 둔 채 옵션을 바꾸면 보이는 경로로 다시 부른다
-  const [cctvOn, setCctvOn] = useState(false);
+  // CCTV_FEATURE 가 꺼져 있으면 버튼·카메라·시트를 그리지 않고 호출도 하지 않는다 (2026-12-18)
+  const [cctvToggled, setCctvOn] = useState(false);
+  const cctvOn = cctvEnabled && cctvToggled;
   const [selectedCctv, setSelectedCctv] = useState<string | null>(null);
   const cctv = useCctvs(shown, cctvOn, cctvFetcher);
   const cctvs = cctv.state.data?.cctvs;
@@ -380,6 +384,7 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
                     실시간 교통을 표시하지 못했어요
                   </p>
                 )}
+                {cctvEnabled && (
                 <CctvToggle
                   on={cctvOn}
                   loading={cctv.state.loading}
@@ -388,6 +393,7 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
                     setSelectedCctv(null);
                   }}
                 />
+                )}
                 {cctvOn && cctv.state.error && (
                   <div role="alert" className={`absolute ${cctvMsgTop} right-2 z-10 flex max-w-[70%] items-center gap-2 rounded-lg bg-white/95 px-2.5 py-1.5 text-[11px] text-red-600 shadow-sm`}>
                     <span>{cctv.state.error}</span>

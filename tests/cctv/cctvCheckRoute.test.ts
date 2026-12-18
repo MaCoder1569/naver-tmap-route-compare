@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+// CCTV 기능은 지금 꺼 두었지만(CCTV_FEATURE), 다시 켤 때를 위해 켠 상태의 동작을 계속 확인한다
+vi.mock("@/lib/shared/config", async (orig) => ({ ...(await orig<typeof import("@/lib/shared/config")>()), CCTV_FEATURE: { enabled: true } }));
 
 vi.mock("server-only", () => ({}));
 

@@ -391,6 +391,14 @@ export const KATEC_PROJ = {
 export const OPINET_DOWN_MESSAGE = "오피넷 연결 실패";
 
 /**
+ * CCTV 기능 켜기/끄기 (2026-12-18 사용자: Vercel 서버가 ITS 에 연결하지 못해 화면에서 아예 뺌).
+ * false 면 지도 버튼·카메라·영상 창이 안 보이고 /api/cctv 도 ITS 를 부르지 않는다. 코드는 남겨 두고 true 로 바꾸면 다시 켜진다.
+ */
+export const CCTV_FEATURE = {
+  enabled: false,
+} as const;
+
+/**
  * 경로 CCTV 보기 (2026-12-08 사용자: 네이버지도 앱처럼 가는 길의 CCTV 를 지도에 띄우고 누르면 영상).
  * 국가교통정보센터(ITS) cctvInfo 는 고속도로(ex)·국도(its)만 준다. 시내 도로(UTIC)는 나중에.
  * 파라미터·응답 필드는 2026-12-09 배포에서 실제 응답으로 확인(verified). 하루 한도·영상 주소 유효 시간은 미확인.
