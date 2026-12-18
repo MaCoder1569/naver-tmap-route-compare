@@ -45,6 +45,7 @@ async function setup(cctvFetcher: CctvFetcher) {
       routesFetcher={routesFetcher}
       cctvFetcher={cctvFetcher}
       createAdapter={create}
+      cctvEnabled
     />,
   );
   for (const [label, p] of [["출발지", seoul], ["도착지", gangnam]] as const) {

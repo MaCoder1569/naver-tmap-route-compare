@@ -3,6 +3,7 @@
  * GET /api/cctv/check?size=0.1&type=ex → ITS 1회 호출, 걸린 시간과 응답 요약만 (키·영상 주소의 경로·토큰은 숨김).
  * 경부고속도로 서울~수원 근처 상자. 한 번에 ITS 1건을 쓰므로 IP당 분당 6회.
  */
+import { CCTV_FEATURE } from "@/lib/shared/config";
 import { MissingEnvError } from "@/lib/server/env";
 import { fetchItsCctv } from "@/lib/server/providers/its";
 import { RateLimiter, clientIp } from "@/lib/server/rateLimit";
@@ -44,6 +45,8 @@ function summarize(raw: unknown) {
 }
 
 export async function GET(request: Request) {
+  // CCTV 기능을 꺼 둔 동안은 ITS 를 부르지 않는다 (CCTV_FEATURE, 2026-12-18)
+  if (!CCTV_FEATURE.enabled) return Response.json({ error: "CCTV 기능을 꺼 두었어요." }, { status: 404 });
   if (!limiter.check(clientIp(request)).allowed) return Response.json({ error: "1분 뒤 다시 열어 주세요." }, { status: 429 });
   const q = new URL(request.url).searchParams;
   const size = Math.min(Math.max(Number(q.get("size")) || 0.1, 0.01), 1);

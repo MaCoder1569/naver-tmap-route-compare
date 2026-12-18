@@ -1,3 +1,4 @@
+import { CCTV_FEATURE } from "@/lib/shared/config";
 import { MissingEnvError } from "@/lib/server/env";
 import { fetchItsCctv } from "@/lib/server/providers/its";
 import { RateLimiter, clientIp } from "@/lib/server/rateLimit";
@@ -14,6 +15,8 @@ const findCctvs = createCctvService(fetchItsCctv);
 const limiter = new RateLimiter(10, 60_000);
 
 export async function POST(request: Request) {
+  // CCTV 기능을 꺼 둔 동안은 ITS 를 부르지 않는다 (CCTV_FEATURE, 2026-12-18)
+  if (!CCTV_FEATURE.enabled) return Response.json({ error: "CCTV 기능을 꺼 두었어요." }, { status: 404 });
   const limit = limiter.check(clientIp(request));
   if (!limit.allowed) {
     return Response.json(
