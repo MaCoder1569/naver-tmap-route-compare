@@ -376,9 +376,10 @@ export default function RouteCompareApp({ placeFetcher, routesFetcher, stationsF
                   <TrafficToggle
                     on={trafficOn}
                     onToggle={toggleTraffic}
+                    rightmost={!cctvEnabled}
                   />
                 )}
-                {trafficOn && <TranslucentToggle on={translucent} onToggle={() => setTranslucent((v) => !v)} />}
+                {trafficOn && <TranslucentToggle on={translucent} onToggle={() => setTranslucent((v) => !v)} rightmost={!cctvEnabled} />}
                 {trafficError && (
                   <p role="alert" className="pointer-events-none absolute top-12 right-2 z-10 rounded-lg bg-white/95 px-2.5 py-1.5 text-[11px] text-red-600 shadow-sm">
                     실시간 교통을 표시하지 못했어요
