@@ -227,6 +227,7 @@ bash scripts/check-opinet.sh
 - [x] 배포 · 실기기 점검
 - [ ] 가는 길 CCTV (고속도로 · 국도) — **12/18 꺼 둠(`CCTV_FEATURE`), Vercel→ITS 연결 실패.** 화면·서버 구현 완료, 실제 응답 형식 확인(12/09). iPhone Safari·안드로이드 영상 재생 확인 남음
 - [x] 지도 실시간 교통 (네이버 TrafficLayer, GL 지도에서 동작 확인)
+- [ ] 홈 화면에 설치한 앱을 주소 줄 없이 열기 (manifest `display: standalone`, 12/19) — 실기기 재설치 확인 남음
 
 ## 문서
 - [설계서](./DESIGN.md)
