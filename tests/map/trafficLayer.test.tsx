@@ -22,7 +22,7 @@ const seoul: Place = { id: "s", name: "서울역", address: "", lng: 126.9707, l
 const gangnam: Place = { id: "g", name: "강남역", address: "", lng: 127.028, lat: 37.498 };
 
 /** 서울역→강남역 검색까지 마쳐 지도를 띄운다 */
-async function renderApp(create: CreateAdapter) {
+async function renderApp(create: CreateAdapter, cctvEnabled = true) {
   const routesFetcher = vi.fn<RoutesFetcher>(async () => ({ results: [...naver, tmap0], errors: [] }));
   render(
     <RouteCompareApp
@@ -30,7 +30,7 @@ async function renderApp(create: CreateAdapter) {
       placeFetcher={async (q) => [seoul, gangnam].filter((p) => p.name === q)}
       routesFetcher={routesFetcher}
       createAdapter={create}
-      cctvEnabled
+      cctvEnabled={cctvEnabled}
     />,
   );
   for (const [label, p] of [["출발지", seoul], ["도착지", gangnam]] as const) {
@@ -42,6 +42,19 @@ async function renderApp(create: CreateAdapter) {
 }
 
 describe("실시간 교통 버튼 (화면)", () => {
+  it("CCTV 를 꺼 두면 신호등이 빈자리 없이 맨 오른쪽에 붙는다 (2026-12-19)", async () => {
+    const { adapter } = mockAdapter();
+    const setTrafficLayer = vi.fn(() => true);
+    await renderApp(async () => ({ adapter: { ...adapter, setTrafficLayer } }), false);
+    const btn = await screen.findByRole("button", { name: "실시간 교통 보기" }, { timeout: 5000 });
+    expect(screen.queryByRole("button", { name: /CCTV/ })).toBeNull();
+    expect(btn.className).toContain("right-2");
+    expect(btn.className).not.toContain("right-12");
+    fireEvent.click(btn);
+    const translucent = await screen.findByRole("button", { name: "반투명" });
+    expect(translucent.parentElement?.className).toContain("right-2");
+  });
+
   it("기본은 꺼짐, 누르면 켜고 다시 누르면 끈다", async () => {
     const { adapter } = mockAdapter();
     const setTrafficLayer = vi.fn(() => true);
