@@ -25,11 +25,17 @@ describe("최근 검색·즐겨찾기", () => {
     expect(screen.queryByRole("region", { name: "최근 검색" })).toBeNull();
   });
 
-  it("검색 결과에서 고른 장소는 최근 검색에 쌓이고 첫 화면에 보인다", async () => {
-    const { unmount } = render(<RouteForm fetcher={fetcher()} />);
+  it("장소를 고르기만 하면 쌓지 않고, 검색을 눌렀을 때 출발·도착을 쌓는다 (도착지가 맨 위)", async () => {
+    const onCompare = vi.fn();
+    const { unmount } = render(<RouteForm fetcher={fetcher()} onCompare={onCompare} />);
+    fireEvent.change(input("출발지"), { target: { value: "서울역" } });
+    fireEvent.click(await screen.findByRole("button", { name: /^서울역/ }));
     fireEvent.change(input("도착지"), { target: { value: "강남역" } });
     fireEvent.click(await screen.findByRole("button", { name: /^강남역/ }));
-    expect(JSON.parse(localStorage.getItem(SAVED_PLACES.recentKey)!)).toEqual([gangnam]);
+    expect(localStorage.getItem(SAVED_PLACES.recentKey)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "검색" }));
+    expect(onCompare).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(localStorage.getItem(SAVED_PLACES.recentKey)!).map((p: Place) => p.id)).toEqual(["g", "s"]);
     unmount();
     render(<RouteForm fetcher={fetcher()} />);
     const recent = screen.getByRole("region", { name: "최근 검색" });
@@ -45,8 +51,8 @@ describe("최근 검색·즐겨찾기", () => {
     fireEvent.focus(input("도착지"));
     fireEvent.click(within(recent()).getByRole("button", { name: /강남역/ }));
     expect(input("도착지").value).toBe("강남역");
-    // 고른 장소가 맨 앞으로
-    expect(JSON.parse(localStorage.getItem(SAVED_PLACES.recentKey)!).map((p: Place) => p.id)).toEqual(["g", "s"]);
+    // 고르기만 해서는 순서가 바뀌지 않는다
+    expect(JSON.parse(localStorage.getItem(SAVED_PLACES.recentKey)!).map((p: Place) => p.id)).toEqual(["s", "g"]);
   });
 
   it("별로 즐겨찾기에 넣으면 칩이 생기고, 칩을 누르면 장소 이름으로 칸에 들어간다", async () => {
@@ -136,7 +142,10 @@ describe("최근 검색·즐겨찾기", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "현재 위치" }));
     await waitFor(() => expect(input("출발지").value).toBe("헬리오시티"));
-    expect(localStorage.getItem(SAVED_PLACES.recentKey)).toBeNull();
+    fireEvent.change(input("도착지"), { target: { value: "강남역" } });
+    fireEvent.click(await screen.findByRole("button", { name: /^강남역/ }));
+    fireEvent.click(screen.getByRole("button", { name: "검색" }));
+    expect(JSON.parse(localStorage.getItem(SAVED_PLACES.recentKey)!).map((p: Place) => p.id)).toEqual(["g"]);
   });
 
   it("저장소가 막혀 있어도 오류 없이 이번 화면 동안은 동작한다", async () => {
@@ -145,10 +154,12 @@ describe("최근 검색·즐겨찾기", () => {
     });
     try {
       render(<RouteForm fetcher={fetcher()} />);
+      fireEvent.change(input("출발지"), { target: { value: "서울역" } });
+      fireEvent.click(await screen.findByRole("button", { name: /^서울역/ }));
       fireEvent.change(input("도착지"), { target: { value: "강남역" } });
       fireEvent.click(await screen.findByRole("button", { name: /^강남역/ }));
       expect(input("도착지").value).toBe("강남역");
-      fireEvent.focus(input("출발지"));
+      fireEvent.click(screen.getByRole("button", { name: "검색" }));
       expect(within(screen.getByRole("region", { name: "최근 검색" })).getByText("강남역")).toBeDefined();
     } finally {
       set.mockRestore();
