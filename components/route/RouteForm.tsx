@@ -309,8 +309,24 @@ export default function RouteForm({
   // (폼을 바꿔도 결과는 남긴다는 2026-11-27 규칙 그대로).
   // 글자를 입력하는 동안은 검색 목록 차례라 숨긴다.
   const hasSaved = saved.recent.length > 0 || saved.favorites.length > 0;
-  const showSaved = hasSaved && !activeQuery && (!result || activeStop?.text === "");
-  const savedList = <SavedPlaces saved={saved} onPick={pickSaved} onToggleFavorite={toggleFavorite} />;
+  // 결과가 뜬 뒤에는 칸을 한 번 누르기만 해도(고치지 않아도) 목록이 뜬다 (2026-12-20 사용자). 바깥을 누르면 닫힌다.
+  const showSaved = hasSaved && !activeQuery && (!result || activeStop !== null);
+  const savedList = (
+    <div data-place-picker>
+      <SavedPlaces saved={saved} onPick={pickSaved} onToggleFavorite={toggleFavorite} />
+    </div>
+  );
+  // 입력 칸·검색 목록·즐겨찾기 목록 바깥을 누르면 고르던 칸을 놓는다 (목록이 닫히고 결과가 그대로 보임)
+  useEffect(() => {
+    if (active === null) return;
+    const onDown = (e: globalThis.PointerEvent) => {
+      const t = e.target as Element | null;
+      if (t?.closest?.("[data-place-picker]")) return;
+      setActive(null);
+    };
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
+  }, [active]);
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 md:max-w-2xl flex-col bg-white text-[#111827]">
@@ -318,7 +334,7 @@ export default function RouteForm({
         <BrandTitle />
       </header>
 
-      <section className="px-4">
+      <section className="px-4" data-place-picker>
         <div className="flex items-center gap-1 rounded-2xl bg-[#f3f4f6] p-2">
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             {stops.map((stop, i) => {
@@ -477,13 +493,15 @@ export default function RouteForm({
 
       <section className="flex-1 px-4 py-4">
         {showResults && activeStop ? (
-          <SearchResults
-            results={search.results}
-            error={search.error}
-            onSelect={(p) => select(activeStop.key, p)}
-            favorites={saved.favorites}
-            onToggleFavorite={toggleFavorite}
-          />
+          <div data-place-picker>
+            <SearchResults
+              results={search.results}
+              error={search.error}
+              onSelect={(p) => select(activeStop.key, p)}
+              favorites={saved.favorites}
+              onToggleFavorite={toggleFavorite}
+            />
+          </div>
         ) : result ? (
           // 목록을 끼우고 빼도 결과(지도 포함)가 다시 만들어지지 않게 감싸는 틀과 결과 자리는 늘 그대로 둔다
           <div className="flex flex-col gap-5">
