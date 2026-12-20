@@ -125,6 +125,60 @@ describe("최근 검색·즐겨찾기", () => {
     expect(screen.getByText("결과 화면")).toBeDefined();
   });
 
+  it("결과가 뜬 뒤 채워진 칸을 한 번 누르면 목록이 뜨고, 고르면 그 칸이 바뀌고, 바깥을 누르면 닫힌다", async () => {
+    store([seoul, gangnam]);
+    const onCompare = vi.fn();
+    render(<RouteForm fetcher={fetcher()} onCompare={onCompare} result={<p>결과 화면</p>} />);
+    const recent = () => screen.getByRole("region", { name: "최근 검색" });
+    // 칸 채우기 (출발 서울역, 도착 강남역)
+    fireEvent.focus(input("출발지"));
+    fireEvent.click(within(recent()).getByRole("button", { name: /서울역/ }));
+    fireEvent.focus(input("도착지"));
+    fireEvent.click(within(recent()).getByRole("button", { name: /강남역/ }));
+    fireEvent.click(screen.getByRole("button", { name: "검색" }));
+    expect(screen.queryByRole("region", { name: "최근 검색" })).toBeNull();
+    // 채워진 도착지 칸을 누르기만 해도 뜬다
+    fireEvent.focus(input("도착지"));
+    expect(recent()).toBeDefined();
+    expect(screen.getByText("결과 화면")).toBeDefined();
+    fireEvent.click(within(recent()).getByRole("button", { name: /서울역/ }));
+    expect(input("도착지").value).toBe("서울역");
+    expect(input("출발지").value).toBe("서울역");
+    // 다시 열고 바깥을 누르면 닫힌다
+    fireEvent.focus(input("출발지"));
+    expect(recent()).toBeDefined();
+    fireEvent.click(screen.getByText("결과 화면"));
+    expect(screen.queryByRole("region", { name: "최근 검색" })).toBeNull();
+    // 목록 안을 누르는 건 닫지 않는다 (별 버튼)
+    fireEvent.focus(input("출발지"));
+    fireEvent.click(within(recent()).getAllByRole("button", { name: "즐겨찾기에 넣기" })[0]);
+    expect(recent()).toBeDefined();
+  });
+
+  it("목록이 떠 있을 때 결과의 버튼을 누르면 그 버튼이 먼저 눌리고 목록이 닫힌다", () => {
+    store([seoul]);
+    const onOption = vi.fn();
+    render(
+      <RouteForm
+        fetcher={fetcher()}
+        result={
+          <button type="button" onClick={onOption}>
+            무료
+          </button>
+        }
+      />,
+    );
+    fireEvent.focus(input("출발지"));
+    expect(screen.getByRole("region", { name: "최근 검색" })).toBeDefined();
+    const option = screen.getByRole("button", { name: "무료" });
+    fireEvent.pointerDown(option);
+    // 누르는 순간에는 아직 닫지 않는다 (버튼이 밀려 올라가지 않게)
+    expect(screen.getByRole("region", { name: "최근 검색" })).toBeDefined();
+    fireEvent.click(option);
+    expect(onOption).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("region", { name: "최근 검색" })).toBeNull();
+  });
+
   it("목록을 끼우고 빼도 결과(지도)를 다시 만들지 않는다", () => {
     store([seoul]);
     const mounts = vi.fn();
