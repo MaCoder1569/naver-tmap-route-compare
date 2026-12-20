@@ -12,9 +12,15 @@ import { fetchReverse, type ReverseLookup } from "@/lib/place/reverseGeocodeClie
 import { fetchPlaces, usePlaceSearch, type PlaceFetcher } from "@/lib/place/usePlaceSearch";
 import type { Place } from "@/lib/shared/types";
 import { PIN_COLORS } from "@/components/map/pins";
+import { isFavorite, type FavoritePlace } from "@/lib/place/savedPlaces";
+import { useSavedPlaces } from "@/lib/place/useSavedPlaces";
+import SavedPlaces, { StarButton } from "@/components/route/SavedPlaces";
 
 export const CURRENT_LOCATION_ID = "current";
 export const CURRENT_LOCATION_NAME = "현재 위치";
+
+/** 즐겨찾기 넣기·빼기 안내를 보여 주는 시간 */
+const TOAST_MS = 2000;
 
 /** 현재 위치 이름 찾기를 기다리는 최대 시간. 넘으면 "현재 위치"로 */
 const REVERSE_WAIT_MS = 3000;
@@ -142,6 +148,12 @@ export default function RouteForm({
   const unpicked = stops.findIndex((s, i) => s.place === null && (s.text !== "" || roleAt(i, count) !== "waypoint"));
   const canPress = stops[0].text !== "" && stops[count - 1].text !== "";
   const [pickError, setPickError] = useState<string | null>(null);
+  const saved = useSavedPlaces();
+  const [toast, setToast] = useState<string | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+  }, []);
 
   const update = (key: string, patch: Partial<Stop>) =>
     setStops((list) => list.map((s) => (s.key === key ? { ...s, ...patch } : s)));
@@ -169,6 +181,30 @@ export default function RouteForm({
     setPickError(null);
     update(key, { place, text: place.name });
     setActive(null);
+    // 고른 장소는 최근 검색 맨 앞으로 (현재 위치는 넣지 않는다)
+    if (place.id !== CURRENT_LOCATION_ID) saved.rememberRecent(place);
+  }
+
+  /**
+   * 즐겨찾기·최근 검색에서 고르기: 누르고 있던 칸에 넣는다. 누른 칸이 없으면 빈 칸(출발 → 도착 → 경유지 순)에,
+   * 다 차 있으면 도착지를 바꾼다.
+   */
+  function pickSaved(place: Place) {
+    const target =
+      activeStop ??
+      [stops[0], stops[count - 1], ...stops.slice(1, -1)].find((s) => s.place === null) ??
+      stops[count - 1];
+    // 즐겨찾기에서 고르면 칸에는 장소 이름(별명 아님)
+    const { id, name, address, lng, lat } = place;
+    select(target.key, { id, name, address, lng, lat });
+  }
+
+  function toggleFavorite(place: Place) {
+    const on = isFavorite(saved.favorites, place);
+    saved.toggleFavorite(place);
+    setToast(on ? `즐겨찾기에서 뺐어요 · ${place.name}` : `★ 즐겨찾기에 넣었어요 · ${place.name}`);
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), TOAST_MS);
   }
 
   function swap() {
@@ -265,6 +301,12 @@ export default function RouteForm({
   }
 
   const showResults = activeStop !== null && activeQuery !== null && search.searched;
+  // 즐겨찾기·최근 검색은 첫 화면부터 보이고(2026-12-20 사용자), 결과가 있을 때는 빈 칸을 누르고 있을 때만 결과 위에 잠깐 끼운다
+  // (폼을 바꿔도 결과는 남긴다는 2026-11-27 규칙 그대로).
+  // 글자를 입력하는 동안은 검색 목록 차례라 숨긴다.
+  const hasSaved = saved.recent.length > 0 || saved.favorites.length > 0;
+  const showSaved = hasSaved && !activeQuery && (!result || activeStop?.text === "");
+  const savedList = <SavedPlaces saved={saved} onPick={pickSaved} onToggleFavorite={toggleFavorite} />;
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 md:max-w-2xl flex-col bg-white text-[#111827]">
@@ -435,15 +477,35 @@ export default function RouteForm({
             results={search.results}
             error={search.error}
             onSelect={(p) => select(activeStop.key, p)}
+            favorites={saved.favorites}
+            onToggleFavorite={toggleFavorite}
           />
+        ) : showSaved && result ? (
+          <div className="flex flex-col gap-5">
+            {savedList}
+            {result}
+          </div>
         ) : result ? (
           result
         ) : ready && origin && destination ? (
-          <ReadyHint />
+          <div className="flex flex-col gap-5">
+            <ReadyHint />
+            {showSaved && savedList}
+          </div>
+        ) : showSaved ? (
+          savedList
         ) : (
           <EmptyState loading={search.loading} />
         )}
       </section>
+      {toast && (
+        <div
+          role="status"
+          className="pointer-events-none fixed inset-x-0 bottom-6 z-50 mx-auto w-fit max-w-[calc(100%-2rem)] truncate rounded-xl bg-[#111827] px-4 py-2.5 text-sm text-white shadow-lg"
+        >
+          {toast}
+        </div>
+      )}
     </main>
   );
 }
@@ -467,10 +529,14 @@ function SearchResults({
   results,
   error,
   onSelect,
+  favorites,
+  onToggleFavorite,
 }: {
   results: Place[];
   error: string | null;
   onSelect: (p: Place) => void;
+  favorites: FavoritePlace[];
+  onToggleFavorite: (p: Place) => void;
 }) {
   if (error) return <p role="alert" className="px-1 text-sm text-red-600">{error}</p>;
   if (results.length === 0) return <p className="px-1 py-6 text-center text-sm text-[#4b5563]">검색 결과가 없어요</p>;
@@ -479,10 +545,10 @@ function SearchResults({
       <h2 className="px-1 pb-2 text-sm font-semibold text-[#4b5563]">검색 결과</h2>
       <ul className="overflow-hidden rounded-2xl border border-[#e5e7eb] bg-white">
         {results.map((p) => (
-          <li key={p.id} className="border-b border-[#f3f4f6] last:border-b-0">
+          <li key={p.id} className="flex items-center border-b border-[#f3f4f6] last:border-b-0">
             <button
               type="button"
-              className="flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-[#f9fafb] focus:bg-[#f3f4f6] focus:outline-none"
+              className="flex min-w-0 flex-1 items-start gap-3 py-3 pl-4 text-left hover:bg-[#f9fafb] focus:bg-[#f3f4f6] focus:outline-none"
               onClick={() => onSelect(p)}
             >
               <svg aria-hidden viewBox="0 0 20 20" className="mt-0.5 h-4 w-4 shrink-0 text-[#9ca3af]" fill="currentColor">
@@ -493,10 +559,13 @@ function SearchResults({
                 {p.address && <span className="block truncate text-sm text-[#4b5563]">{p.address}</span>}
               </span>
             </button>
+            <span className="mr-1">
+              <StarButton on={isFavorite(favorites, p)} onClick={() => onToggleFavorite(p)} />
+            </span>
           </li>
         ))}
       </ul>
-      <p className="px-1 pt-2 text-xs text-[#9ca3af]">TMAP 장소 검색 결과예요</p>
+      <p className="px-1 pt-2 text-xs text-[#9ca3af]">TMAP 장소 검색 결과예요 · ☆ 누르면 즐겨찾기</p>
     </div>
   );
 }

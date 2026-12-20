@@ -26,6 +26,11 @@
 
 ## 2. 기능 요구사항 (MVP)
 - **F1 입력:** 출발/도착 장소 검색 자동완성(TMAP POI) + 현재 위치 + 출발/도착 스왑. 현재 위치는 TMAP 리버스 지오코딩으로 이름(건물명 → 도로명 주소 → 동·번지, 예: "헬리오시티")을 찾을 때까지 버튼을 "찾는 중…"으로 두고 기다렸다 한 번에 채운다. 못 찾거나 3초가 넘으면 "현재 위치"(2026-11-27 사용자: "현재 위치"가 먼저 떴다 바뀌지 않게). 위치 자체를 못 잡으면 예전처럼 오류 안내. 속도(2026-11-27 사용자 "느림", `lib/place/location.ts`): 와이파이·기지국 위치(8초)와 GPS 위치(15초)를 같이 묻고 먼저 잡힌 것을 쓰며(2026-12-09 삼성 인터넷에서 와이파이·기지국 위치만 시간 초과돼 두세 번 눌러야 하던 문제), 2분 안에 잡은 위치는 다시 쓰고, 위치 권한을 이미 허락했으면 화면을 열 때 위치와 이름을 미리 찾아 둔다. 오류는 권한 거부일 때만 "위치 권한이 필요해요", 시간 초과·위치 없음은 "위치를 잡지 못했어요. 잠시 뒤 다시 눌러 주세요"
+- **F1-1 최근 검색·즐겨찾기 (2026-12-20 사용자, 시안 `mockups/favorites`):** 이 기기의 이 브라우저 localStorage에만 저장(`lib/place/savedPlaces.ts`·`useSavedPlaces.ts`, 값은 `SAVED_PLACES` 한 곳). 저장하는 것은 사용자가 고른 장소뿐이고 경로·주유소 결과는 저장하지 않는다(캐시 방식 규칙 그대로). 저장소가 막혀도(사생활 모드·용량 초과) 오류 없이 그 화면 동안만 메모리에 둔다.
+  - **최근 검색**: 장소 하나씩(출발→도착 묶음 아님), 최대 10곳. 검색 결과·최근 검색·즐겨찾기에서 고른 장소가 맨 앞으로(같은 장소는 끌어올림). 현재 위치는 넣지 않는다. 줄마다 ☆(즐겨찾기)·✕(지우기), "전체 삭제"는 3초 안에 한 번 더 눌러야 지운다.
+  - **즐겨찾기**: 검색 결과·최근 검색 줄의 ☆로 넣고 빼며(아래에 2초 안내), 입력 칸 아래 ★ 칩으로 보인다. "편집"에서 손잡이로 순서 바꾸기(키보드 ↑↓)·이름 붙이기(예: "집", 20자, 비우면 장소 이름)·지우기. 칩을 눌러도 칸에는 별명이 아니라 장소 이름이 들어간다.
+  - **보이는 곳**: 첫 화면부터(검색 전 안내 대신, 두 칸을 다 골랐으면 안내 아래). 결과가 있을 때는 빈 칸을 누르고 있을 때만 결과 **위에** 끼우고 결과는 그대로 둔다(2026-11-27 "폼을 바꿔도 결과는 남김" 규칙). 글자를 입력하는 동안은 검색 목록 차례라 숨긴다.
+  - **고르면 어느 칸에**: 누르고 있던 칸, 없으면 빈 칸(출발 → 도착 → 경유지 순), 다 차 있으면 도착지를 바꾼다.
 - **F2 경로 비교:** 네이버·TMAP 병렬 호출, 한쪽 실패해도 다른 쪽 표시
 - **F2-1 경로 옵션 전환 (카드 아래 버튼):** 첫 줄은 공통 옵션 버튼만(“같이 비교” 라벨 없음). 네이버·TMAP 한쪽 옵션 줄은 기본 접힘, 첫 줄 끝 펼침 버튼으로 연다(한쪽 옵션 선택 중엔 펼친 채, 2026-11-26 사용자). 한쪽 옵션은 **켜고 끄는 토글**, 공통 옵션은 켜 둔 한쪽 옵션과 **섞어 비교**한다(2026-11-27 사용자): 한쪽 옵션을 누르면 그 회사 경로만 그 옵션으로 바꾸고 다른 회사는 공통 옵션 그대로(추천 중 편한길 → 네이버 편한길 vs TMAP 추천), 다른 회사 옵션도 켜면 둘 다 한쪽 옵션(네이버 편한길 + TMAP 최단거리), 공통 옵션을 누르면 한쪽 옵션이 하나면 나머지 회사만 그 옵션으로(두 경로 모두 표시), 둘 다 켜져 있었으면 한쪽 옵션을 모두 끄고 두 회사를 그 옵션으로, 한쪽 옵션을 끄면 그 회사는 공통 옵션으로 돌아감, 같은 회사 다른 옵션은 바꿔 끼움, 아무것도 안 보이면 추천 같이 비교. 두 회사 옵션이 다르거나 한쪽 옵션을 보고 있으면 경로 카드 회사 이름 옆에 옵션 이름("네이버 편한길"), 같은 공통 옵션이면 뺀다. 끄기는 호출 없음, 새로 보이게 된 옵션만 부른다(`RouteSelection`·`toggleOption`, `lib/route/routeOptions.ts`).
   - **공통 옵션**(두 API에 뜻이 같은 옵션이 있는 것): 추천 · 무료 · 빠른길 (2026-11-26 API 기준으로 확정, 3.5) → 누르면 두 회사의 해당 옵션 경로로 지도·카드가 함께 바뀌어 비교
@@ -54,7 +59,7 @@
   - 데이터: 국가교통정보센터(ITS) 오픈API `cctvInfo` — **고속도로(ex)·국도(its)만**. 시내 도로는 도시교통정보센터(UTIC)가 따로 있어 2단계로 미룬다. 키 `ITS_API_KEY`(서버 전용).
   - 영상: HTTPS HLS(`cctvType=4`, 가정)를 Safari 는 기본 재생, 그 밖은 `hls.js` 를 누를 때만 불러 재생. http 주소는 https 페이지에서 막히므로 "볼 수 없어요"로 표시. 실패하면 "다시 시도".
   - 키가 없거나 ITS 가 실패하면 지도 위 버튼 아래에 이유와 "다시" 버튼만 띄운다(가짜 CCTV 를 만들지 않는다). 가는 길에 없으면 "가는 길에 CCTV 가 없어요 (고속도로·국도만)". 일부 칸만 불러왔으면(`partial`) 없다고 단정하지 않고 "일부 구간은 CCTV 를 확인하지 못했어요 · 다시". 시트는 화면 높이의 90% 까지, 영상은 40% 까지(가로 모드에서도 닫기 버튼이 보이게).
-- 후속: 출발시각 예측, 즐겨찾기
+- 후속: 출발시각 예측
 
 ## 3. 아키텍처
 ```
@@ -218,13 +223,13 @@ lib/
     providers/   # 외부 API 클라이언트: naver, tmap, tmapPois, tmapReverse, opinet, its, http, fixtures
   route/     # 경로: routeOptions(옵션 매핑, 유일한 출처), routeRequest, routeService, routeFormat, deeplink, useRouteCompare
   station/   # 주유소: stationService, stationRequest, stationView, stationName, nearbyService, useStations, useNearbyStations
-  place/     # 장소: placeService, reverseService, reverseGeocodeClient, location, usePlaceSearch
+  place/     # 장소: placeService, reverseService, reverseGeocodeClient, location, usePlaceSearch, savedPlaces·useSavedPlaces(최근 검색·즐겨찾기)
   price/     # 전국 평균 유가: avgPriceService, nationalAvg, useNationalAvg
   cctv/      # 경로 CCTV: cctvService, cctvRequest, cctvView, useCctvs
 components/
   RouteCompareApp.tsx   # 화면 전체를 묶는 최상위 컴포넌트
   common/    # BrandTitle, SectionBoundary, ShowMoreButton
-  route/     # RouteForm, CompareBar, RouteCard, OptionButtons, AppLinks
+  route/     # RouteForm, SavedPlaces, CompareBar, RouteCard, OptionButtons, AppLinks
   station/   # StationLayer, StationPopup, StationSheet, StationViewToggle, FuelToggle, NearbyLayer, NearbySheet
   price/     # NationalAvgBar
   cctv/      # CctvToggle(지도 오른쪽 위), CctvLayer, CctvSheet, CctvPlayer

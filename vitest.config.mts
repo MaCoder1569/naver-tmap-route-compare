@@ -13,6 +13,7 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["**/*.test.{ts,tsx}"],
+    setupFiles: ["./tests/helpers/setup.ts"],
     exclude: ["node_modules/**", ".next/**"],
   },
 });
