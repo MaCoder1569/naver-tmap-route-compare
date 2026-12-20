@@ -321,14 +321,19 @@ export default function RouteForm({
   // 스크롤하려고 끈 것은 click 이 아니라 닫히지 않는다.
   // 안쪽인지는 click 이 시작될 때(캡처) 본다. 버블 때 보면 누른 버튼이 그 onClick 으로 이미 사라져 있을 수 있다
   // (예: 즐겨찾기 "이름" 버튼 → 입력 칸으로 바뀜. 2026-12-20 사용자 제보: 결과가 떠 있을 때 이름 붙이기가 안 됨).
+  // 리스너는 한 번만 달아 둔다. 고르던 칸이 바뀔 때마다 새로 달면, 클릭 도중(경유지 추가 등) 새로 단 리스너가
+  // 캡처를 못 본 채 바깥으로 판정해 버린다.
+  const activeRef = useRef(active);
   useEffect(() => {
-    if (active === null) return;
+    activeRef.current = active;
+  }, [active]);
+  useEffect(() => {
     let inside = false;
     const onCapture = (e: MouseEvent) => {
       inside = !!(e.target as Element | null)?.closest?.("[data-place-picker]");
     };
     const onClick = () => {
-      if (!inside) setActive(null);
+      if (!inside && activeRef.current !== null) setActive(null);
     };
     document.addEventListener("click", onCapture, true);
     document.addEventListener("click", onClick);
@@ -336,7 +341,7 @@ export default function RouteForm({
       document.removeEventListener("click", onCapture, true);
       document.removeEventListener("click", onClick);
     };
-  }, [active]);
+  }, []);
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 md:max-w-2xl flex-col bg-white text-[#111827]">
