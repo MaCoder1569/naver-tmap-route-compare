@@ -46,13 +46,13 @@ lib/
     providers/   # 외부 API 클라이언트: naver, tmap, tmapPois, tmapReverse, opinet, its, http, fixtures
   route/     # 경로: routeOptions(옵션 매핑, 유일한 출처), routeRequest, routeService, routeFormat, deeplink, useRouteCompare
   station/   # 주유소: stationService, stationRequest, stationView, stationName, nearbyService, useStations, useNearbyStations
-  place/     # 장소: placeService, reverseService, reverseGeocodeClient, location, usePlaceSearch
+  place/     # 장소: placeService, reverseService, reverseGeocodeClient, location, usePlaceSearch, savedPlaces, useSavedPlaces
   price/     # 전국 평균 유가: avgPriceService, nationalAvg, useNationalAvg
   cctv/      # 경로 CCTV: cctvService, cctvRequest, cctvView, useCctvs
 components/
   RouteCompareApp.tsx   # 화면 전체를 묶는 최상위 컴포넌트
   common/    # BrandTitle, SectionBoundary, ShowMoreButton
-  route/     # RouteForm, CompareBar, RouteCard, OptionButtons, AppLinks
+  route/     # RouteForm, SavedPlaces, CompareBar, RouteCard, OptionButtons, AppLinks
   station/   # StationLayer, StationPopup, StationSheet, StationViewToggle, FuelToggle, NearbyLayer, NearbySheet
   price/     # NationalAvgBar
   cctv/      # CctvToggle(지도 오른쪽 위), CctvLayer, CctvSheet, CctvPlayer
