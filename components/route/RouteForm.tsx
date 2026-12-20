@@ -319,16 +319,29 @@ export default function RouteForm({
   // 입력 칸·검색 목록·즐겨찾기 목록 바깥을 누르면 고르던 칸을 놓는다 (목록이 닫히고 결과가 그대로 보임).
   // pointerdown 이 아니라 click(버블, 버튼의 onClick 다음)에 닫아야, 목록이 빠지며 아래 버튼이 밀려 올라가도 누른 버튼이 그대로 눌린다.
   // 스크롤하려고 끈 것은 click 이 아니라 닫히지 않는다.
+  // 안쪽인지는 click 이 시작될 때(캡처) 본다. 버블 때 보면 누른 버튼이 그 onClick 으로 이미 사라져 있을 수 있다
+  // (예: 즐겨찾기 "이름" 버튼 → 입력 칸으로 바뀜. 2026-12-20 사용자 제보: 결과가 떠 있을 때 이름 붙이기가 안 됨).
+  // 리스너는 한 번만 달아 둔다. 고르던 칸이 바뀔 때마다 새로 달면, 클릭 도중(경유지 추가 등) 새로 단 리스너가
+  // 캡처를 못 본 채 바깥으로 판정해 버린다.
+  const activeRef = useRef(active);
   useEffect(() => {
-    if (active === null) return;
-    const onClick = (e: MouseEvent) => {
-      const t = e.target as Element | null;
-      if (t?.closest?.("[data-place-picker]")) return;
-      setActive(null);
-    };
-    document.addEventListener("click", onClick);
-    return () => document.removeEventListener("click", onClick);
+    activeRef.current = active;
   }, [active]);
+  useEffect(() => {
+    let inside = false;
+    const onCapture = (e: MouseEvent) => {
+      inside = !!(e.target as Element | null)?.closest?.("[data-place-picker]");
+    };
+    const onClick = () => {
+      if (!inside && activeRef.current !== null) setActive(null);
+    };
+    document.addEventListener("click", onCapture, true);
+    document.addEventListener("click", onClick);
+    return () => {
+      document.removeEventListener("click", onCapture, true);
+      document.removeEventListener("click", onClick);
+    };
+  }, []);
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 md:max-w-2xl flex-col bg-white text-[#111827]">

@@ -92,6 +92,18 @@ describe("최근 검색·즐겨찾기", () => {
     expect(input("출발지").value).toBe("서울역");
   });
 
+  it("결과가 떠 있을 때도 즐겨찾기 이름 붙이기가 된다 (이름 버튼이 사라져도 목록이 닫히지 않음)", () => {
+    store([], [seoul]);
+    render(<RouteForm fetcher={fetcher()} result={<p>결과 화면</p>} />);
+    fireEvent.focus(input("출발지"));
+    fireEvent.click(screen.getByRole("button", { name: "편집" }));
+    fireEvent.click(screen.getByRole("button", { name: "서울역 이름 붙이기" }));
+    fireEvent.change(screen.getByLabelText("서울역 이름"), { target: { value: "집" } });
+    fireEvent.click(screen.getByRole("button", { name: "저장" }));
+    expect(JSON.parse(localStorage.getItem(SAVED_PLACES.favoriteKey)!)[0].alias).toBe("집");
+    expect(screen.getByRole("region", { name: "즐겨찾기" })).toBeDefined();
+  });
+
   it("편집에서 순서를 바꾸고 지운다", () => {
     store([], [seoul, gangnam]);
     render(<RouteForm fetcher={fetcher()} />);
