@@ -181,8 +181,6 @@ export default function RouteForm({
     setPickError(null);
     update(key, { place, text: place.name });
     setActive(null);
-    // 고른 장소는 최근 검색 맨 앞으로 (현재 위치는 넣지 않는다)
-    if (place.id !== CURRENT_LOCATION_ID) saved.rememberRecent(place);
   }
 
   /**
@@ -297,7 +295,13 @@ export default function RouteForm({
     setPickError(null);
     setLocateError(null);
     setActive(null);
-    onCompare?.(origin, destination, middle.map((s) => s.place).filter((p): p is Place => p !== null));
+    const waypoints = middle.map((s) => s.place).filter((p): p is Place => p !== null);
+    // 최근 검색은 장소를 고를 때가 아니라 검색을 눌렀을 때만 쌓는다 (2026-12-20 사용자).
+    // 출발 → 경유지 → 도착 순으로 넣어 도착지가 맨 위. 현재 위치는 넣지 않는다.
+    for (const p of [origin, ...waypoints, destination]) {
+      if (p.id !== CURRENT_LOCATION_ID) saved.rememberRecent(p);
+    }
+    onCompare?.(origin, destination, waypoints);
   }
 
   const showResults = activeStop !== null && activeQuery !== null && search.searched;
@@ -480,13 +484,12 @@ export default function RouteForm({
             favorites={saved.favorites}
             onToggleFavorite={toggleFavorite}
           />
-        ) : showSaved && result ? (
+        ) : result ? (
+          // 목록을 끼우고 빼도 결과(지도 포함)가 다시 만들어지지 않게 감싸는 틀과 결과 자리는 늘 그대로 둔다
           <div className="flex flex-col gap-5">
-            {savedList}
+            {showSaved && savedList}
             {result}
           </div>
-        ) : result ? (
-          result
         ) : ready && origin && destination ? (
           <div className="flex flex-col gap-5">
             <ReadyHint />

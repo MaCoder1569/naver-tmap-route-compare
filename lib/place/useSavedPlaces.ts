@@ -61,13 +61,17 @@ function writeRaw(key: string, value: string) {
     // 사생활 모드·용량 초과: 이번 화면 동안은 메모리로
     if (!useMemory) {
       useMemory = true;
+      // 다른 목록은 다른 탭에서 바뀌었을 수 있으니 읽을 수 있으면 저장소 값으로 새로 고친다 (못 읽으면 메모리 값 그대로)
       for (const k of [SAVED_PLACES.recentKey, SAVED_PLACES.favoriteKey]) {
-        if (k === key || memory.has(k)) continue;
+        if (k === key) continue;
         try {
-          const v = storage()?.getItem(k);
+          const s = storage();
+          if (!s) continue;
+          const v = s.getItem(k);
           if (v != null) memory.set(k, v);
+          else memory.delete(k);
         } catch {
-          // 읽기도 막혔으면 빈 목록
+          // 읽기도 막혔으면 메모리 값 그대로
         }
       }
     }
