@@ -316,16 +316,18 @@ export default function RouteForm({
       <SavedPlaces saved={saved} onPick={pickSaved} onToggleFavorite={toggleFavorite} />
     </div>
   );
-  // 입력 칸·검색 목록·즐겨찾기 목록 바깥을 누르면 고르던 칸을 놓는다 (목록이 닫히고 결과가 그대로 보임)
+  // 입력 칸·검색 목록·즐겨찾기 목록 바깥을 누르면 고르던 칸을 놓는다 (목록이 닫히고 결과가 그대로 보임).
+  // pointerdown 이 아니라 click(버블, 버튼의 onClick 다음)에 닫아야, 목록이 빠지며 아래 버튼이 밀려 올라가도 누른 버튼이 그대로 눌린다.
+  // 스크롤하려고 끈 것은 click 이 아니라 닫히지 않는다.
   useEffect(() => {
     if (active === null) return;
-    const onDown = (e: globalThis.PointerEvent) => {
+    const onClick = (e: MouseEvent) => {
       const t = e.target as Element | null;
       if (t?.closest?.("[data-place-picker]")) return;
       setActive(null);
     };
-    document.addEventListener("pointerdown", onDown);
-    return () => document.removeEventListener("pointerdown", onDown);
+    document.addEventListener("click", onClick);
+    return () => document.removeEventListener("click", onClick);
   }, [active]);
 
   return (
