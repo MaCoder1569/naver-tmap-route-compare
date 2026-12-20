@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { useEffect } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import RouteForm from "@/components/route/RouteForm";
 import { SAVED_PLACES } from "@/lib/place/savedPlaces";
@@ -122,6 +123,21 @@ describe("최근 검색·즐겨찾기", () => {
     fireEvent.focus(input("출발지"));
     expect(screen.getByRole("region", { name: "최근 검색" })).toBeDefined();
     expect(screen.getByText("결과 화면")).toBeDefined();
+  });
+
+  it("목록을 끼우고 빼도 결과(지도)를 다시 만들지 않는다", () => {
+    store([seoul]);
+    const mounts = vi.fn();
+    function Result() {
+      useEffect(() => mounts(), []);
+      return <p>결과 화면</p>;
+    }
+    render(<RouteForm fetcher={fetcher()} result={<Result />} />);
+    fireEvent.focus(input("출발지"));
+    expect(screen.getByRole("region", { name: "최근 검색" })).toBeDefined();
+    fireEvent.click(within(screen.getByRole("region", { name: "최근 검색" })).getByRole("button", { name: /서울역/ }));
+    expect(screen.queryByRole("region", { name: "최근 검색" })).toBeNull();
+    expect(mounts).toHaveBeenCalledTimes(1);
   });
 
   it("글자를 입력하는 동안은 숨긴다", async () => {

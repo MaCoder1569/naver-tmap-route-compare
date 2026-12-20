@@ -484,13 +484,12 @@ export default function RouteForm({
             favorites={saved.favorites}
             onToggleFavorite={toggleFavorite}
           />
-        ) : showSaved && result ? (
+        ) : result ? (
+          // 목록을 끼우고 빼도 결과(지도 포함)가 다시 만들어지지 않게 감싸는 틀과 결과 자리는 늘 그대로 둔다
           <div className="flex flex-col gap-5">
-            {savedList}
+            {showSaved && savedList}
             {result}
           </div>
-        ) : result ? (
-          result
         ) : ready && origin && destination ? (
           <div className="flex flex-col gap-5">
             <ReadyHint />
